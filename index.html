@@ -1,0 +1,3659 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self';" />
+  <title>Someone Say Whiskey — Single Barrel Drop &amp; OOT Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #0c0a09;
+      color: #f5f5f4;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-sans { font-family: 'Inter', sans-serif; }
+    .font-display { font-family: 'Cinzel', serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .bg-oak-950 { background-color: #0c0a09; }
+    .bg-oak-950\/90 { background-color: rgba(12, 10, 9, 0.9); }
+    .bg-oak-900 { background-color: #161311; }
+    .bg-oak-900\/90 { background-color: rgba(22, 19, 17, 0.9); }
+    .bg-oak-900\/95 { background-color: rgba(22, 19, 17, 0.95); }
+    .bg-oak-900\/60 { background-color: rgba(22, 19, 17, 0.6); }
+    .bg-oak-850 { background-color: #1e1916; }
+    .bg-oak-800 { background-color: #27201c; }
+    .hover\:bg-oak-800:hover { background-color: #27201c; }
+    .hover\:bg-oak-700:hover { background-color: #382e28; }
+    .border-oak-800 { border-color: #27201c; }
+    .border-oak-700 { border-color: #382e28; }
+    .border-oak-700\/80 { border-color: rgba(56, 46, 40, 0.8); }
+    .border-oak-600 { border-color: #4d3f36; }
+    .divide-oak-800 > :not([hidden]) ~ :not([hidden]) { border-color: #27201c; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #161311; }
+    ::-webkit-scrollbar-thumb { background: #382e28; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d97706; }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(30, 25, 22, 0.94), rgba(22, 19, 17, 0.98));
+      border: 1px solid rgba(217, 119, 6, 0.18);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+    }
+    .amber-glow {
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.14);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-oak-950 text-stone-100 font-sans antialiased min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 border-b border-oak-700/80 bg-oak-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-stone-100 flex items-center justify-center shadow-lg shadow-amber-950/60 border border-amber-400/50 shrink-0 p-1" title="Someone Say Whiskey?">
+            <svg viewBox="0 0 100 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Left Glencairn Rim & Bowl Wall -->
+              <path d="M31 12H45C38 15 36 25 34 39C31 54 21 63 23 76C25 87 37 91 52 94C64 97 72 103 68 110C64 115 47 116 34 113C28 111 28 103 31 99C34 104 42 107 52 106C59 105 61 101 54 99C39 95 20 90 17 75C14 60 25 49 28 36C30 26 31 17 31 12Z" fill="#3B3A3C"/>
+              <!-- Right Glencairn S-Curve Bowl & Stem -->
+              <path d="M68 12H52C44 12 41 19 46 25C52 32 68 41 72 57C76 72 67 84 55 88C59 90 63 91 66 92C78 86 84 72 80 55C76 38 58 29 53 23C50 19 52 15 58 15C63 15 66 19 68 25V12Z" fill="#3B3A3C"/>
+              <!-- Amber Whiskey Pour with 'W' Wave -->
+              <path d="M27 65C32 72 41 72 48 67C52 64 56 64 59 68C63 73 70 72 74 64C75 61 74 58 72 57C64 56 50 56 41 58C46 59 51 60 53 62C49 65 44 64 40 61C36 64 31 64 27 61C26 62 26 64 27 65Z" fill="#8C3B14"/>
+              <path d="M27 64C27 76 37 83 49 82C54 81 58 79 61 81C66 83 73 77 74 65C70 72 63 73 59 68C56 64 52 64 48 67C41 72 32 72 27 64Z" fill="#8C3B14"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-bold tracking-wider text-base sm:text-lg text-amber-400">SOMEONE SAY WHISKEY?</span>
+              <span id="role-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                Public Drop Intake
+              </span>
+            </div>
+            <p id="header-subtitle" class="text-xs text-stone-400">Out-of-Town (OOT) Member Request &amp; Prior Pick Bundling</p>
+          </div>
+        </div>
+
+        <!-- Portal Switcher & Auth Trigger -->
+        <div class="flex flex-wrap items-center gap-2">
+          <nav class="flex flex-wrap bg-oak-900 p-1 rounded-xl border border-oak-700/80" role="tablist">
+            <!-- Public Route (Always Visible) -->
+            <button id="tab-member" type="button" data-action="switch-view" data-view="member" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-amber-500 text-oak-950 shadow cursor-pointer">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Member Drop Form</span>
+            </button>
+
+            <!-- Restricted Admin Views -->
+            <button id="tab-admin" type="button" data-action="switch-view" data-view="admin" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+              <span>Admin Portal</span>
+            </button>
+            <button id="tab-barrels" type="button" data-action="switch-view" data-view="barrels" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="database" class="w-3.5 h-3.5"></i>
+              <span>All Barrels</span>
+            </button>
+            <button id="tab-oot" type="button" data-action="switch-view" data-view="oot" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
+              <span>OOT Ops</span>
+              <span id="oot-badge-count" class="ml-0.5 px-1.5 py-0.2 bg-oak-800 text-amber-400 rounded-full text-[10px] font-mono">0</span>
+            </button>
+            <button id="tab-history" type="button" data-action="switch-view" data-view="history" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="history" class="w-3.5 h-3.5"></i>
+              <span>OOT History</span>
+            </button>
+            <button id="tab-profiles" type="button" data-action="switch-view" data-view="profiles" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
+              <span>Admin Profiles</span>
+            </button>
+
+            <!-- Retailer Portal (Visible to Admins + Partner Store Logins) -->
+            <button id="tab-retailer" type="button" data-action="switch-view" data-view="retailer" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="store" class="w-3.5 h-3.5"></i>
+              <span>Retailer Portal</span>
+            </button>
+          </nav>
+
+          <!-- Signed-In Admin Selector -->
+          <div id="active-admin-wrapper" class="hidden flex items-center gap-1.5 bg-oak-900 border border-oak-700 rounded-xl px-2.5 py-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span id="active-admin-label" class="text-[11px] font-semibold text-stone-200">Admin</span>
+          </div>
+
+          <!-- Signed-In Retailer Store Badge -->
+          <div id="active-store-badge-wrapper" class="hidden flex items-center gap-1.5 bg-sky-950/50 border border-sky-500/30 rounded-xl px-2.5 py-1.5">
+            <i data-lucide="store" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span id="active-store-badge-name" class="text-[11px] font-semibold text-sky-200">Store Partner</span>
+          </div>
+
+          <!-- Sign In / Live DB Connection Button -->
+          <button id="sb-connection-btn" type="button" data-action="open-auth-modal" class="flex items-center gap-1.5 bg-oak-900 hover:bg-oak-800 border border-oak-700 rounded-xl px-3 py-1.5 text-xs font-semibold text-stone-200 transition cursor-pointer" title="Admin &amp; Partner Store Login">
+            <span id="sb-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="sb-status-label">Admin / Store Sign In</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: PUBLIC MEMBER OOT DROP FORM                                   -->
+    <!-- ===================================================================== -->
+    <section id="view-member" class="space-y-6">
+      <!-- Active Single Barrel Hero Banner -->
+      <div id="member-active-barrel-banner" class="glass-card amber-glow rounded-2xl p-6"></div>
+
+      <!-- Closed / Upcoming Notice Banner -->
+      <div id="member-form-closed-banner" class="hidden glass-card rounded-2xl p-6 border border-rose-500/30 text-center space-y-2">
+        <h2 id="closed-banner-title" class="font-display font-bold text-lg text-rose-300">OOT Drop Intake Closed</h2>
+        <p id="closed-banner-desc" class="text-xs text-stone-400 max-w-md mx-auto">No Single Barrel drop is currently open for OOT submissions.</p>
+      </div>
+
+      <!-- Public OOT Request Form -->
+      <form id="oot-member-form" class="glass-card rounded-2xl p-6 space-y-6">
+        <div class="border-b border-oak-700 pb-4">
+          <h2 class="font-display font-bold text-lg text-amber-400">Out-of-Town (OOT) Member Request Form</h2>
+          <p class="text-xs text-stone-400 mt-1">Complete all required fields below. Payment is due within 24 hours of bottle award confirmation.</p>
+        </div>
+
+        <!-- Mandatory Terms Agreement -->
+        <label class="flex items-start gap-3 p-4 rounded-xl bg-amber-950/25 border border-amber-500/30 cursor-pointer">
+          <input id="mem-agreed-terms" type="checkbox" required class="mt-0.5 rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
+          <span class="text-xs text-stone-200 leading-relaxed">
+            <strong class="text-amber-300">Required Terms &amp; 24-Hour Payment Policy:</strong> I understand that submitting this form is a binding request. If awarded bottle(s), payment is due within 24 hours via Venmo, Zelle, or PayPal, and shipping transit risk transfers once tendered to the carrier.
+          </span>
+        </label>
+
+        <!-- Member Identity -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <label class="block text-stone-400 mb-1">Facebook Full Name *</label>
+            <input id="mem-fb-name" type="text" required placeholder="Exact FB group name"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Email Address (For Confirmation) *</label>
+            <input id="mem-email" type="email" required placeholder="you@example.com"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Mobile Phone *</label>
+            <input id="mem-phone" type="tel" required placeholder="(555) 123-4567"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+        </div>
+
+        <!-- Shipping Recipient & Mailing Address -->
+        <div class="space-y-3 pt-2 border-t border-oak-800 text-xs">
+          <h3 class="font-semibold text-stone-200 uppercase tracking-wider text-[11px]">Shipping Recipient &amp; Mailing Address</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-stone-400 mb-1">Recipient First Name *</label>
+              <input id="mem-ship-first" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+            <div>
+              <label class="block text-stone-400 mb-1">Recipient Last Name *</label>
+              <input id="mem-ship-last" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-stone-400 mb-1">Street Address *</label>
+              <input id="mem-street" type="text" required placeholder="123 Bourbon Trail" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+            <div>
+              <label class="block text-stone-400 mb-1">Apt / Suite / Unit</label>
+              <input id="mem-unit" type="text" placeholder="Optional" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="col-span-2">
+              <label class="block text-stone-400 mb-1">City *</label>
+              <input id="mem-city" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+            <div>
+              <label class="block text-stone-400 mb-1">State (2-Letter) *</label>
+              <input id="mem-state" type="text" maxlength="2" required placeholder="TX" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 uppercase text-stone-100">
+            </div>
+            <div>
+              <label class="block text-stone-400 mb-1">ZIP Code *</label>
+              <input id="mem-zip" type="text" required placeholder="75001" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottle Quantity, Fulfillment & Payment Platform -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-oak-800 text-xs">
+          <div>
+            <label class="block text-stone-400 mb-1">Current Pick Bottles Requested *</label>
+            <input id="mem-qty" type="number" min="1" max="6" value="1" required
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Fulfillment Method *</label>
+            <select id="mem-fulfillment" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              <option value="Ship">Ship ($25 1st btl, +$5 ea. add'l)</option>
+              <option value="Mule/Proxy">Mule / Local Proxy ($0 S&amp;H)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Preferred Payment Platform *</label>
+            <select id="mem-platform" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              <option value="Venmo">Venmo</option>
+              <option value="Zelle">Zelle</option>
+              <option value="PayPal">PayPal</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Prior Picks Bundling -->
+        <div class="space-y-2.5 pt-2 border-t border-oak-800">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-stone-200">Bundle Available Prior Picks (Optional — Saves on Combined Shipping)</label>
+            <span class="text-[11px] text-stone-400">+$5 S&amp;H per bundled bottle</span>
+          </div>
+          <div id="member-prior-picks-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+            <div>
+              <label class="block text-stone-400 mb-1">Additional Prior Pick Notes</label>
+              <input id="mem-prior-notes" type="text" placeholder="Optional notes on prior picks" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+            <div>
+              <label class="block text-stone-400 mb-1">Mule / Proxy or Delivery Notes</label>
+              <input id="mem-handoff-notes" type="text" placeholder="Optional proxy name or shipping note" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Estimate & Submit Bar -->
+        <div class="p-4 rounded-2xl bg-oak-950 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-stone-400">Estimated Total Due Upon Award</div>
+            <div id="mem-est-total" class="text-2xl font-mono font-bold text-amber-400">$0.00</div>
+            <div id="mem-est-breakdown" class="text-[11px] text-stone-400">Select quantity above</div>
+          </div>
+          <button type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow-lg cursor-pointer transition">
+            Submit OOT Barrel Request
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: ADMIN PORTAL (BARREL WATERFALL, SPLITS & COORDINATORS)        -->
+    <!-- ===================================================================== -->
+    <section id="view-admin" class="hidden space-y-6">
+      <!-- Empty State when no barrels exist -->
+      <div id="admin-no-barrels-empty" class="hidden glass-card rounded-2xl p-8 text-center space-y-3">
+        <h2 class="font-display font-bold text-lg text-amber-400">No Single Barrels in Live Database Yet</h2>
+        <p class="text-xs text-stone-400 max-w-md mx-auto">Launch your first Single Barrel pick to start tracking bottle allocations, partner store splits, and OOT member requests.</p>
+        <button type="button" data-action="open-new-barrel-modal" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer">
+          + Create First Barrel Pick
+        </button>
+      </div>
+
+      <!-- Active Barrel Ops Workspace -->
+      <div id="admin-ops-workspace" class="space-y-6">
+        <!-- Top Barrel Selector & Action Bar -->
+        <div class="glass-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="barrel-selector"
+                class="bg-oak-950 border border-amber-500/40 rounded-xl px-3 py-2 text-sm font-bold text-amber-300 focus:outline-none">
+              </select>
+              <span id="oot-window-status-pill" class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Open
+              </span>
+            </div>
+            <p id="barrel-meta-pill" class="text-xs text-stone-400"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-action="open-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-900 hover:bg-oak-800 border border-amber-500/40 text-amber-300 text-xs font-semibold cursor-pointer">
+              + New Barrel Pick
+            </button>
+            <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
+              Save Changes to Live DB
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottle Allocation Waterfall KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Producer</div>
+            <div id="kpi-producer" class="text-lg font-mono font-bold text-stone-100">0</div>
+            <div id="kpi-lost" class="text-[10px] text-rose-400">0 lost WH</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Retailer Yield</div>
+            <div id="kpi-retailer" class="text-lg font-mono font-bold text-stone-100">0</div>
+            <div id="kpi-taxed-price" class="text-[10px] text-amber-400">$0.00 / btl</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Other Stores</div>
+            <div id="kpi-other-stores" class="text-lg font-mono font-bold text-sky-300">0</div>
+            <div class="text-[10px] text-stone-500">Secondary splits</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Admin Team</div>
+            <div id="kpi-admin" class="text-lg font-mono font-bold text-stone-100">0</div>
+            <div class="text-[10px] text-stone-500">Mod pulls</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Pick Team</div>
+            <div id="kpi-pickers" class="text-lg font-mono font-bold text-stone-100">0</div>
+            <div class="text-[10px] text-stone-500">Picker pulls</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">Holdbacks</div>
+            <div id="kpi-holdbacks" class="text-lg font-mono font-bold text-stone-100">0</div>
+            <div class="text-[10px] text-stone-500">Store/Art/Gifts</div>
+          </div>
+          <div class="glass-card rounded-xl p-3">
+            <div class="text-[10px] text-stone-400 uppercase">OOT Shipped</div>
+            <div id="kpi-oot" class="text-lg font-mono font-bold text-amber-400">0</div>
+            <div id="kpi-primary-gross" class="text-[10px] text-stone-400">of 0 host</div>
+          </div>
+          <div class="glass-card rounded-xl p-3 border border-emerald-500/40">
+            <div class="text-[10px] text-emerald-300 uppercase font-semibold">Net Local Drop</div>
+            <div id="kpi-net-local" class="text-xl font-mono font-bold text-emerald-400">0</div>
+            <div class="text-[10px] text-emerald-300/80">Host shelf/online</div>
+          </div>
+        </div>
+
+        <!-- Parameters, Store Splits & Coordinator Matrix -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Barrel Yield, Pricing & OOT Window -->
+          <div class="glass-card rounded-2xl p-5 space-y-4 text-xs">
+            <h3 class="font-display font-bold text-sm text-amber-400">1. Yield, Pricing &amp; OOT Window</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-stone-400 mb-1">Primary Host Store</label>
+                <select id="inp-primary-retailer" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+                  <option value="G&G">G&amp;G</option>
+                  <option value="Liberty">Liberty</option>
+                  <option value="Bethany">Bethany</option>
+                  <option value="Apollo">Apollo</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">Drop Date</label>
+                <input id="inp-drop-date" type="date" data-barrel-field="dropDate" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">Producer Yield</label>
+                <input id="inp-producer-btls" type="number" min="0" data-barrel-num-field="producerBottles" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">Retailer Yield</label>
+                <input id="inp-retailer-btls" type="number" min="0" data-barrel-num-field="retailerBottles" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">Retail Price ($)</label>
+                <input id="inp-retail-cost" type="number" step="0.01" min="0" data-barrel-num-field="retailCost" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">Tax Rate (%)</label>
+                <input id="inp-tax-rate" type="number" step="0.001" min="0" data-barrel-num-field="taxRate" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">OOT Form Opens</label>
+                <input id="inp-oot-open" type="datetime-local" data-barrel-field="ootWindowOpen" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              </div>
+              <div>
+                <label class="block text-stone-400 mb-1">OOT Form Closes</label>
+                <input id="inp-oot-close" type="datetime-local" data-barrel-field="ootWindowClose" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              </div>
+            </div>
+          </div>
+
+          <!-- Partner Store Splits -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-sm text-sky-400">2. Partner Store Splits</h3>
+            <p class="text-[11px] text-stone-400">Assign secondary store allocations; primary host receives the net local drop automatically.</p>
+            <div id="retailer-splits-container" class="space-y-2"></div>
+          </div>
+
+          <!-- 7 Operational Coordinators -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="font-display font-bold text-sm text-emerald-400">3. Operational Coordinator Matrix</h3>
+            <p class="text-[11px] text-stone-400">Shipping Coordinator's payment handles auto-populate OOT confirmation emails.</p>
+            <div id="coordinator-matrix-container" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Team Requests & Holdbacks -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-display font-bold text-sm text-amber-400">4. Admin/Mod Pulls, Pick Team &amp; Holdbacks</h3>
+            <span id="team-holdback-total-pill" class="px-3 py-1 rounded-full text-xs font-mono bg-oak-950 border border-oak-700 text-amber-300">Combined Pull: 0 btls</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="space-y-2">
+              <div class="flex justify-between text-xs font-semibold text-stone-300">
+                <span>Admin / Mod Pulls</span>
+                <span class="font-mono text-amber-400"><span id="sub-admin-btls">0</span> btls</span>
+              </div>
+              <div id="admin-requests-list" class="space-y-1.5"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-stone-300">
+                <span>Pick Team (<span id="sub-picker-btls" class="font-mono text-amber-400">0</span> btls)</span>
+                <button type="button" data-action="add-picker-row" class="px-2 py-0.5 rounded bg-oak-800 hover:bg-oak-700 text-[11px] text-amber-300 cursor-pointer">+ Picker</button>
+              </div>
+              <div id="picker-requests-list" class="space-y-1.5"></div>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between font-semibold text-stone-300">
+                <span>Barrel Holdbacks</span>
+                <span class="font-mono text-amber-400"><span id="sub-holdback-btls">0</span> btls</span>
+              </div>
+              <div class="space-y-2">
+                <div class="flex items-center justify-between bg-oak-950 border border-oak-700 rounded-xl px-3 py-2">
+                  <span class="text-stone-300">Host Store Holdback</span>
+                  <input id="inp-hb-store" type="number" min="0" data-holdback-key="store" class="w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right font-mono text-stone-100">
+                </div>
+                <div class="flex items-center justify-between bg-oak-950 border border-oak-700 rounded-xl px-3 py-2">
+                  <span class="text-stone-300">Label / Medallion Artists</span>
+                  <input id="inp-hb-artists" type="number" min="0" data-holdback-key="artists" class="w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right font-mono text-stone-100">
+                </div>
+                <div class="flex items-center justify-between bg-oak-950 border border-oak-700 rounded-xl px-3 py-2">
+                  <span class="text-stone-300">Distillery / VIP Gifts</span>
+                  <input id="inp-hb-gifts" type="number" min="0" data-holdback-key="gifts" class="w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right font-mono text-stone-100">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prior Picks Store Shelf Inventory -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display font-bold text-sm text-amber-400">5. Prior Picks Shelf Inventory (Feeds OOT Form Bundling)</h3>
+              <p class="text-[11px] text-stone-400">Any prior pick with &gt; 0 bottles automatically displays on the public Member Drop Form.</p>
+            </div>
+            <button type="button" data-action="add-prior-pick" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold cursor-pointer">
+              + Add Prior Pick
+            </button>
+          </div>
+          <div id="prior-picks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: ALL BARRELS MASTER REPORT & STORE INVENTORY EDITOR            -->
+    <!-- ===================================================================== -->
+    <section id="view-barrels" class="hidden space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Total Club Picks</div>
+          <div id="master-kpi-total" class="text-2xl font-mono font-bold text-stone-100 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Currently Active Pick</div>
+          <div id="master-kpi-active" class="text-sm font-bold text-emerald-400 mt-1 truncate">None Active</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Cumulative Retailer Yield</div>
+          <div id="master-kpi-yield" class="text-2xl font-mono font-bold text-amber-400 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Avg Taxed Bottle Price</div>
+          <div id="master-kpi-avg-price" class="text-2xl font-mono font-bold text-sky-300 mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-lg text-amber-400">All Single Barrels Master Directory &amp; Store Inventory</h2>
+            <p class="text-xs text-stone-400">Edit any Single Barrel detail, adjust per-store bottle counts inline, or delete cancelled picks.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-action="export-barrels-csv" class="px-3.5 py-2 rounded-xl bg-oak-900 hover:bg-oak-800 border border-oak-700 text-xs font-semibold text-stone-200 cursor-pointer">
+              Export Master CSV
+            </button>
+            <button type="button" data-action="open-new-barrel-modal" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer">
+              + New Barrel Pick
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-action="filter-barrels" data-filter="all" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-oak-950 cursor-pointer">All</button>
+            <button type="button" data-action="filter-barrels" data-filter="active" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Active</button>
+            <button type="button" data-action="filter-barrels" data-filter="upcoming" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Upcoming</button>
+            <button type="button" data-action="filter-barrels" data-filter="completed" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Completed</button>
+            <button type="button" data-action="filter-barrels" data-filter="archived" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Archived</button>
+          </div>
+          <input id="all-barrels-search" type="text" placeholder="Search code, pick name, distillery, store..."
+            class="bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5 text-xs text-stone-100 w-full sm:w-64">
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
+                <th class="py-2.5 px-3">Code &amp; Pick Name</th>
+                <th class="py-2.5 px-3">Distillery &amp; Specs</th>
+                <th class="py-2.5 px-3">Drop &amp; Host</th>
+                <th class="py-2.5 px-3 text-right">Pricing</th>
+                <th class="py-2.5 px-3">Store Inventory (G&amp;G / Lib / Beth / Apo)</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="all-barrels-tbody" class="divide-y divide-oak-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: OOT OPS PORTAL (PAYMENT VERIFICATION, MANIFEST & DELETE)      -->
+    <!-- ===================================================================== -->
+    <section id="view-oot" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-oak-700 pb-4">
+          <div>
+            <h2 class="font-display font-bold text-lg text-amber-400">OOT Member Fulfillment &amp; Payment Queue</h2>
+            <p class="text-xs text-stone-400">
+              Active Shipping Coordinator: <strong id="oot-shipping-coord-name" class="text-stone-200">Unassigned</strong>
+              <span id="oot-shipping-coord-email" class="font-mono text-sky-300"></span>
+            </p>
+            <div class="flex flex-wrap gap-3 mt-1.5 text-[11px] font-mono text-stone-300">
+              <span>Venmo: <strong id="oot-coord-venmo" class="text-amber-300">—</strong></span>
+              <span>PayPal: <strong id="oot-coord-paypal" class="text-stone-200">—</strong></span>
+              <span>Zelle: <strong id="oot-coord-zelle" class="text-stone-200">—</strong></span>
+            </div>
+          </div>
+          <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
+            Export Shipping Manifest CSV
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
+                <th class="py-2.5 px-3">Payment</th>
+                <th class="py-2.5 px-3">Member</th>
+                <th class="py-2.5 px-3">Shipping Address</th>
+                <th class="py-2.5 px-3 text-center">Btls</th>
+                <th class="py-2.5 px-3">Method</th>
+                <th class="py-2.5 px-3">Prior Picks</th>
+                <th class="py-2.5 px-3 text-right">Est. Total</th>
+                <th class="py-2.5 px-3 text-right">Platform / Actions</th>
+              </tr>
+            </thead>
+            <tbody id="oot-orders-tbody" class="divide-y divide-oak-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 6: CROSS-DROP OOT MEMBER PURCHASE HISTORY REPORT                 -->
+    <!-- ===================================================================== -->
+    <section id="view-history" class="hidden space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Unique OOT Members</div>
+          <div id="hist-kpi-members" class="text-2xl font-mono font-bold text-stone-100 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Total Drop Entries</div>
+          <div id="hist-kpi-orders" class="text-2xl font-mono font-bold text-sky-300 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Total Bottles Purchased</div>
+          <div id="hist-kpi-bottles" class="text-2xl font-mono font-bold text-amber-400 mt-1">0</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-[11px] text-stone-400 uppercase">Cumulative OOT Spend</div>
+          <div id="hist-kpi-spend" class="text-2xl font-mono font-bold text-emerald-400 mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-lg text-amber-400">OOT Member Purchase History Across All Barrels</h2>
+            <p class="text-xs text-stone-400">Aggregated by Email Address &amp; Full Name across every Single Barrel release.</p>
+          </div>
+          <button type="button" data-action="export-oot-history" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer">
+            Export Member History CSV
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <input id="hist-search-input" type="text" placeholder="Search Email, FB Name, Phone, Barrel..."
+            class="bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          <div class="flex items-center gap-2">
+            <span class="text-stone-400 shrink-0">From:</span>
+            <input id="hist-date-from" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-stone-400 shrink-0">To:</span>
+            <input id="hist-date-to" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <select id="hist-paid-filter" class="bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <option value="all">All Orders (Paid &amp; Unpaid)</option>
+            <option value="paid">Paid Orders Only</option>
+            <option value="unpaid">Unpaid / Pending Only</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
+                <th class="py-2.5 px-3">Member (Email Key)</th>
+                <th class="py-2.5 px-3">Location</th>
+                <th class="py-2.5 px-3 text-center">Drops</th>
+                <th class="py-2.5 px-3 text-center">Bottles</th>
+                <th class="py-2.5 px-3 text-right">Est. Spend</th>
+                <th class="py-2.5 px-3">Single Barrel Picks Purchased</th>
+              </tr>
+            </thead>
+            <tbody id="oot-history-tbody" class="divide-y divide-oak-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 7: ADMIN PROFILES & PAYMENT HANDLES DIRECTORY                    -->
+    <!-- ===================================================================== -->
+    <section id="view-profiles" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-oak-700 pb-3">
+          <div>
+            <h2 class="font-display font-bold text-lg text-amber-400">My Admin Payment &amp; Contact Profile</h2>
+            <p class="text-xs text-stone-400">Strictly locked to your authenticated account. Used automatically when assigned as Shipping Coordinator.</p>
+          </div>
+          <span id="profile-auth-uid-pill" class="px-3 py-1 rounded-full text-[11px] font-mono bg-oak-950 border border-oak-700 text-sky-300">Not Signed In</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div>
+            <label class="block text-stone-400 mb-1">Display Name *</label>
+            <input id="prof-full-name" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Notification Email *</label>
+            <input id="prof-email" type="email" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Venmo Handle</label>
+            <input id="prof-venmo" type="text" placeholder="@handle" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">PayPal Handle / Email</label>
+            <input id="prof-paypal" type="text" placeholder="@paypal" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Zelle Phone / Email</label>
+            <input id="prof-zelle" type="text" placeholder="phone or email" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" data-action="save-admin-profile" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer">
+            Save My Profile
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-base text-stone-100">Club Admin Team Directory (Read-Only)</h3>
+          <span id="admin-directory-count" class="text-xs font-mono text-stone-400">0 Live Profiles</span>
+        </div>
+        <div id="admin-profiles-directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 5: PARTNER RETAILER PORTAL (SCOPED BY STORE LOGIN OR ADMIN)      -->
+    <!-- ===================================================================== -->
+    <section id="view-retailer" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-display font-bold text-sky-400 flex items-center gap-2">
+              <i data-lucide="store" class="w-5 h-5"></i>
+              <span id="retailer-portal-title">Partner Store Allocation &amp; Inventory Portal</span>
+            </h2>
+            <p class="text-xs text-stone-400">View your store's net bottle allocation and update remaining prior pick stock levels.</p>
+          </div>
+          <div id="admin-retailer-switcher" class="hidden flex items-center gap-2 bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5">
+            <span class="text-[11px] text-stone-400">Viewing Store:</span>
+            <select id="admin-retailer-select" class="bg-transparent text-xs font-bold text-sky-300 focus:outline-none">
+              <option value="G&G">G&amp;G</option>
+              <option value="Liberty">Liberty</option>
+              <option value="Bethany">Bethany</option>
+              <option value="Apollo">Apollo</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="retailer-portal-content" class="space-y-4">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: SUPABASE AUTHENTICATION (ADMIN & STORE SIGN IN)                -->
+  <!-- ======================================================================= -->
+  <div id="supabase-auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 space-y-5 border border-amber-500/30">
+      <div class="flex items-center justify-between border-b border-oak-700 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield" class="w-5 h-5 text-amber-400"></i>
+          <h3 class="font-display font-bold text-base text-stone-100">Admin &amp; Partner Store Sign In</h3>
+        </div>
+        <button type="button" data-action="close-auth-modal" class="text-stone-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Signed-In Status Panel -->
+      <div id="sb-signed-in-panel" class="hidden p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/30 space-y-3">
+        <div class="text-xs text-emerald-300 font-semibold">Authenticated Session Active</div>
+        <div id="sb-user-email-display" class="text-xs font-mono text-stone-200"></div>
+        <div class="flex gap-2">
+          <button type="button" data-action="sync-live-db" class="flex-1 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-xs font-semibold cursor-pointer">
+            Refresh Live DB
+          </button>
+          <button type="button" data-action="sign-out" class="flex-1 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 text-xs font-semibold cursor-pointer">
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="sb-auth-form" class="space-y-4">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[11px] text-stone-400 mb-1">Supabase Project URL</label>
+            <input id="sb-url-input" type="url" required placeholder="https://xxxx.supabase.co"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-[11px] text-stone-400 mb-1">Supabase Anon Public Key</label>
+            <input id="sb-key-input" type="password" required placeholder="eyJhbGci..."
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-[11px] text-stone-400 mb-1">Admin or Store Email</label>
+            <input id="sb-login-email" type="email" required placeholder="admin@example.com"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs text-stone-100">
+          </div>
+          <div>
+            <label class="block text-[11px] text-stone-400 mb-1">Password</label>
+            <input id="sb-login-password" type="password" required placeholder="••••••••"
+              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs text-stone-100">
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
+          Connect &amp; Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: NEW SINGLE BARREL PICK                                         -->
+  <!-- ======================================================================= -->
+  <div id="new-barrel-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-6 space-y-4 border border-amber-500/30">
+      <div class="flex items-center justify-between border-b border-oak-700 pb-3">
+        <h3 class="font-display font-bold text-base text-amber-400">Create New Single Barrel Release</h3>
+        <button type="button" data-action="close-new-barrel-modal" class="text-stone-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="new-barrel-form" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Barrel Code *</label>
+            <input id="nb-code" type="text" required placeholder="e.g. RR-2026-A" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 font-mono">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Primary Host Store *</label>
+            <select id="nb-retailer" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              <option value="G&G">G&amp;G</option>
+              <option value="Liberty">Liberty</option>
+              <option value="Bethany">Bethany</option>
+              <option value="Apollo">Apollo</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-stone-400 mb-1">Single Barrel Pick Name *</label>
+          <input id="nb-name" type="text" required placeholder="e.g. Russell's Reserve Private Barrel" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Distillery *</label>
+            <input id="nb-distillery" type="text" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Age / Proof Specs *</label>
+            <input id="nb-specs" type="text" required placeholder="9 Years • 110 Proof" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Drop Date</label>
+            <input id="nb-date" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Retailer Yield (Btls)</label>
+            <input id="nb-btls" type="number" min="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Retail Price ($)</label>
+            <input id="nb-price" type="number" step="0.01" min="0" value="79.99" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">OOT Form Opens (Optional)</label>
+            <input id="nb-oot-open" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">OOT Form Closes (Optional)</label>
+            <input id="nb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" data-action="close-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Launch Barrel Pick</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: EDIT ALL SINGLE BARREL DETAILS & STORE INVENTORY               -->
+  <!-- ======================================================================= -->
+  <div id="edit-barrel-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-amber-500/30 my-8">
+      <div class="flex items-center justify-between border-b border-oak-700 pb-3">
+        <h3 class="font-display font-bold text-base text-amber-400">Edit Single Barrel Details &amp; Store Inventory</h3>
+        <button type="button" data-action="close-edit-barrel-modal" class="text-stone-400 hover:text-white cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="edit-barrel-form" class="space-y-4 text-xs">
+        <input id="eb-id" type="hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Barrel Code *</label>
+            <input id="eb-code" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-stone-400 mb-1">Pick Name *</label>
+            <input id="eb-name" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Distillery *</label>
+            <input id="eb-distillery" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Age / Proof Specs *</label>
+            <input id="eb-specs" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Release Status</label>
+            <select id="eb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              <option value="active">Active (Live OOT Form)</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Drop Date</label>
+            <input id="eb-drop-date" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Primary Host Store</label>
+            <select id="eb-primary-retailer" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+              <option value="G&G">G&amp;G</option>
+              <option value="Liberty">Liberty</option>
+              <option value="Bethany">Bethany</option>
+              <option value="Apollo">Apollo</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Retail Cost ($)</label>
+            <input id="eb-retail-cost" type="number" step="0.01" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Tax Rate (%)</label>
+            <input id="eb-tax-rate" type="number" step="0.001" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">Producer Yield</label>
+            <input id="eb-producer-btls" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Retailer Yield</label>
+            <input id="eb-retailer-btls" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Store HB</label>
+            <input id="eb-hb-store" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Artists HB</label>
+            <input id="eb-hb-artists" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Gifts HB</label>
+            <input id="eb-hb-gifts" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+        </div>
+
+        <!-- Per-Partner Store Inventory Allocations -->
+        <div class="p-3.5 rounded-xl bg-oak-900 border border-sky-500/25 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sky-300">Partner Store Inventory / Bottle Counts</span>
+            <span id="eb-store-inv-total" class="font-mono text-sky-200">Total: 0 btls</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[10px] text-stone-400 mb-1">G&amp;G Bottles</label>
+              <input id="eb-inv-gg" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
+            </div>
+            <div>
+              <label class="block text-[10px] text-stone-400 mb-1">Liberty Bottles</label>
+              <input id="eb-inv-liberty" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
+            </div>
+            <div>
+              <label class="block text-[10px] text-stone-400 mb-1">Bethany Bottles</label>
+              <input id="eb-inv-bethany" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
+            </div>
+            <div>
+              <label class="block text-[10px] text-stone-400 mb-1">Apollo Bottles</label>
+              <input id="eb-inv-apollo" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-stone-400 mb-1">OOT Form Opens</label>
+            <input id="eb-oot-open" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">OOT Form Closes</label>
+            <input id="eb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-oak-700 flex items-center justify-between gap-2">
+          <div id="eb-delete-zone">
+            <button type="button" data-action="arm-edit-modal-delete" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer">
+              Delete Barrel
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-action="close-edit-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION JAVASCRIPT (NO INLINE HANDLERS; CSP HASH ENFORCED)          -->
+  <!-- ======================================================================= -->
+  <script id="app-main-script">
+    if (window.tailwind) {
+      window.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              display: ['Cinzel', 'serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+            },
+            colors: {
+              oak: {
+                950: '#0c0a09',
+                900: '#161311',
+                850: '#1e1916',
+                800: '#27201c',
+                700: '#382e28',
+                600: '#4d3f36',
+              },
+              amber: {
+                450: '#f59e0b',
+                550: '#d97706',
+              }
+            }
+          }
+        }
+      };
+    }
+
+    // Optional pre-filled Supabase credentials (can also be entered in the Sign In modal)
+    const DEFAULT_SUPABASE_URL = "https://eaaawoedrgtwplpsqmtr.supabase.co";
+    const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_rF0CThSCO--PWJwBVbLjjw_XqjMduVO";
+
+    const RETAILERS = ["G&G", "Liberty", "Bethany", "Apollo"];
+    const COORDINATOR_ROLES = [
+      { key: "barrel", title: "Barrel Coordinator" },
+      { key: "hype", title: "Hype / Drop Coordinator" },
+      { key: "design", title: "Design & Medallion Coordinator" },
+      { key: "payment", title: "Payment Coordinator" },
+      { key: "mule", title: "Mule / Local Handoff Coordinator" },
+      { key: "shipping", title: "Shipping Coordinator" },
+      { key: "sticker", title: "Tater Sticker Coordinator" }
+    ];
+
+    // Live DB-backed state (no static placeholder data)
+    let supabaseClient = null;
+    let supabaseSession = null;
+    let userRole = "public"; // "public" | "admin" | "retailer"
+    let assignedStoreName = null;
+    let currentView = "member";
+
+    let ADMIN_ROSTER = [];
+    let adminPaymentProfiles = {};
+    let barrelsStore = [];
+    let activeBarrelId = null;
+    let priorPicks = [];
+    let ootRequests = [];
+
+    let allBarrelsFilter = "all";
+    let armedBarrelDeleteId = null;
+    let armedBarrelDeleteTimer = null;
+    let armedOOTDeleteId = null;
+    let armedOOTDeleteTimer = null;
+
+    // Strict HTML/Attribute escaping utility to prevent Stored XSS from DB values
+    function escapeHTML(val) {
+      if (val === null || val === undefined) return "";
+      return String(val)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/`/g, "&#96;");
+    }
+
+    // CSV Formula Injection protection (neutralizes leading =, +, -, @, tab, CR)
+    function sanitizeCSVCell(val) {
+      let str = String(val ?? "");
+      if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    function getActiveBarrel() {
+      if (!barrelsStore.length) return null;
+      return barrelsStore.find(b => b.id === activeBarrelId) || barrelsStore.find(b => b.status === "active") || barrelsStore[0];
+    }
+
+    function getPublicDropBarrel() {
+      if (!barrelsStore.length) return null;
+      return barrelsStore.find(b => b.status === "active") || null;
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const colors = {
+        success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+        warning: "bg-rose-950/95 border-rose-500/50 text-rose-200",
+        info: "bg-oak-900/95 border-amber-500/40 text-amber-100"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-2xl transition-all max-w-sm ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 4200);
+    }
+
+    function safeRefreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === "function") {
+          window.lucide.createIcons();
+        }
+      } catch (e) {
+        console.warn("Lucide icon refresh skipped:", e);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // NAVIGATION & ROLE VISIBILITY
+    // -------------------------------------------------------------------------
+    function applyRoleVisibility() {
+      const adminTabs = document.querySelectorAll(".admin-only");
+      const storeTabs = document.querySelectorAll(".store-only");
+      const adminOrStoreTabs = document.querySelectorAll(".admin-or-store");
+      const adminWrapper = document.getElementById("active-admin-wrapper");
+      const storeWrapper = document.getElementById("active-store-badge-wrapper");
+      const roleBadge = document.getElementById("role-badge");
+
+      adminTabs.forEach(el => el.classList.toggle("hidden", userRole !== "admin"));
+      storeTabs.forEach(el => el.classList.toggle("hidden", userRole !== "retailer"));
+      adminOrStoreTabs.forEach(el => el.classList.toggle("hidden", userRole !== "admin" && userRole !== "retailer"));
+      if (adminWrapper) adminWrapper.classList.toggle("hidden", userRole !== "admin");
+      if (storeWrapper) storeWrapper.classList.toggle("hidden", userRole !== "retailer");
+
+      if (roleBadge) {
+        if (userRole === "admin") {
+          roleBadge.textContent = "Club Admin Ops";
+          roleBadge.className = "hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+        } else if (userRole === "retailer") {
+          roleBadge.textContent = `Store Partner: ${assignedStoreName || ""}`;
+          roleBadge.className = "hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/30";
+        } else {
+          roleBadge.textContent = "Public Drop Intake";
+          roleBadge.className = "hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30";
+        }
+      }
+    }
+
+    function switchView(view) {
+      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles") && userRole !== "admin") {
+        openSupabaseAuthModal();
+        return;
+      }
+      if (view === "retailer" && userRole !== "retailer" && userRole !== "admin") {
+        openSupabaseAuthModal();
+        return;
+      }
+      currentView = view;
+      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer"].forEach(v => {
+        const sec = document.getElementById(`view-${v}`);
+        if (sec) sec.classList.toggle("hidden", v !== view);
+        const tab = document.getElementById(`tab-${v}`);
+        if (tab) {
+          if (v === view) {
+            tab.classList.add("bg-amber-500", "text-oak-950", "shadow");
+            tab.classList.remove("text-stone-300");
+          } else {
+            tab.classList.remove("bg-amber-500", "text-oak-950", "shadow");
+            tab.classList.add("text-stone-300");
+          }
+        }
+      });
+
+      if (view === "member") {
+        renderMemberActiveBarrelBanner();
+        renderMemberPriorPicks();
+        updateMemberFormEstimate();
+      } else if (view === "admin") {
+        loadBarrelIntoUI();
+      } else if (view === "barrels") {
+        renderAllBarrelsReport();
+      } else if (view === "oot") {
+        renderOOTPortalTable();
+      } else if (view === "history") {
+        renderOOTMemberHistoryReport();
+      } else if (view === "profiles") {
+        renderAdminProfilesPortal();
+      } else if (view === "retailer") {
+        renderRetailerPortal();
+      }
+      safeRefreshIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // SUPABASE AUTH & LIVE DATABASE SYNC
+    // -------------------------------------------------------------------------
+    let idleTimeoutTimer = null;
+    const ADMIN_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30-minute inactivity auto-signout for Admin/Store sessions
+
+    function resetAdminIdleTimer() {
+      if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
+      if (!supabaseSession || userRole === "public") return;
+      idleTimeoutTimer = setTimeout(async () => {
+        showToast("Session locked after 30 minutes of inactivity.", "warning");
+        await handleSupabaseSignOut();
+      }, ADMIN_IDLE_TIMEOUT_MS);
+    }
+
+    ["click", "keydown", "mousemove", "scroll"].forEach(evt => {
+      window.addEventListener(evt, resetAdminIdleTimer, { passive: true });
+    });
+
+    function openSupabaseAuthModal() {
+      const modal = document.getElementById("supabase-auth-modal");
+      if (!modal) return;
+      const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
+      const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
+      const urlInp = document.getElementById("sb-url-input");
+      const keyInp = document.getElementById("sb-key-input");
+      if (urlInp && savedUrl) urlInp.value = savedUrl;
+      if (keyInp && savedKey) keyInp.value = savedKey;
+
+      const signedInPanel = document.getElementById("sb-signed-in-panel");
+      const authForm = document.getElementById("sb-auth-form");
+      const emailDisplay = document.getElementById("sb-user-email-display");
+      if (supabaseSession && supabaseSession.user) {
+        if (signedInPanel) signedInPanel.classList.remove("hidden");
+        if (authForm) authForm.classList.add("hidden");
+        if (emailDisplay) emailDisplay.textContent = supabaseSession.user.email;
+      } else {
+        if (signedInPanel) signedInPanel.classList.add("hidden");
+        if (authForm) authForm.classList.remove("hidden");
+      }
+
+      modal.classList.remove("hidden");
+      safeRefreshIcons();
+    }
+
+    function closeSupabaseAuthModal() {
+      const modal = document.getElementById("supabase-auth-modal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function initSupabaseClient(url, anonKey) {
+      if (!url || !anonKey || !window.supabase) return null;
+      supabaseClient = window.supabase.createClient(url.trim(), anonKey.trim(), {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storageKey: "ssw_sb_auth_token"
+        }
+      });
+
+      supabaseClient.auth.onAuthStateChange((event, session) => {
+        supabaseSession = session || null;
+        if (event === "SIGNED_OUT" || !session) {
+          userRole = "public";
+          assignedStoreName = null;
+          if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
+          updateConnectionBadge(true, "Admin / Store Sign In");
+          applyRoleVisibility();
+        } else if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
+          resetAdminIdleTimer();
+        }
+      });
+
+      return supabaseClient;
+    }
+
+    async function handleSupabaseSignIn(e) {
+      e.preventDefault();
+      const url = document.getElementById("sb-url-input").value.trim();
+      const anonKey = document.getElementById("sb-key-input").value.trim();
+      const email = document.getElementById("sb-login-email").value.trim();
+      const password = document.getElementById("sb-login-password").value;
+
+      localStorage.setItem("ssw_sb_url", url);
+      localStorage.setItem("ssw_sb_key", anonKey);
+
+      const client = initSupabaseClient(url, anonKey);
+      if (!client) {
+        showToast("Supabase SDK failed to load.", "warning");
+        return;
+      }
+
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        showToast(`Sign in failed: ${error.message}`, "warning");
+        return;
+      }
+
+      supabaseSession = data.session;
+      resetAdminIdleTimer();
+      closeSupabaseAuthModal();
+      await syncAllFromSupabase();
+      showToast(`Signed in as ${email}`, "success");
+    }
+
+    async function handleSupabaseSignOut() {
+      if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      supabaseSession = null;
+      userRole = "public";
+      assignedStoreName = null;
+      updateConnectionBadge(false);
+      applyRoleVisibility();
+      closeSupabaseAuthModal();
+      switchView("member");
+      showToast("Signed out.", "info");
+    }
+
+    function updateConnectionBadge(connected, labelText) {
+      const dot = document.getElementById("sb-status-dot");
+      const label = document.getElementById("sb-status-label");
+      if (dot) {
+        dot.className = connected ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-amber-400";
+      }
+      if (label) {
+        label.textContent = labelText || (connected ? "Live DB Connected" : "Admin / Store Sign In");
+      }
+    }
+
+    async function syncAllFromSupabase() {
+      if (!supabaseClient) return;
+
+      // Check session
+      const { data: sessData } = await supabaseClient.auth.getSession();
+      supabaseSession = sessData?.session || null;
+
+      // Fetch Retailers lookup
+      const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
+      const retailerIdToName = {};
+      const retailerNameToId = {};
+      (retailersData || []).forEach(r => {
+        retailerIdToName[r.id] = r.name;
+        retailerNameToId[r.name] = r.id;
+      });
+
+      // Determine caller role if authenticated
+      if (supabaseSession && supabaseSession.user) {
+        const uid = supabaseSession.user.id;
+        const { data: adminRow } = await supabaseClient
+          .from("admin_profiles")
+          .select("*")
+          .eq("auth_user_id", uid)
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (adminRow) {
+          userRole = "admin";
+          const adminLabel = document.getElementById("active-admin-label");
+          if (adminLabel) adminLabel.textContent = adminRow.full_name;
+          updateConnectionBadge(true, `Admin: ${adminRow.full_name}`);
+        } else {
+          const { data: storeUserRow } = await supabaseClient
+            .from("retailer_users")
+            .select("retailer_id")
+            .eq("auth_user_id", uid)
+            .maybeSingle();
+          if (storeUserRow && retailerIdToName[storeUserRow.retailer_id]) {
+            userRole = "retailer";
+            assignedStoreName = retailerIdToName[storeUserRow.retailer_id];
+            const storeBadge = document.getElementById("active-store-badge-name");
+            if (storeBadge) storeBadge.textContent = assignedStoreName;
+            updateConnectionBadge(true, `Store: ${assignedStoreName}`);
+          } else {
+            userRole = "public";
+            updateConnectionBadge(true, supabaseSession.user.email);
+          }
+        }
+      } else {
+        userRole = "public";
+        updateConnectionBadge(true, "Admin / Store Sign In");
+      }
+      applyRoleVisibility();
+
+      // Load Admin Profiles (Admins only)
+      if (userRole === "admin") {
+        const { data: profilesData } = await supabaseClient
+          .from("admin_profiles")
+          .select("*")
+          .order("full_name", { ascending: true });
+
+        adminPaymentProfiles = {};
+        ADMIN_ROSTER = [];
+        (profilesData || []).forEach(p => {
+          ADMIN_ROSTER.push(p.full_name);
+          adminPaymentProfiles[p.full_name] = {
+            id: p.id,
+            authUserId: p.auth_user_id,
+            fullName: p.full_name,
+            email: p.email || "",
+            venmo: p.venmo_handle || "",
+            paypal: p.paypal_handle || "",
+            zelle: p.zelle_contact || "",
+            updatedAt: p.updated_at ? new Date(p.updated_at).toLocaleDateString() : "—"
+          };
+        });
+      }
+
+      // Load barrels from the least-privileged source appropriate to the caller.
+      // Public visitors receive only the restricted active-barrel view.
+      const barrelQuery = userRole === "public"
+        ? supabaseClient
+            .from("v_public_barrels")
+            .select("*")
+            .order("drop_date", { ascending: false })
+        : userRole === "retailer"
+          ? supabaseClient
+              .from("v_retailer_barrels")
+              .select("*")
+              .order("created_at", { ascending: false })
+          : supabaseClient
+              .from("barrels")
+              .select("*")
+              .order("created_at", { ascending: false });
+
+      const { data: barrelsData, error: barrelsLoadError } = await barrelQuery;
+      if (barrelsLoadError) {
+        console.error("Barrel loading failed:", barrelsLoadError);
+        showToast("Unable to load barrel information. Please refresh or try again later.", "warning");
+      }
+
+      if (barrelsData) {
+        const barrelIds = barrelsData.map(b => b.id);
+        let splitsByBarrel = {};
+        let splitRecordsByBarrel = {};
+        let coordsByBarrel = {};
+        let teamByBarrel = {};
+        let ootByBarrel = {};
+
+        // Public users do not need retailer allocations or private split records.
+        if (barrelIds.length > 0 && userRole !== "public") {
+          const { data: splitsData, error: splitsLoadError } = await supabaseClient
+            .from("barrel_retailer_splits")
+            .select("id, barrel_id, retailer_id, allocated_bottles, sold_online, picked_up_in_store")
+            .in("barrel_id", barrelIds);
+
+          if (splitsLoadError) {
+            console.error("Retailer split loading failed:", splitsLoadError);
+          }
+          (splitsData || []).forEach(s => {
+            if (!splitsByBarrel[s.barrel_id]) splitsByBarrel[s.barrel_id] = {};
+            if (!splitRecordsByBarrel[s.barrel_id]) splitRecordsByBarrel[s.barrel_id] = {};
+            const rName = retailerIdToName[s.retailer_id];
+            if (rName) {
+              splitsByBarrel[s.barrel_id][rName] = Number(s.allocated_bottles) || 0;
+              splitRecordsByBarrel[s.barrel_id][rName] = {
+                id: s.id,
+                allocatedBottles: Number(s.allocated_bottles) || 0,
+                soldOnline: Number(s.sold_online) || 0,
+                pickedUpInStore: Number(s.picked_up_in_store) || 0
+              };
+            }
+          });
+
+          if (userRole === "admin") {
+            const { data: coordsData } = await supabaseClient
+              .from("barrel_coordinators")
+              .select("*")
+              .in("barrel_id", barrelIds);
+
+            const profileIdToName = {};
+            Object.values(adminPaymentProfiles).forEach(p => {
+              profileIdToName[p.id] = p.fullName;
+            });
+
+            (coordsData || []).forEach(c => {
+              if (!coordsByBarrel[c.barrel_id]) coordsByBarrel[c.barrel_id] = {};
+              coordsByBarrel[c.barrel_id][c.role_key] = profileIdToName[c.admin_profile_id] || "";
+            });
+
+            const { data: teamData } = await supabaseClient
+              .from("barrel_team_requests")
+              .select("*")
+              .in("barrel_id", barrelIds);
+
+            (teamData || []).forEach(t => {
+              if (!teamByBarrel[t.barrel_id]) teamByBarrel[t.barrel_id] = { admin: [], picker: [] };
+              const item = { id: t.id, name: t.member_name, qty: Number(t.bottles_requested) || 0 };
+              if (t.team_type === "admin_mod") teamByBarrel[t.barrel_id].admin.push(item);
+              else teamByBarrel[t.barrel_id].picker.push(item);
+            });
+
+            const { data: ootData } = await supabaseClient
+              .from("oot_requests")
+              .select("*")
+              .in("barrel_id", barrelIds)
+              .order("submitted_at", { ascending: false });
+
+            (ootData || []).forEach(o => {
+              if (!ootByBarrel[o.barrel_id]) ootByBarrel[o.barrel_id] = [];
+              ootByBarrel[o.barrel_id].push({
+                id: o.id,
+                fbName: o.fb_full_name,
+                email: o.email,
+                phone: o.phone,
+                shipFirst: o.ship_first_name,
+                shipLast: o.ship_last_name,
+                street: o.mailing_street,
+                unit: o.mailing_unit || "",
+                city: o.mailing_city,
+                state: o.mailing_state,
+                zip: o.mailing_zip,
+                qty: Number(o.bottles_requested) || 1,
+                method: o.fulfillment_method,
+                platform: o.payment_platform,
+                priorPicksList: o.prior_pick_notes || "None",
+                paid: o.paid_status === "Paid",
+                submittedAt: o.submitted_at
+              });
+            });
+          }
+        }
+
+        barrelsStore = barrelsData.map(b => {
+          const primaryName = retailerIdToName[b.primary_retailer_id] || "G&G";
+          const savedSplits = splitsByBarrel[b.id] || {};
+          const splits = {};
+          RETAILERS.forEach(r => {
+            splits[r] = savedSplits[r] ?? 0;
+          });
+
+          const defaultAdminReqs = ADMIN_ROSTER.map(name => ({ name, qty: 0 }));
+          const loadedAdminReqs = teamByBarrel[b.id]?.admin?.length ? teamByBarrel[b.id].admin : defaultAdminReqs;
+          const loadedPickerReqs = teamByBarrel[b.id]?.picker || [];
+
+          return {
+            id: b.id,
+            code: b.code,
+            name: b.name,
+            distillery: b.distillery,
+            specs: b.specs,
+            dropDate: b.drop_date || "",
+            status: b.status || "active",
+            primaryRetailer: primaryName,
+            // The public view supplies the already tax-inclusive price and
+            // deliberately omits the underlying retail cost and tax rate.
+            retailCost: Number(b.retail_cost) || 0,
+            taxRate: Number(b.tax_rate_pct) || 8.25,
+            publicTaxedBottlePrice: b.public_taxed_bottle_price == null
+              ? null
+              : Number(b.public_taxed_bottle_price),
+            // Retailer view intentionally excludes shipping-cost fields.
+            shipFirstFee: userRole === "retailer" ? 0 : Number(b.shipping_fee_first_bottle ?? 25),
+            shipAddlFee: userRole === "retailer" ? 0 : Number(b.shipping_fee_additional_bottle ?? 5),
+            producerBottles: Number(b.bottles_per_producer) || 0,
+            retailerBottles: Number(b.bottles_per_retailer) || 0,
+            holdbacks: {
+              store: Number(b.holdback_store) || 0,
+              artists: Number(b.holdback_artists) || 0,
+              gifts: Number(b.holdback_gifts) || 0
+            },
+            ootWindowOpen: b.oot_window_open ? b.oot_window_open.slice(0, 16) : "",
+            ootWindowClose: b.oot_window_close ? b.oot_window_close.slice(0, 16) : "",
+            splits,
+            retailerSplitRecords: splitRecordsByBarrel[b.id] || {},
+            coordinators: coordsByBarrel[b.id] || {},
+            adminRequests: loadedAdminReqs,
+            pickerRequests: loadedPickerReqs,
+            ootRequests: ootByBarrel[b.id] || []
+          };
+        });
+
+        if (!activeBarrelId || !barrelsStore.some(b => b.id === activeBarrelId)) {
+          const active = barrelsStore.find(b => b.status === "active") || barrelsStore[0];
+          activeBarrelId = active ? active.id : null;
+        }
+      }
+
+      // Load Prior Picks (Public reads aggregated v_available_prior_picks; Admins/Retailers read store inventory)
+      if (userRole === "admin" || userRole === "retailer") {
+        const { data: priorData } = await supabaseClient
+          .from("prior_picks")
+          .select("id, code, name, is_archived, prior_pick_store_inventory(retailer_id, quantity_available)")
+          .eq("is_archived", false);
+
+        if (priorData) {
+          priorPicks = priorData.map(pp => {
+            const stock = { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 };
+            let unmappedTotal = 0;
+            (pp.prior_pick_store_inventory || []).forEach(inv => {
+              const qty = Number(inv.quantity_available) || 0;
+              const rName = retailerIdToName[inv.retailer_id];
+              if (rName) {
+                stock[rName] = qty;
+              } else {
+                unmappedTotal += qty;
+              }
+            });
+            return { id: pp.id, code: pp.code, name: pp.name, stock, unmappedTotal };
+          });
+        }
+      } else {
+        const { data: publicPriors } = await supabaseClient
+          .from("v_available_prior_picks")
+          .select("prior_pick_id, code, name, total_stock_remaining");
+
+        if (publicPriors) {
+          priorPicks = publicPriors.map(pp => ({
+            id: pp.prior_pick_id,
+            code: pp.code,
+            name: pp.name,
+            stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
+            unmappedTotal: Number(pp.total_stock_remaining) || 0
+          }));
+        }
+      }
+
+      const activeB = getActiveBarrel();
+      ootRequests = activeB ? activeB.ootRequests : [];
+
+      if (userRole === "admin" && currentView === "member") {
+        switchView("admin");
+      } else if (userRole === "retailer" && currentView === "member") {
+        switchView("retailer");
+      } else {
+        switchView(currentView);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // INVENTORY MATH & RECALCULATION
+    // -------------------------------------------------------------------------
+    function computeBarrelMetrics(b) {
+      if (!b) {
+        return {
+          lostWH: 0, otherStores: 0, adminTotal: 0, pickerTotal: 0,
+          holdbackTotal: 0, primaryGross: 0, ootShipTotal: 0, netLocalDrop: 0, taxedPrice: 0
+        };
+      }
+      const lostWH = Math.max(0, (b.producerBottles || 0) - (b.retailerBottles || 0));
+      const otherStores = RETAILERS
+        .filter(r => r !== b.primaryRetailer)
+        .reduce((sum, r) => sum + (Number(b.splits?.[r]) || 0), 0);
+      const adminTotal = (b.adminRequests || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+      const pickerTotal = (b.pickerRequests || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+      const holdbackTotal = (Number(b.holdbacks?.store) || 0) + (Number(b.holdbacks?.artists) || 0) + (Number(b.holdbacks?.gifts) || 0);
+      const primaryGross = Math.max(0, (b.retailerBottles || 0) - otherStores - adminTotal - pickerTotal - holdbackTotal);
+      const ootShipTotal = (b.ootRequests || [])
+        .filter(o => o.method === "Ship")
+        .reduce((s, o) => s + (Number(o.qty) || 0), 0);
+      const netLocalDrop = Math.max(0, primaryGross - ootShipTotal);
+      const taxedPrice = b.publicTaxedBottlePrice != null
+        ? Number(b.publicTaxedBottlePrice)
+        : Math.round((Number(b.retailCost) || 0) * (1 + (Number(b.taxRate) || 0) / 100) * 100) / 100;
+
+      return {
+        lostWH, otherStores, adminTotal, pickerTotal, holdbackTotal,
+        primaryGross, ootShipTotal, netLocalDrop, taxedPrice
+      };
+    }
+
+    function recalculateAll() {
+      const b = getActiveBarrel();
+      const badge = document.getElementById("oot-badge-count");
+      if (badge) badge.textContent = b ? (b.ootRequests || []).length : 0;
+
+      if (!b) return;
+      const m = computeBarrelMetrics(b);
+
+      document.getElementById("kpi-producer").textContent = b.producerBottles || 0;
+      document.getElementById("kpi-lost").textContent = `${m.lostWH} lost WH`;
+      document.getElementById("kpi-retailer").textContent = b.retailerBottles || 0;
+      document.getElementById("kpi-other-stores").textContent = m.otherStores;
+      document.getElementById("kpi-admin").textContent = m.adminTotal;
+      document.getElementById("kpi-pickers").textContent = m.pickerTotal;
+      document.getElementById("kpi-holdbacks").textContent = m.holdbackTotal;
+      document.getElementById("kpi-oot").textContent = m.ootShipTotal;
+      document.getElementById("kpi-primary-gross").textContent = `of ${m.primaryGross} host`;
+      document.getElementById("kpi-net-local").textContent = m.netLocalDrop;
+      document.getElementById("kpi-taxed-price").textContent = `$${m.taxedPrice.toFixed(2)} / btl`;
+
+      document.getElementById("sub-admin-btls").textContent = m.adminTotal;
+      document.getElementById("sub-picker-btls").textContent = m.pickerTotal;
+      document.getElementById("sub-holdback-btls").textContent = m.holdbackTotal;
+      document.getElementById("team-holdback-total-pill").textContent = `Combined Pull: ${m.adminTotal + m.pickerTotal + m.holdbackTotal} btls`;
+
+      renderRetailerSplits();
+    }
+
+    // -------------------------------------------------------------------------
+    // ADMIN PORTAL RENDERING & HANDLERS
+    // -------------------------------------------------------------------------
+    function loadBarrelIntoUI() {
+      const emptyBox = document.getElementById("admin-no-barrels-empty");
+      const workspace = document.getElementById("admin-ops-workspace");
+      const selector = document.getElementById("barrel-selector");
+
+      if (!barrelsStore.length) {
+        if (emptyBox) emptyBox.classList.remove("hidden");
+        if (workspace) workspace.classList.add("hidden");
+        if (selector) selector.innerHTML = `<option value="">No barrels in DB</option>`;
+        return;
+      }
+
+      if (emptyBox) emptyBox.classList.add("hidden");
+      if (workspace) workspace.classList.remove("hidden");
+
+      if (selector) {
+        selector.innerHTML = barrelsStore.map(b =>
+          `<option value="${escapeHTML(b.id)}" ${b.id === activeBarrelId ? "selected" : ""}>${escapeHTML(b.name)} (${escapeHTML(b.code)}) [${escapeHTML((b.status || "").toUpperCase())}]</option>`
+        ).join("");
+      }
+
+      const b = getActiveBarrel();
+      if (!b) return;
+
+      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${b.specs} • Host: ${b.primaryRetailer}`;
+      document.getElementById("inp-primary-retailer").value = b.primaryRetailer;
+      document.getElementById("inp-drop-date").value = b.dropDate || "";
+      document.getElementById("inp-producer-btls").value = b.producerBottles;
+      document.getElementById("inp-retailer-btls").value = b.retailerBottles;
+      document.getElementById("inp-retail-cost").value = b.retailCost;
+      document.getElementById("inp-tax-rate").value = b.taxRate;
+      document.getElementById("inp-oot-open").value = b.ootWindowOpen || "";
+      document.getElementById("inp-oot-close").value = b.ootWindowClose || "";
+
+      document.getElementById("inp-hb-store").value = b.holdbacks.store;
+      document.getElementById("inp-hb-artists").value = b.holdbacks.artists;
+      document.getElementById("inp-hb-gifts").value = b.holdbacks.gifts;
+
+      updateOOTWindowStatusPill(b);
+      renderCoordinatorMatrix();
+      renderTeamRequestLists();
+      renderPriorPicksPanels();
+      recalculateAll();
+    }
+
+    function updateOOTWindowStatusPill(b) {
+      const pill = document.getElementById("oot-window-status-pill");
+      if (!pill || !b) return;
+      const now = new Date();
+      const openDt = b.ootWindowOpen ? new Date(b.ootWindowOpen) : null;
+      const closeDt = b.ootWindowClose ? new Date(b.ootWindowClose) : null;
+
+      if (b.status !== "active") {
+        pill.textContent = `Status: ${b.status}`;
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-800 text-stone-300 border border-stone-600";
+      } else if (openDt && now < openDt) {
+        pill.textContent = "Scheduled (Not Open Yet)";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      } else if (closeDt && now > closeDt) {
+        pill.textContent = "Closed (Past Deadline)";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30";
+      } else {
+        pill.textContent = "Open & Accepting OOT";
+        pill.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      }
+    }
+
+    function handleBarrelChange(id) {
+      activeBarrelId = id;
+      const b = getActiveBarrel();
+      ootRequests = b ? b.ootRequests : [];
+      loadBarrelIntoUI();
+    }
+
+    function updateBarrelField(field, val) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b[field] = val;
+      updateOOTWindowStatusPill(b);
+      recalculateAll();
+    }
+
+    function handlePrimaryRetailerChange(storeName) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.primaryRetailer = storeName;
+      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${b.specs} • Host: ${b.primaryRetailer}`;
+      recalculateAll();
+    }
+
+    function renderRetailerSplits() {
+      const b = getActiveBarrel();
+      const container = document.getElementById("retailer-splits-container");
+      if (!b || !container) return;
+      const m = computeBarrelMetrics(b);
+
+      container.innerHTML = RETAILERS.map(r => {
+        const isPrimary = r === b.primaryRetailer;
+        const val = isPrimary ? m.netLocalDrop : (b.splits[r] || 0);
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-oak-950 border ${isPrimary ? "border-emerald-500/40" : "border-oak-700"}">
+            <div>
+              <div class="text-xs font-semibold text-stone-100">${escapeHTML(r)} ${isPrimary ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Primary Host</span>' : ""}</div>
+              <div class="text-[10px] text-stone-400">${isPrimary ? "Auto net drop allocation" : "Secondary store split"}</div>
+            </div>
+            ${
+              isPrimary
+                ? `<span class="font-mono font-bold text-sm text-emerald-400 px-2">${Number(val) || 0} btls</span>`
+                : `<input type="number" min="0" value="${Number(val) || 0}" data-action="update-retailer-split" data-store="${escapeHTML(r)}"
+                    class="w-20 bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1 text-right text-xs font-mono text-stone-100">`
+            }
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateRetailerSplit(storeName, qty) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.splits[storeName] = Math.max(0, qty || 0);
+      recalculateAll();
+    }
+
+    function renderCoordinatorMatrix() {
+      const b = getActiveBarrel();
+      const container = document.getElementById("coordinator-matrix-container");
+      if (!b || !container) return;
+
+      container.innerHTML = COORDINATOR_ROLES.map(role => {
+        const currentAssigned = b.coordinators[role.key] || "";
+        const options = [`<option value="">— Unassigned —</option>`]
+          .concat(ADMIN_ROSTER.map(name => `<option value="${escapeHTML(name)}" ${name === currentAssigned ? "selected" : ""}>${escapeHTML(name)}</option>`))
+          .join("");
+        return `
+          <div class="flex items-center justify-between gap-2 bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5">
+            <span class="text-[11px] text-stone-300 truncate">${escapeHTML(role.title)}</span>
+            <select data-action="update-coordinator" data-role-key="${escapeHTML(role.key)}" data-role-title="${escapeHTML(role.title)}"
+              class="bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-[11px] text-stone-100 max-w-[145px]">
+              ${options}
+            </select>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function updateCoordinator(roleKey, roleTitle, adminName) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.coordinators[roleKey] = adminName;
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(b.id)) {
+        const profile = adminPaymentProfiles[adminName];
+        if (profile && profile.id) {
+          const { error } = await supabaseClient
+            .from("barrel_coordinators")
+            .upsert({
+              barrel_id: b.id,
+              role_key: roleKey,
+              role_title: roleTitle,
+              admin_profile_id: profile.id
+            }, { onConflict: "barrel_id,role_key" });
+
+          if (error) {
+            showToast(`Coordinator DB sync warning: ${error.message}`, "warning");
+          } else {
+            showToast(`Saved ${roleTitle}: ${adminName}`, "success");
+          }
+        }
+      }
+    }
+
+    function renderTeamRequestLists() {
+      const b = getActiveBarrel();
+      if (!b) return;
+
+      const adminList = document.getElementById("admin-requests-list");
+      if (adminList) {
+        if (!b.adminRequests.length) {
+          adminList.innerHTML = `<div class="text-[11px] text-stone-500 p-3 rounded-xl bg-oak-950 border border-oak-800">No admin profiles loaded yet.</div>`;
+        } else {
+          adminList.innerHTML = b.adminRequests.map((item, idx) => `
+            <div class="flex items-center justify-between bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5">
+              <span class="text-xs text-stone-200 truncate">${escapeHTML(item.name)}</span>
+              <input type="number" min="0" value="${Number(item.qty) || 0}" data-action="update-team-req" data-team-type="admin" data-idx="${Number(idx)}"
+                class="w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right text-xs font-mono text-stone-100">
+            </div>
+          `).join("");
+        }
+      }
+
+      const pickerList = document.getElementById("picker-requests-list");
+      if (pickerList) {
+        if (!b.pickerRequests.length) {
+          pickerList.innerHTML = `<div class="text-[11px] text-stone-500 p-3 rounded-xl bg-oak-950 border border-oak-800 text-center">0 Pick Team members added. Click <strong>+ Picker</strong> if needed.</div>`;
+        } else {
+          pickerList.innerHTML = b.pickerRequests.map((item, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-oak-950 border border-oak-700 rounded-xl px-2.5 py-1.5">
+              <input type="text" value="${escapeHTML(item.name)}" data-action="update-picker-name" data-idx="${Number(idx)}" placeholder="Picker Name"
+                class="flex-1 min-w-0 bg-transparent text-xs text-stone-100 focus:outline-none">
+              <input type="number" min="0" value="${Number(item.qty) || 0}" data-action="update-team-req" data-team-type="picker" data-idx="${Number(idx)}"
+                class="w-14 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right text-xs font-mono text-stone-100">
+              <button type="button" data-action="remove-picker-row" data-idx="${Number(idx)}" class="text-stone-500 hover:text-rose-400 text-xs px-1 cursor-pointer" title="Remove Picker">✕</button>
+            </div>
+          `).join("");
+        }
+      }
+    }
+
+    function updateTeamReq(type, idx, qty) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      if (type === "admin") b.adminRequests[idx].qty = Math.max(0, qty || 0);
+      else b.pickerRequests[idx].qty = Math.max(0, qty || 0);
+      recalculateAll();
+    }
+
+    function addPickerRow() {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.pickerRequests.push({ name: `Picker #${b.pickerRequests.length + 1}`, qty: 1 });
+      renderTeamRequestLists();
+      recalculateAll();
+    }
+
+    function updatePickerName(idx, name) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.pickerRequests[idx].name = name;
+    }
+
+    function removePickerRow(idx) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.pickerRequests.splice(idx, 1);
+      renderTeamRequestLists();
+      recalculateAll();
+    }
+
+    function updateHoldback(key, val) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      b.holdbacks[key] = Math.max(0, val || 0);
+      recalculateAll();
+    }
+
+    async function saveActiveBarrelToSupabase() {
+      const b = getActiveBarrel();
+      if (!b) return;
+      if (!supabaseClient || !supabaseSession) {
+        showToast("Sign in as Admin first to save to Supabase.", "warning");
+        return;
+      }
+
+      const { data: rRow } = await supabaseClient
+        .from("retailers")
+        .select("id")
+        .eq("name", b.primaryRetailer)
+        .single();
+
+      const payload = {
+        code: b.code,
+        name: b.name,
+        distillery: b.distillery,
+        specs: b.specs,
+        drop_date: b.dropDate || null,
+        primary_retailer_id: rRow.id,
+        retail_cost: b.retailCost,
+        tax_rate_pct: b.taxRate,
+        bottles_per_producer: b.producerBottles,
+        bottles_per_retailer: b.retailerBottles,
+        holdback_store: b.holdbacks.store,
+        holdback_artists: b.holdbacks.artists,
+        holdback_gifts: b.holdbacks.gifts,
+        oot_window_open: b.ootWindowOpen ? new Date(b.ootWindowOpen).toISOString() : null,
+        oot_window_close: b.ootWindowClose ? new Date(b.ootWindowClose).toISOString() : null,
+        status: b.status,
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await supabaseClient.from("barrels").update(payload).eq("id", b.id);
+      if (error) {
+        showToast(`Save error: ${error.message}`, "warning");
+        return;
+      }
+
+      await saveBarrelStoreSplitsToDB(b);
+      showToast(`Saved ${b.name} to Supabase!`, "success");
+    }
+
+    async function saveBarrelStoreSplitsToDB(b) {
+      if (!supabaseClient || !supabaseSession) return;
+      const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
+      const nameToId = {};
+      (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
+      const m = computeBarrelMetrics(b);
+
+      for (const rName of RETAILERS) {
+        const rid = nameToId[rName];
+        if (!rid) continue;
+        const allocated = rName === b.primaryRetailer ? m.netLocalDrop : (Number(b.splits[rName]) || 0);
+        await supabaseClient
+          .from("barrel_retailer_splits")
+          .upsert({
+            barrel_id: b.id,
+            retailer_id: rid,
+            allocated_bottles: allocated,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "barrel_id,retailer_id" });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PRIOR PICKS STORE INVENTORY
+    // -------------------------------------------------------------------------
+    function renderPriorPicksPanels() {
+      const grid = document.getElementById("prior-picks-grid");
+      if (!grid) return;
+
+      if (!priorPicks.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800 text-center">No prior picks in database yet. Click <strong>+ Add Prior Pick</strong> to list leftover bottles for OOT bundling.</div>`;
+        return;
+      }
+
+      grid.innerHTML = priorPicks.map(pp => {
+        const total = RETAILERS.reduce((s, r) => s + (pp.stock[r] || 0), 0);
+        return `
+          <div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-stone-100 truncate">${escapeHTML(pp.name)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${total > 0 ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}">${total} total</span>
+            </div>
+            <div class="space-y-1.5">
+              ${RETAILERS.map(r => `
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-stone-400">${escapeHTML(r)}</span>
+                  <input type="number" min="0" value="${Number(pp.stock[r]) || 0}" data-action="update-prior-pick-stock" data-pp-id="${escapeHTML(pp.id)}" data-store="${escapeHTML(r)}"
+                    class="w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-0.5 text-right font-mono text-stone-100">
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function updatePriorPickStock(priorPickId, storeName, qty) {
+      const pp = priorPicks.find(p => p.id === priorPickId);
+      if (!pp) return;
+      pp.stock[storeName] = Math.max(0, qty || 0);
+      renderPriorPicksPanels();
+      renderMemberPriorPicks();
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(priorPickId)) {
+        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", storeName).single();
+        if (rRow) {
+          await supabaseClient
+            .from("prior_pick_store_inventory")
+            .upsert({
+              prior_pick_id: priorPickId,
+              retailer_id: rRow.id,
+              quantity_available: pp.stock[storeName],
+              updated_at: new Date().toISOString()
+            }, { onConflict: "prior_pick_id,retailer_id" });
+        }
+      }
+    }
+
+    async function addPriorPickItem() {
+      const b = getActiveBarrel();
+      const label = b ? `${b.name} (${b.code})` : `Prior Club Pick #${priorPicks.length + 1}`;
+      const code = b ? b.code : `PICK-${priorPicks.length + 1}`;
+
+      if (supabaseClient && supabaseSession) {
+        const { data: inserted, error } = await supabaseClient
+          .from("prior_picks")
+          .insert({ code, name: label, is_archived: false })
+          .select("id")
+          .single();
+
+        if (error) {
+          showToast(`Error adding prior pick: ${error.message}`, "warning");
+          return;
+        }
+        priorPicks.push({ id: inserted.id, code, name: label, stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 } });
+      } else {
+        priorPicks.push({ id: `local-${Date.now()}`, code, name: label, stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 } });
+      }
+      renderPriorPicksPanels();
+      showToast(`Added ${label} to Prior Picks inventory.`, "success");
+    }
+
+    // -------------------------------------------------------------------------
+    // ALL BARRELS MASTER REPORT & STORE INVENTORY DIRECTORY
+    // -------------------------------------------------------------------------
+    function setAllBarrelsStatusFilter(filter) {
+      allBarrelsFilter = filter;
+      document.querySelectorAll(".barrel-filter-btn").forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        btn.className = active
+          ? "barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-oak-950 cursor-pointer"
+          : "barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer";
+      });
+      renderAllBarrelsReport();
+    }
+
+    function renderAllBarrelsReport() {
+      const tbody = document.getElementById("all-barrels-tbody");
+      if (!tbody) return;
+
+      document.getElementById("master-kpi-total").textContent = barrelsStore.length;
+      const activeB = barrelsStore.find(b => b.status === "active");
+      document.getElementById("master-kpi-active").textContent = activeB ? `${activeB.name} (${activeB.code})` : "None Active";
+      const totalYield = barrelsStore.reduce((s, b) => s + (Number(b.retailerBottles) || 0), 0);
+      document.getElementById("master-kpi-yield").textContent = totalYield;
+      const avgTaxed = barrelsStore.length
+        ? barrelsStore.reduce((s, b) => s + computeBarrelMetrics(b).taxedPrice, 0) / barrelsStore.length
+        : 0;
+      document.getElementById("master-kpi-avg-price").textContent = `$${avgTaxed.toFixed(2)}`;
+
+      const q = (document.getElementById("all-barrels-search")?.value || "").toLowerCase().trim();
+      const filtered = barrelsStore.filter(b => {
+        if (allBarrelsFilter !== "all" && b.status !== allBarrelsFilter) return false;
+        if (!q) return true;
+        return (
+          (b.name || "").toLowerCase().includes(q) ||
+          (b.code || "").toLowerCase().includes(q) ||
+          (b.distillery || "").toLowerCase().includes(q) ||
+          (b.primaryRetailer || "").toLowerCase().includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-stone-400">No Single Barrels match your current filter.</td></tr>`;
+        return;
+      }
+
+      const statusStyles = {
+        active: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+        upcoming: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+        completed: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+        archived: "bg-stone-800 text-stone-400 border-stone-600"
+      };
+
+      tbody.innerHTML = filtered.map(b => {
+        const m = computeBarrelMetrics(b);
+        const safeId = escapeHTML(b.id);
+        return `
+          <tr class="hover:bg-oak-900/60 transition">
+            <td class="py-3 px-3">
+              <div class="font-mono text-[10px] text-amber-400 font-bold">${escapeHTML(b.code)}</div>
+              <div class="font-semibold text-stone-100">${escapeHTML(b.name)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="text-stone-200">${escapeHTML(b.distillery)}</div>
+              <div class="text-[11px] text-stone-400">${escapeHTML(b.specs)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="text-stone-200">${escapeHTML(b.dropDate || "TBD")}</div>
+              <div class="text-[11px] text-sky-300">Host: ${escapeHTML(b.primaryRetailer)} (${Number(b.retailerBottles) || 0} btls)</div>
+            </td>
+            <td class="py-3 px-3 text-right font-mono">
+              <div class="text-stone-200">$${Number(b.retailCost).toFixed(2)}</div>
+              <div class="text-[10px] text-emerald-400">$${m.taxedPrice.toFixed(2)} w/ tax</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="grid grid-cols-4 gap-1.5 min-w-[230px]">
+                ${RETAILERS.map(r => `
+                  <div class="bg-oak-900 border border-oak-700 rounded-lg p-1 text-center">
+                    <div class="text-[9px] text-stone-400">${escapeHTML(r)}</div>
+                    <input type="number" min="0" value="${Number(b.splits?.[r]) || 0}" data-action="inline-update-barrel-stock" data-barrel-id="${safeId}" data-store="${escapeHTML(r)}"
+                      class="w-full bg-transparent text-center font-mono text-[11px] font-bold text-stone-100 focus:outline-none">
+                  </div>
+                `).join("")}
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${statusStyles[b.status] || statusStyles.archived}">
+                ${escapeHTML(b.status)}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-right">
+              <div class="inline-flex items-center justify-end gap-1.5">
+                <button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer">
+                  Edit All
+                </button>
+                ${
+                  armedBarrelDeleteId === b.id
+                    ? `<button type="button" data-action="delete-barrel-by-id" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">Confirm</button>`
+                    : `<button type="button" data-action="arm-barrel-delete" data-barrel-id="${safeId}" class="px-2 py-1 rounded-lg bg-oak-900 hover:bg-rose-950/70 border border-oak-700 text-stone-400 hover:text-rose-300 cursor-pointer">Delete</button>`
+                }
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function inlineUpdateBarrelStoreStock(barrelId, storeName, qty) {
+      const b = barrelsStore.find(x => x.id === barrelId);
+      if (!b) return;
+      if (!b.splits) b.splits = {};
+      b.splits[storeName] = Math.max(0, qty || 0);
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
+        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", storeName).single();
+        if (rRow) {
+          const { error } = await supabaseClient
+            .from("barrel_retailer_splits")
+            .upsert({
+              barrel_id: barrelId,
+              retailer_id: rRow.id,
+              allocated_bottles: b.splits[storeName],
+              updated_at: new Date().toISOString()
+            }, { onConflict: "barrel_id,retailer_id" });
+          if (error) {
+            showToast(`Store inventory sync warning: ${error.message}`, "warning");
+            return;
+          }
+        }
+        await syncCompletedBarrelToPriorPicks(b);
+      }
+      renderMemberPriorPicks();
+      showToast(`Updated ${b.code} ${storeName} inventory to ${b.splits[storeName]} btls.`, "success");
+    }
+
+    async function syncCompletedBarrelToPriorPicks(b) {
+      if (!b || b.status !== "completed") return;
+      const totalStoreStock = RETAILERS.reduce((s, r) => s + (Number(b.splits?.[r]) || 0), 0);
+
+      let existingPP = priorPicks.find(p => p.sourceBarrelId === b.id || p.code === b.code);
+      if (!existingPP && totalStoreStock <= 0) return;
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(b.id)) {
+        const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
+        const nameToId = {};
+        (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
+
+        let ppId = existingPP?.id;
+        if (!ppId || !/^[0-9a-f-]{36}$/i.test(ppId)) {
+          const { data: foundRow } = await supabaseClient
+            .from("prior_picks")
+            .select("id")
+            .or(`source_barrel_id.eq.${b.id},code.eq.${b.code}`)
+            .maybeSingle();
+
+          if (foundRow?.id) {
+            ppId = foundRow.id;
+          } else {
+            const { data: inserted } = await supabaseClient
+              .from("prior_picks")
+              .insert({
+                source_barrel_id: b.id,
+                code: b.code,
+                name: `${b.name} (${b.code})`,
+                is_archived: false
+              })
+              .select("id")
+              .single();
+            ppId = inserted?.id;
+          }
+        }
+
+        if (ppId) {
+          for (const rName of RETAILERS) {
+            const rid = nameToId[rName];
+            if (!rid) continue;
+            await supabaseClient
+              .from("prior_pick_store_inventory")
+              .upsert({
+                prior_pick_id: ppId,
+                retailer_id: rid,
+                quantity_available: Number(b.splits?.[rName]) || 0,
+                updated_at: new Date().toISOString()
+              }, { onConflict: "prior_pick_id,retailer_id" });
+          }
+
+          if (!existingPP) {
+            existingPP = {
+              id: ppId,
+              sourceBarrelId: b.id,
+              code: b.code,
+              name: `${b.name} (${b.code})`,
+              stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
+              unmappedTotal: 0
+            };
+            priorPicks.push(existingPP);
+          }
+          RETAILERS.forEach(r => {
+            existingPP.stock[r] = Number(b.splits?.[r]) || 0;
+          });
+        }
+      }
+      renderPriorPicksPanels();
+      renderMemberPriorPicks();
+    }
+
+    function armBarrelDelete(barrelId) {
+      armedBarrelDeleteId = barrelId;
+      if (armedBarrelDeleteTimer) clearTimeout(armedBarrelDeleteTimer);
+      armedBarrelDeleteTimer = setTimeout(() => {
+        armedBarrelDeleteId = null;
+        renderAllBarrelsReport();
+      }, 5000);
+      renderAllBarrelsReport();
+    }
+
+    function armEditModalDelete() {
+      const barrelId = document.getElementById("eb-id").value;
+      const zone = document.getElementById("eb-delete-zone");
+      if (!zone) return;
+      zone.replaceChildren();
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "inline-flex items-center gap-2";
+
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.dataset.action = "delete-barrel-by-id";
+      confirmBtn.dataset.barrelId = barrelId;
+      confirmBtn.className = "px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer";
+      confirmBtn.textContent = "Yes, Permanently Delete";
+
+      const keepBtn = document.createElement("button");
+      keepBtn.type = "button";
+      keepBtn.dataset.action = "reset-edit-modal-delete";
+      keepBtn.className = "px-3 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer";
+      keepBtn.textContent = "Keep";
+
+      wrapper.append(confirmBtn, keepBtn);
+      zone.appendChild(wrapper);
+    }
+
+    function resetEditModalDeleteZone() {
+      const zone = document.getElementById("eb-delete-zone");
+      if (!zone) return;
+      zone.replaceChildren();
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.dataset.action = "arm-edit-modal-delete";
+      deleteBtn.className = "px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer";
+      deleteBtn.textContent = "Delete Barrel";
+
+      zone.appendChild(deleteBtn);
+    }
+
+    function resetEditModalDeleteZone() {
+      const zone = document.getElementById("eb-delete-zone");
+      if (!zone) return;
+      zone.innerHTML = `
+        <button type="button" data-action="arm-edit-modal-delete" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer">
+          Delete Barrel
+        </button>
+      `;
+    }
+
+    async function deleteBarrelById(barrelId) {
+      const target = barrelsStore.find(b => b.id === barrelId);
+      if (!target) return;
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
+        const { error } = await supabaseClient.from("barrels").delete().eq("id", barrelId);
+        if (error) {
+          showToast(`Delete failed: ${error.message}`, "warning");
+          return;
+        }
+      }
+
+      barrelsStore = barrelsStore.filter(b => b.id !== barrelId);
+      if (activeBarrelId === barrelId) {
+        activeBarrelId = barrelsStore[0]?.id || null;
+      }
+      armedBarrelDeleteId = null;
+      closeEditBarrelModal();
+      renderAllBarrelsReport();
+      loadBarrelIntoUI();
+      showToast(`Deleted barrel ${target.name} (${target.code}).`, "info");
+    }
+
+    function openEditBarrelModal(barrelId) {
+      const b = barrelsStore.find(x => x.id === barrelId);
+      if (!b) return;
+      document.getElementById("eb-id").value = b.id;
+      document.getElementById("eb-code").value = b.code;
+      document.getElementById("eb-name").value = b.name;
+      document.getElementById("eb-distillery").value = b.distillery;
+      document.getElementById("eb-specs").value = b.specs;
+      document.getElementById("eb-status").value = b.status;
+      document.getElementById("eb-drop-date").value = b.dropDate || "";
+      document.getElementById("eb-primary-retailer").value = b.primaryRetailer;
+      document.getElementById("eb-retail-cost").value = b.retailCost;
+      document.getElementById("eb-tax-rate").value = b.taxRate;
+      document.getElementById("eb-producer-btls").value = b.producerBottles;
+      document.getElementById("eb-retailer-btls").value = b.retailerBottles;
+      document.getElementById("eb-hb-store").value = b.holdbacks.store;
+      document.getElementById("eb-hb-artists").value = b.holdbacks.artists;
+      document.getElementById("eb-hb-gifts").value = b.holdbacks.gifts;
+
+      document.getElementById("eb-inv-gg").value = b.splits?.["G&G"] ?? 0;
+      document.getElementById("eb-inv-liberty").value = b.splits?.["Liberty"] ?? 0;
+      document.getElementById("eb-inv-bethany").value = b.splits?.["Bethany"] ?? 0;
+      document.getElementById("eb-inv-apollo").value = b.splits?.["Apollo"] ?? 0;
+      updateEditModalStoreTotal();
+
+      document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
+      document.getElementById("eb-oot-close").value = b.ootWindowClose || "";
+      resetEditModalDeleteZone();
+
+      document.getElementById("edit-barrel-modal").classList.remove("hidden");
+      safeRefreshIcons();
+    }
+
+    function closeEditBarrelModal() {
+      document.getElementById("edit-barrel-modal").classList.add("hidden");
+    }
+
+    function updateEditModalStoreTotal() {
+      const total =
+        (Number(document.getElementById("eb-inv-gg")?.value) || 0) +
+        (Number(document.getElementById("eb-inv-liberty")?.value) || 0) +
+        (Number(document.getElementById("eb-inv-bethany")?.value) || 0) +
+        (Number(document.getElementById("eb-inv-apollo")?.value) || 0);
+      const pill = document.getElementById("eb-store-inv-total");
+      if (pill) pill.textContent = `Total: ${total} btls`;
+    }
+
+    async function handleSaveEditedBarrel(e) {
+      e.preventDefault();
+      const barrelId = document.getElementById("eb-id").value;
+      const b = barrelsStore.find(x => x.id === barrelId);
+      if (!b) return;
+
+      const newStatus = document.getElementById("eb-status").value;
+      if (newStatus === "active") {
+        barrelsStore.forEach(other => {
+          if (other.id !== barrelId && other.status === "active") other.status = "completed";
+        });
+      }
+
+      b.code = document.getElementById("eb-code").value.trim();
+      b.name = document.getElementById("eb-name").value.trim();
+      b.distillery = document.getElementById("eb-distillery").value.trim();
+      b.specs = document.getElementById("eb-specs").value.trim();
+      b.status = newStatus;
+      b.dropDate = document.getElementById("eb-drop-date").value;
+      b.primaryRetailer = document.getElementById("eb-primary-retailer").value;
+      b.retailCost = Number(document.getElementById("eb-retail-cost").value) || 0;
+      b.taxRate = Number(document.getElementById("eb-tax-rate").value) || 8.25;
+      b.producerBottles = Number(document.getElementById("eb-producer-btls").value) || 0;
+      b.retailerBottles = Number(document.getElementById("eb-retailer-btls").value) || 0;
+      b.holdbacks.store = Number(document.getElementById("eb-hb-store").value) || 0;
+      b.holdbacks.artists = Number(document.getElementById("eb-hb-artists").value) || 0;
+      b.holdbacks.gifts = Number(document.getElementById("eb-hb-gifts").value) || 0;
+      b.ootWindowOpen = document.getElementById("eb-oot-open").value;
+      b.ootWindowClose = document.getElementById("eb-oot-close").value;
+
+      b.splits = {
+        "G&G": Number(document.getElementById("eb-inv-gg").value) || 0,
+        "Liberty": Number(document.getElementById("eb-inv-liberty").value) || 0,
+        "Bethany": Number(document.getElementById("eb-inv-bethany").value) || 0,
+        "Apollo": Number(document.getElementById("eb-inv-apollo").value) || 0
+      };
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
+        if (newStatus === "active") {
+          await supabaseClient.from("barrels").update({ status: "completed" }).eq("status", "active").neq("id", barrelId);
+        }
+        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
+        const { error } = await supabaseClient.from("barrels").update({
+          code: b.code,
+          name: b.name,
+          distillery: b.distillery,
+          specs: b.specs,
+          status: b.status,
+          drop_date: b.dropDate || null,
+          primary_retailer_id: rRow.id,
+          retail_cost: b.retailCost,
+          tax_rate_pct: b.taxRate,
+          bottles_per_producer: b.producerBottles,
+          bottles_per_retailer: b.retailerBottles,
+          holdback_store: b.holdbacks.store,
+          holdback_artists: b.holdbacks.artists,
+          holdback_gifts: b.holdbacks.gifts,
+          oot_window_open: b.ootWindowOpen ? new Date(b.ootWindowOpen).toISOString() : null,
+          oot_window_close: b.ootWindowClose ? new Date(b.ootWindowClose).toISOString() : null,
+          updated_at: new Date().toISOString()
+        }).eq("id", barrelId);
+
+        if (error) {
+          showToast(`DB save error: ${error.message}`, "warning");
+          return;
+        }
+
+        const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
+        const nameToId = {};
+        (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
+        for (const rName of RETAILERS) {
+          const rid = nameToId[rName];
+          if (!rid) continue;
+          await supabaseClient.from("barrel_retailer_splits").upsert({
+            barrel_id: barrelId,
+            retailer_id: rid,
+            allocated_bottles: b.splits[rName] || 0,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "barrel_id,retailer_id" });
+        }
+        await syncCompletedBarrelToPriorPicks(b);
+      }
+
+      closeEditBarrelModal();
+      renderAllBarrelsReport();
+      loadBarrelIntoUI();
+      showToast(`Updated ${b.name} (${b.code}) & store inventory.`, "success");
+    }
+
+    function exportAllBarrelsCSV() {
+      if (!barrelsStore.length) {
+        showToast("No barrels to export.", "warning");
+        return;
+      }
+      const headers = ["Code", "Name", "Distillery", "Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock"];
+      const rows = barrelsStore.map(b => {
+        const m = computeBarrelMetrics(b);
+        return [
+          b.code, b.name, b.distillery, b.specs, b.status, b.dropDate, b.primaryRetailer,
+          Number(b.retailCost).toFixed(2), m.taxedPrice.toFixed(2), b.retailerBottles,
+          b.splits?.["G&G"] ?? 0, b.splits?.["Liberty"] ?? 0, b.splits?.["Bethany"] ?? 0, b.splits?.["Apollo"] ?? 0
+        ].map(v => sanitizeCSVCell(v)).join(",");
+      });
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ssw_all_single_barrels_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------------------
+    // NEW BARREL MODAL
+    // -------------------------------------------------------------------------
+    function openNewBarrelModal() {
+      document.getElementById("new-barrel-modal").classList.remove("hidden");
+      safeRefreshIcons();
+    }
+
+    function closeNewBarrelModal() {
+      document.getElementById("new-barrel-modal").classList.add("hidden");
+    }
+
+    async function handleCreateNewBarrel(e) {
+      e.preventDefault();
+      const code = document.getElementById("nb-code").value.trim();
+      const name = document.getElementById("nb-name").value.trim();
+      const distillery = document.getElementById("nb-distillery").value.trim();
+      const specs = document.getElementById("nb-specs").value.trim();
+      const primaryRetailer = document.getElementById("nb-retailer").value;
+      const dropDate = document.getElementById("nb-date").value;
+      const btls = Number(document.getElementById("nb-btls").value) || 150;
+      const price = Number(document.getElementById("nb-price").value) || 0;
+      const ootOpen = document.getElementById("nb-oot-open").value;
+      const ootClose = document.getElementById("nb-oot-close").value;
+
+      // Mark previous active barrels completed so only the newest barrel is active
+      barrelsStore.forEach(b => {
+        if (b.status === "active") b.status = "completed";
+      });
+
+      let newId = crypto.randomUUID ? crypto.randomUUID() : `barrel-${Date.now()}`;
+
+      if (supabaseClient && supabaseSession) {
+        await supabaseClient.from("barrels").update({ status: "completed" }).eq("status", "active");
+        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", primaryRetailer).single();
+        const { data: inserted, error } = await supabaseClient.from("barrels").insert({
+          code,
+          name,
+          distillery,
+          specs,
+          drop_date: dropDate || null,
+          primary_retailer_id: rRow.id,
+          retail_cost: price,
+          tax_rate_pct: 8.25,
+          shipping_fee_first_bottle: 25,
+          shipping_fee_additional_bottle: 5,
+          bottles_per_producer: btls,
+          bottles_per_retailer: btls,
+          oot_window_open: ootOpen ? new Date(ootOpen).toISOString() : null,
+          oot_window_close: ootClose ? new Date(ootClose).toISOString() : null,
+          status: "active"
+        }).select("id").single();
+
+        if (error) {
+          showToast(`Create barrel error: ${error.message}`, "warning");
+          return;
+        }
+        newId = inserted.id;
+      }
+
+      const newBarrel = {
+        id: newId,
+        code,
+        name,
+        distillery,
+        specs,
+        dropDate,
+        status: "active",
+        primaryRetailer,
+        retailCost: price,
+        taxRate: 8.25,
+        shipFirstFee: 25,
+        shipAddlFee: 5,
+        producerBottles: btls,
+        retailerBottles: btls,
+        holdbacks: { store: 0, artists: 0, gifts: 0 },
+        ootWindowOpen: ootOpen,
+        ootWindowClose: ootClose,
+        splits: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
+        coordinators: {},
+        adminRequests: ADMIN_ROSTER.map(n => ({ name: n, qty: 0 })),
+        pickerRequests: [],
+        ootRequests: []
+      };
+
+      barrelsStore.unshift(newBarrel);
+      activeBarrelId = newBarrel.id;
+      ootRequests = [];
+      closeNewBarrelModal();
+      loadBarrelIntoUI();
+      showToast(`Launched new active barrel: ${name}!`, "success");
+    }
+
+    // -------------------------------------------------------------------------
+    // OOT OPS PORTAL (MEMBER QUEUE, PAYMENT VERIFICATION & TWO-STEP DELETE)
+    // -------------------------------------------------------------------------
+    function renderOOTPortalTable() {
+      const b = getActiveBarrel();
+      const tbody = document.getElementById("oot-orders-tbody");
+      if (!tbody) return;
+
+      // Hydrate Shipping Coordinator banner
+      const shipName = b?.coordinators?.shipping || "";
+      const shipProf = adminPaymentProfiles[shipName];
+      document.getElementById("oot-shipping-coord-name").textContent = shipName || "Unassigned";
+      document.getElementById("oot-shipping-coord-email").textContent = shipProf?.email ? `(${shipProf.email})` : "";
+      document.getElementById("oot-coord-venmo").textContent = shipProf?.venmo || "—";
+      document.getElementById("oot-coord-paypal").textContent = shipProf?.paypal || "—";
+      document.getElementById("oot-coord-zelle").textContent = shipProf?.zelle || "—";
+
+      const orders = b ? (b.ootRequests || []) : [];
+      if (!orders.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-stone-400">No OOT member requests submitted for this barrel yet.</td></tr>`;
+        return;
+      }
+
+      const m = computeBarrelMetrics(b);
+      tbody.innerHTML = orders.map(o => {
+        const qty = Number(o.qty) || 1;
+        const shipFee = o.method === "Ship" ? (25 + Math.max(0, qty - 1) * 5) : 0;
+        const estTotal = qty * m.taxedPrice + shipFee;
+        const safeOrderId = escapeHTML(o.id);
+        const fullStreet = `${o.street || ""}${o.unit ? " " + o.unit : ""}, ${o.city || ""}, ${o.state || ""} ${o.zip || ""}`;
+
+        return `
+          <tr class="hover:bg-oak-900/60 transition">
+            <td class="py-3 px-3">
+              <button type="button" data-action="toggle-oot-paid" data-order-id="${safeOrderId}"
+                class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition ${
+                  o.paid
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                    : "bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25"
+                }">
+                ${o.paid ? "✓ Paid" : "Unpaid"}
+              </button>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)}</div>
+              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div>
+            </td>
+            <td class="py-3 px-3 text-stone-300">
+              <div>${escapeHTML(o.shipFirst)} ${escapeHTML(o.shipLast)}</div>
+              <div class="text-[11px] text-stone-400">${escapeHTML(fullStreet)}</div>
+            </td>
+            <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}</td>
+            <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
+            <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100">$${estTotal.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right">
+              <div class="inline-flex items-center justify-end gap-2">
+                <span class="text-stone-400 text-[11px]">${escapeHTML(o.platform)}</span>
+                ${
+                  armedOOTDeleteId === o.id
+                    ? `<button type="button" data-action="execute-delete-oot" data-order-id="${safeOrderId}"
+                        class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow cursor-pointer transition">
+                        Confirm Delete
+                      </button>
+                      <button type="button" data-action="cancel-oot-delete"
+                        class="px-2 py-1 rounded-lg bg-oak-800 hover:bg-oak-700 text-stone-300 border border-oak-600 text-[11px] cursor-pointer">
+                        Cancel
+                      </button>`
+                    : `<button type="button" data-action="arm-oot-delete" data-order-id="${safeOrderId}" title="Remove OOT request (non-payment / backed out)"
+                        class="px-2 py-1 rounded-lg bg-oak-900 hover:bg-rose-950/80 text-stone-400 hover:text-rose-300 border border-oak-700 hover:border-rose-500/40 text-[11px] font-medium cursor-pointer transition">
+                        Delete
+                      </button>`
+                }
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function armOOTDelete(orderId) {
+      armedOOTDeleteId = orderId;
+      if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
+      armedOOTDeleteTimer = setTimeout(() => {
+        armedOOTDeleteId = null;
+        renderOOTPortalTable();
+      }, 5000);
+      renderOOTPortalTable();
+    }
+
+    function cancelOOTDelete() {
+      armedOOTDeleteId = null;
+      if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
+      renderOOTPortalTable();
+    }
+
+    async function executeDeleteOOTRequest(orderId) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      const target = (b.ootRequests || []).find(o => o.id === orderId);
+      const memberName = target?.fbName || "OOT member";
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
+        const { error } = await supabaseClient
+          .from("oot_requests")
+          .delete()
+          .eq("id", orderId);
+
+        if (error) {
+          showToast(`Delete error: ${error.message}`, "warning");
+          return;
+        }
+      }
+
+      b.ootRequests = (b.ootRequests || []).filter(o => o.id !== orderId);
+      ootRequests = b.ootRequests;
+      armedOOTDeleteId = null;
+      if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
+
+      renderOOTPortalTable();
+      recalculateAll();
+      showToast(`Removed ${memberName}'s OOT request and returned bottles to local drop pool.`, "info");
+    }
+
+    async function toggleOOTPaidStatus(orderId) {
+      const b = getActiveBarrel();
+      if (!b) return;
+      const order = (b.ootRequests || []).find(o => o.id === orderId);
+      if (!order) return;
+      order.paid = !order.paid;
+
+      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
+        await supabaseClient
+          .from("oot_requests")
+          .update({
+            paid_status: order.paid ? "Paid" : "Unpaid",
+            paid_verified_at: order.paid ? new Date().toISOString() : null
+          })
+          .eq("id", orderId);
+      }
+      renderOOTPortalTable();
+    }
+
+    function exportCSVManifest() {
+      const b = getActiveBarrel();
+      const orders = b ? (b.ootRequests || []) : [];
+      if (!orders.length) {
+        showToast("No OOT orders to export.", "warning");
+        return;
+      }
+      const headers = ["Paid Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
+      const rows = orders.map(o => [
+        o.paid ? "Paid" : "Unpaid", o.fbName, o.email, o.phone,
+        `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
+        o.qty, o.method, o.platform, o.priorPicksList
+      ].map(v => sanitizeCSVCell(v)).join(","));
+
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ssw_oot_manifest_${b.code}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------------------
+    // OOT MEMBER PURCHASE HISTORY & CROSS-DROP REPORTING
+    // -------------------------------------------------------------------------
+    function getFilteredAggregatedMemberHistory() {
+      const query = (document.getElementById("hist-search-input")?.value || "").toLowerCase().trim();
+      const fromDate = document.getElementById("hist-date-from")?.value || "";
+      const toDate = document.getElementById("hist-date-to")?.value || "";
+      const paidFilter = document.getElementById("hist-paid-filter")?.value || "all";
+
+      const membersMap = new Map();
+
+      barrelsStore.forEach(b => {
+        const m = computeBarrelMetrics(b);
+        (b.ootRequests || []).forEach(o => {
+          if (paidFilter === "paid" && !o.paid) return;
+          if (paidFilter === "unpaid" && o.paid) return;
+
+          const orderDateStr = (o.submittedAt || b.dropDate || "").slice(0, 10);
+          if (fromDate && orderDateStr && orderDateStr < fromDate) return;
+          if (toDate && orderDateStr && orderDateStr > toDate) return;
+
+          const emailKey = (o.email || "").trim().toLowerCase();
+          const nameKey = (o.fbName || `${o.shipFirst || ""} ${o.shipLast || ""}`).trim().toLowerCase();
+          const commonKey = emailKey || nameKey || o.id;
+
+          const qty = Number(o.qty) || 1;
+          const shipFee = o.method === "Ship" ? (25 + Math.max(0, qty - 1) * 5) : 0;
+          const totalSpend = qty * m.taxedPrice + shipFee;
+
+          if (!membersMap.has(commonKey)) {
+            membersMap.set(commonKey, {
+              commonKey,
+              email: o.email || "—",
+              fbName: o.fbName || `${o.shipFirst || ""} ${o.shipLast || ""}`.trim() || "Unknown Member",
+              phone: o.phone || "",
+              location: [o.city, o.state].filter(Boolean).join(", "),
+              totalDrops: 0,
+              totalBottles: 0,
+              totalSpend: 0,
+              purchases: []
+            });
+          }
+
+          const rec = membersMap.get(commonKey);
+          if (o.fbName) rec.fbName = o.fbName;
+          if (o.email) rec.email = o.email;
+          if (o.city && o.state) rec.location = `${o.city}, ${o.state}`;
+
+          rec.totalDrops += 1;
+          rec.totalBottles += qty;
+          rec.totalSpend += totalSpend;
+          rec.purchases.push({
+            barrelCode: b.code,
+            barrelName: b.name,
+            dropDate: b.dropDate || orderDateStr || "—",
+            submittedDate: orderDateStr || "—",
+            qty,
+            method: o.method,
+            priorPicksList: o.priorPicksList,
+            paid: o.paid,
+            totalSpend
+          });
+        });
+      });
+
+      let membersList = Array.from(membersMap.values());
+      if (query) {
+        membersList = membersList.filter(mem =>
+          mem.email.toLowerCase().includes(query) ||
+          mem.fbName.toLowerCase().includes(query) ||
+          mem.phone.toLowerCase().includes(query) ||
+          mem.purchases.some(p =>
+            p.barrelName.toLowerCase().includes(query) ||
+            p.barrelCode.toLowerCase().includes(query)
+          )
+        );
+      }
+
+      membersList.sort((a, b) => b.totalBottles - a.totalBottles || b.totalSpend - a.totalSpend);
+      return membersList;
+    }
+
+    function renderOOTMemberHistoryReport() {
+      const tbody = document.getElementById("oot-history-tbody");
+      if (!tbody) return;
+
+      const members = getFilteredAggregatedMemberHistory();
+      const totalDrops = members.reduce((s, m) => s + m.totalDrops, 0);
+      const totalBottles = members.reduce((s, m) => s + m.totalBottles, 0);
+      const totalSpend = members.reduce((s, m) => s + m.totalSpend, 0);
+
+      document.getElementById("hist-kpi-members").textContent = members.length;
+      document.getElementById("hist-kpi-orders").textContent = totalDrops;
+      document.getElementById("hist-kpi-bottles").textContent = totalBottles;
+      document.getElementById("hist-kpi-spend").textContent = `$${totalSpend.toFixed(2)}`;
+
+      if (!members.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-stone-400">No OOT member purchase records match your selected filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = members.map(mem => `
+        <tr class="hover:bg-oak-900/60 transition align-top">
+          <td class="py-3 px-3">
+            <div class="font-bold text-stone-100">${escapeHTML(mem.fbName)}</div>
+            <div class="text-[11px] font-mono text-sky-300">${escapeHTML(mem.email)}</div>
+            ${mem.phone ? `<div class="text-[10px] text-stone-400">${escapeHTML(mem.phone)}</div>` : ""}
+          </td>
+          <td class="py-3 px-3 text-stone-300">${escapeHTML(mem.location || "—")}</td>
+          <td class="py-3 px-3 text-center font-mono font-bold text-stone-200">${Number(mem.totalDrops) || 0}</td>
+          <td class="py-3 px-3 text-center font-mono font-bold text-amber-400">${Number(mem.totalBottles) || 0}</td>
+          <td class="py-3 px-3 text-right font-mono font-bold text-emerald-400">$${mem.totalSpend.toFixed(2)}</td>
+          <td class="py-3 px-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${mem.purchases.map(p => `
+                <div class="px-2.5 py-1 rounded-lg bg-oak-900 border ${p.paid ? "border-emerald-500/30" : "border-amber-500/30"} text-[11px]">
+                  <span class="font-mono font-bold text-amber-300">${Number(p.qty) || 0}x</span>
+                  <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
+                  <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
+                  <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${p.paid ? "Paid" : "Unpaid"}]</span>
+                </div>
+              `).join("")}
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function exportOOTMemberHistoryCSV() {
+      const members = getFilteredAggregatedMemberHistory();
+      if (!members.length) {
+        showToast("No OOT member history rows to export.", "warning");
+        return;
+      }
+      const headers = ["Member FB Name", "Email (Common Key)", "Phone", "Location", "Total Drops", "Total Bottles", "Cumulative Spend", "Barrels Purchased Breakdown"];
+      const rows = members.map(m => {
+        const breakdown = m.purchases
+          .map(p => `${p.qty}x ${p.barrelName} [${p.barrelCode}] on ${p.submittedDate} ($${p.totalSpend.toFixed(2)} - ${p.paid ? "Paid" : "Unpaid"})`)
+          .join(" | ");
+        return [
+          m.fbName, m.email, m.phone, m.location,
+          m.totalDrops, m.totalBottles, m.totalSpend.toFixed(2), breakdown
+        ].map(v => sanitizeCSVCell(v)).join(",");
+      });
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ssw_oot_member_purchase_history_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // -------------------------------------------------------------------------
+    // ADMIN PAYMENT PROFILES DIRECTORY (STRICTLY LOCKED TO AUTHENTICATED USER)
+    // -------------------------------------------------------------------------
+    function renderAdminProfilesPortal() {
+      const uid = supabaseSession?.user?.id || null;
+      const uidPill = document.getElementById("profile-auth-uid-pill");
+      if (uidPill) {
+        uidPill.textContent = supabaseSession?.user?.email ? `Signed In: ${supabaseSession.user.email}` : "Not Signed In";
+      }
+
+      const myProfile = Object.values(adminPaymentProfiles).find(p => p.authUserId === uid);
+      if (myProfile) {
+        document.getElementById("prof-full-name").value = myProfile.fullName || "";
+        document.getElementById("prof-email").value = myProfile.email || "";
+        document.getElementById("prof-venmo").value = myProfile.venmo || "";
+        document.getElementById("prof-paypal").value = myProfile.paypal || "";
+        document.getElementById("prof-zelle").value = myProfile.zelle || "";
+      }
+
+      const allProfiles = Object.values(adminPaymentProfiles);
+      const countEl = document.getElementById("admin-directory-count");
+      if (countEl) countEl.textContent = `${allProfiles.length} Live Profiles`;
+
+      const grid = document.getElementById("admin-profiles-directory-grid");
+      if (!grid) return;
+
+      if (!allProfiles.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800 text-center">No admin profiles found in Supabase yet.</div>`;
+        return;
+      }
+
+      grid.innerHTML = allProfiles.map(p => {
+        const isMe = uid && p.authUserId === uid;
+        return `
+          <div class="p-4 rounded-2xl bg-oak-950 border ${isMe ? "border-sky-500/50" : "border-oak-700"} space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-stone-100">${escapeHTML(p.fullName)}</span>
+                ${isMe ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">You</span>' : ""}
+              </div>
+              <span class="text-[10px] text-stone-500 font-mono">Updated: ${escapeHTML(p.updatedAt)}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-oak-900/90 border border-oak-800 space-y-1 text-xs font-mono">
+              <div class="flex justify-between gap-2"><span class="text-stone-400">Email:</span><span class="text-sky-300 truncate">${escapeHTML(p.email || "—")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">Venmo:</span><span class="text-amber-300 truncate">${escapeHTML(p.venmo || "—")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">PayPal:</span><span class="text-stone-200 truncate">${escapeHTML(p.paypal || "—")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">Zelle:</span><span class="text-stone-200 truncate">${escapeHTML(p.zelle || "—")}</span></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function saveActiveAdminProfile() {
+      if (!supabaseClient || !supabaseSession || !supabaseSession.user) {
+        showToast("Sign in first to update your admin profile.", "warning");
+        return;
+      }
+      const uid = supabaseSession.user.id;
+      const fullName = document.getElementById("prof-full-name").value.trim();
+      const email = document.getElementById("prof-email").value.trim();
+      const venmo = document.getElementById("prof-venmo").value.trim();
+      const paypal = document.getElementById("prof-paypal").value.trim();
+      const zelle = document.getElementById("prof-zelle").value.trim();
+
+      if (!fullName || !email) {
+        showToast("Display Name and Email are required.", "warning");
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from("admin_profiles")
+        .update({
+          full_name: fullName,
+          email,
+          venmo_handle: venmo,
+          paypal_handle: paypal,
+          zelle_contact: zelle,
+          updated_at: new Date().toISOString()
+        })
+        .eq("auth_user_id", uid);
+
+      if (error) {
+        showToast(`Profile save error: ${error.message}`, "warning");
+        return;
+      }
+
+      await syncAllFromSupabase();
+      renderAdminProfilesPortal();
+      showToast("Your admin payment profile has been updated in Supabase!", "success");
+    }
+
+    // -------------------------------------------------------------------------
+    // PARTNER RETAILER PORTAL
+    // -------------------------------------------------------------------------
+    function handleAdminStoreSwitch(storeName) {
+      assignedStoreName = storeName;
+      renderRetailerPortal();
+    }
+
+    function renderRetailerPortal() {
+      const titleEl = document.getElementById("retailer-portal-title");
+      const contentEl = document.getElementById("retailer-portal-content");
+      const adminSwitcher = document.getElementById("admin-retailer-switcher");
+      const adminSelect = document.getElementById("admin-retailer-select");
+      if (!contentEl) return;
+
+      if (adminSwitcher) {
+        adminSwitcher.classList.toggle("hidden", userRole !== "admin");
+      }
+      if (userRole === "admin" && !assignedStoreName) {
+        assignedStoreName = "G&G";
+      }
+      if (adminSelect && assignedStoreName) {
+        adminSelect.value = assignedStoreName;
+      }
+
+      const store = assignedStoreName || "G&G";
+      if (titleEl) titleEl.textContent = `${store} — Store Allocation & Prior Pick Stock`;
+
+      const barrelCards = barrelsStore.length
+        ? barrelsStore.map(b => {
+            const split = b.retailerSplitRecords?.[store] || null;
+            const allocated = split
+              ? split.allocatedBottles
+              : (userRole === "admin" && b.primaryRetailer === store
+                  ? computeBarrelMetrics(b).netLocalDrop
+                  : 0);
+            const soldOnline = split?.soldOnline || 0;
+            const pickedUp = split?.pickedUpInStore || 0;
+            const remaining = Math.max(0, allocated - soldOnline - pickedUp);
+            const holdbackTotal = (Number(b.holdbacks?.store) || 0)
+              + (Number(b.holdbacks?.artists) || 0)
+              + (Number(b.holdbacks?.gifts) || 0);
+            const editable = userRole === "retailer" && !!split;
+            const metricControl = (field, label, value) => editable
+              ? `<label class="block text-left"><span class="block text-[10px] text-stone-400 mb-1">${label}</span>
+                   <input type="number" min="0" step="1" value="${Number(value) || 0}"
+                     data-action="update-retailer-metric" data-split-id="${escapeHTML(split.id)}"
+                     data-field="${field}" data-original="${Number(value) || 0}"
+                     class="w-full bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1.5 text-right font-mono text-sm text-stone-100">
+                 </label>`
+              : `<div class="text-left"><div class="text-[10px] text-stone-400">${label}</div><div class="font-mono text-sm text-stone-100">${Number(value) || 0}</div></div>`;
+            return `
+              <div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                  <div>
+                    <div class="font-mono text-[10px] text-amber-400">${escapeHTML(b.code)} • ${escapeHTML((b.status || "").toUpperCase())}</div>
+                    <div class="font-bold text-sm text-stone-100">${escapeHTML(b.name)}</div>
+                    <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)}</div>
+                  </div>
+                  <div class="sm:text-right">
+                    <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Allocation</div>
+                    <div class="text-2xl font-mono font-bold text-emerald-400">${allocated} btls</div>
+                    ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">No allocation record assigned</div>' : ""}
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-oak-800 pt-3">
+                  ${metricControl("sold_online", "Sold online", soldOnline)}
+                  ${metricControl("picked_up_in_store", "Picked up in store", pickedUp)}
+                  <div><div class="text-[10px] text-stone-400">Remaining allocation</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining}</div></div>
+                  <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
+                </div>
+                <div class="text-[10px] text-stone-400 border-t border-oak-800 pt-2">
+                  Barrel totals: ${Number(b.producerBottles) || 0} producer bottles • ${Number(b.retailerBottles) || 0} retailer bottles
+                  <span class="mx-1">•</span> Holdbacks: ${holdbackTotal} total (store ${Number(b.holdbacks?.store) || 0}, artists ${Number(b.holdbacks?.artists) || 0}, gifts ${Number(b.holdbacks?.gifts) || 0})
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800">No barrel allocations found yet.</div>`;
+
+      const priorPickSection = `
+        <div class="pt-4 border-t border-oak-700 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">${escapeHTML(store)} — Prior Pick Inventory on Shelf</h3>
+            <span class="text-[11px] text-stone-400">Updates live OOT Member Form availability</span>
+          </div>
+          ${
+            priorPicks.length
+              ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  ${priorPicks.map(pp => `
+                    <div class="p-3.5 rounded-xl bg-oak-950 border border-oak-700 flex items-center justify-between gap-2">
+                      <span class="text-xs font-semibold text-stone-200 truncate">${escapeHTML(pp.name)}</span>
+                      <input type="number" min="0" value="${Number(pp.stock?.[store]) || 0}"
+                        data-action="update-prior-pick-stock" data-pp-id="${escapeHTML(pp.id)}" data-store="${escapeHTML(store)}"
+                        class="w-20 bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1 text-right font-mono text-xs text-stone-100">
+                    </div>
+                  `).join("")}
+                </div>`
+              : `<div class="text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800">No prior picks listed yet.</div>`
+          }
+        </div>
+      `;
+
+      contentEl.innerHTML = `<div class="space-y-3">${barrelCards}</div>${priorPickSection}`;
+    }
+
+    async function saveRetailerSplitMetric(input) {
+      const allowedFields = new Set(["sold_online", "picked_up_in_store"]);
+      const field = input?.dataset.field;
+      const splitId = input?.dataset.splitId;
+      if (userRole !== "retailer" || !allowedFields.has(field) || !splitId || !supabaseClient) return;
+
+      const rawValue = Number(input.value);
+      const value = Number.isFinite(rawValue) ? Math.max(0, Math.floor(rawValue)) : 0;
+      input.value = String(value);
+      input.disabled = true;
+      const { error } = await supabaseClient
+        .from("barrel_retailer_splits")
+        .update({ [field]: value })
+        .eq("id", splitId);
+      input.disabled = false;
+
+      if (error) {
+        console.error("Retailer inventory update failed:", error);
+        input.value = input.dataset.original || "0";
+        showToast("Unable to save that inventory update. Please try again.", "warning");
+        return;
+      }
+      input.dataset.original = String(value);
+      const barrel = barrelsStore.find(b => b.retailerSplitRecords?.[assignedStoreName]?.id === splitId);
+      if (barrel) {
+        barrel.retailerSplitRecords[assignedStoreName][field === "sold_online" ? "soldOnline" : "pickedUpInStore"] = value;
+      }
+      renderRetailerPortal();
+      showToast("Retailer inventory updated.", "success");
+    }
+
+    // -------------------------------------------------------------------------
+    // PUBLIC OOT MEMBER FORM RENDERING & SUBMISSION
+    // -------------------------------------------------------------------------
+    function renderMemberActiveBarrelBanner() {
+      const banner = document.getElementById("member-active-barrel-banner");
+      const closedBanner = document.getElementById("member-form-closed-banner");
+      const form = document.getElementById("oot-member-form");
+      const b = getPublicDropBarrel();
+
+      if (!b) {
+        if (banner) {
+          banner.innerHTML = `
+            <div class="text-center space-y-2 py-4">
+              <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                Someone Say Whiskey • Single Barrel Program
+              </span>
+              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">Next Single Barrel Drop Coming Soon</h1>
+              <p class="text-xs text-stone-400 max-w-lg mx-auto">No Single Barrel pick is currently open for OOT intake. Check back once the next pick is announced in the group.</p>
+            </div>
+          `;
+        }
+        if (closedBanner) closedBanner.classList.remove("hidden");
+        if (form) form.classList.add("hidden");
+        return;
+      }
+
+      const now = new Date();
+      const openDt = b.ootWindowOpen ? new Date(b.ootWindowOpen) : null;
+      const closeDt = b.ootWindowClose ? new Date(b.ootWindowClose) : null;
+      const isBeforeOpen = openDt && now < openDt;
+      const isAfterClose = closeDt && now > closeDt;
+      const isClosed = isBeforeOpen || isAfterClose;
+
+      const m = computeBarrelMetrics(b);
+      if (banner) {
+        banner.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isClosed ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"}">
+                  ${isClosed ? "OOT Window Closed" : "Active OOT Drop Intake"}
+                </span>
+                <span class="text-xs font-mono text-amber-400">${escapeHTML(b.code)}</span>
+              </div>
+              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">${escapeHTML(b.name)}</h1>
+              <p class="text-xs text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • Host Partner: <strong>${escapeHTML(b.primaryRetailer)}</strong></p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-oak-950/90 border border-amber-500/30 text-right shrink-0">
+              <div class="text-[10px] uppercase tracking-wider text-stone-400">Bottle Price (Tax Incl.)</div>
+              <div class="text-2xl font-mono font-bold text-amber-400">$${m.taxedPrice.toFixed(2)}</div>
+              <div class="text-[10px] text-stone-400">+$25 1st btl S&amp;H, +$5 ea. add'l</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (isClosed) {
+        if (closedBanner) closedBanner.classList.remove("hidden");
+        if (form) form.classList.add("hidden");
+        const titleEl = document.getElementById("closed-banner-title");
+        const descEl = document.getElementById("closed-banner-desc");
+        if (titleEl) {
+          titleEl.textContent = isBeforeOpen
+            ? `OOT Intake Opens ${openDt.toLocaleString()}`
+            : `OOT Intake Closed (${closeDt.toLocaleString()})`;
+        }
+        if (descEl) {
+          descEl.textContent = isBeforeOpen
+            ? "Submissions for this Single Barrel pick have not opened yet. Please return at the scheduled drop time."
+            : "The submission window for this Single Barrel drop has ended.";
+        }
+      } else {
+        if (closedBanner) closedBanner.classList.add("hidden");
+        if (form) form.classList.remove("hidden");
+      }
+    }
+
+    function renderMemberPriorPicks() {
+      const container = document.getElementById("member-prior-picks-container");
+      if (!container) return;
+
+      const getPickTotal = (pp) =>
+        RETAILERS.reduce((s, r) => s + (pp.stock[r] || 0), 0) + (Number(pp.unmappedTotal) || 0);
+
+      // Merge explicit priorPicks + any completed barrels with remaining store inventory
+      const mergedMap = new Map();
+      priorPicks.forEach(pp => {
+        if (getPickTotal(pp) > 0) {
+          mergedMap.set(pp.code || pp.id, {
+            id: pp.id,
+            name: pp.name,
+            total: getPickTotal(pp)
+          });
+        }
+      });
+
+      barrelsStore.forEach(b => {
+        if (b.status === "completed") {
+          const storeTotal = RETAILERS.reduce((s, r) => s + (Number(b.splits?.[r]) || 0), 0);
+          if (storeTotal > 0 && !mergedMap.has(b.code)) {
+            mergedMap.set(b.code, {
+              id: b.id,
+              name: `${b.name} (${b.code})`,
+              total: storeTotal
+            });
+          }
+        }
+      });
+
+      const available = Array.from(mergedMap.values());
+
+      if (!available.length) {
+        container.innerHTML = `<div class="col-span-full text-xs text-stone-400">No prior picks currently available for bundling.</div>`;
+        return;
+      }
+
+      container.innerHTML = available.map(pp => {
+        return `
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-oak-950 border border-oak-700 hover:border-amber-500/40 cursor-pointer">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}"
+                class="mem-prior-checkbox rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
+              <span class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</span>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-400 shrink-0">${Number(pp.total) || 0} left</span>
+          </label>
+        `;
+      }).join("");
+    }
+
+    function updateMemberFormEstimate() {
+      const b = getPublicDropBarrel();
+      const totalEl = document.getElementById("mem-est-total");
+      const breakdownEl = document.getElementById("mem-est-breakdown");
+      if (!b || !totalEl || !breakdownEl) return;
+
+      const m = computeBarrelMetrics(b);
+      const qty = Math.max(1, Number(document.getElementById("mem-qty")?.value) || 1);
+      const checkedPriors = document.querySelectorAll(".mem-prior-checkbox:checked");
+      const totalBottles = qty + checkedPriors.length;
+      const method = document.getElementById("mem-fulfillment")?.value || "Ship";
+
+      const bottlesCost = totalBottles * m.taxedPrice;
+      const shipCost = method === "Ship" ? (25 + Math.max(0, totalBottles - 1) * 5) : 0;
+      const grandTotal = bottlesCost + shipCost;
+
+      totalEl.textContent = `$${grandTotal.toFixed(2)}`;
+      breakdownEl.textContent = method === "Ship"
+        ? `${totalBottles} btl(s) × $${m.taxedPrice.toFixed(2)} + $${shipCost.toFixed(2)} S&H`
+        : `${totalBottles} btl(s) × $${m.taxedPrice.toFixed(2)} + $0.00 Proxy`;
+    }
+
+    async function handleMemberFormSubmit(e) {
+      e.preventDefault();
+      const b = getPublicDropBarrel();
+      if (!b) {
+        showToast("No active Single Barrel drop is open right now.", "warning");
+        return;
+      }
+
+      const agreedToTerms = Boolean(document.getElementById("mem-agreed-terms")?.checked);
+      if (!agreedToTerms) {
+        showToast("You must check the Required Terms & 24-Hour Payment Policy box.", "warning");
+        return;
+      }
+
+      const now = new Date();
+      if ((b.ootWindowOpen && now < new Date(b.ootWindowOpen)) || (b.ootWindowClose && now > new Date(b.ootWindowClose))) {
+        showToast("The OOT submission window for this barrel is currently closed.", "warning");
+        renderMemberActiveBarrelBanner();
+        return;
+      }
+
+      const qtyRequested = Number(document.getElementById("mem-qty").value);
+      if (!Number.isInteger(qtyRequested) || qtyRequested < 1 || qtyRequested > 6) {
+        showToast("Bottle quantity must be between 1 and 6 bottles.", "warning");
+        return;
+      }
+
+      const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
+      const priorNames = checkedPriors.map(cb => cb.dataset.priorName);
+      const validPriorUuids = checkedPriors
+        .map(cb => cb.dataset.priorId)
+        .filter(id => /^[0-9a-f-]{36}$/i.test(id));
+      const manualNotes = document.getElementById("mem-prior-notes").value.trim();
+      const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
+      const combinedPriorNotes = [
+        priorNames.length ? `Bundled: ${priorNames.join(", ")}` : "",
+        manualNotes
+      ].filter(Boolean).join(" | ");
+
+      // Fail closed: never simulate a local-only order or show success without a verified DB UUID
+      if (!supabaseClient) {
+        showToast("Live database connection unavailable. Please refresh or try again shortly.", "warning");
+        return;
+      }
+
+      if (!b.id || !/^[0-9a-f-]{36}$/i.test(b.id)) {
+        showToast("Invalid drop configuration: this barrel is not linked to a live database record.", "warning");
+        return;
+      }
+
+      const newOrder = {
+        id: null,
+        fbName: document.getElementById("mem-fb-name").value.trim(),
+        email: document.getElementById("mem-email").value.trim(),
+        phone: document.getElementById("mem-phone").value.trim(),
+        shipFirst: document.getElementById("mem-ship-first").value.trim(),
+        shipLast: document.getElementById("mem-ship-last").value.trim(),
+        street: document.getElementById("mem-street").value.trim(),
+        unit: document.getElementById("mem-unit").value.trim(),
+        city: document.getElementById("mem-city").value.trim(),
+        state: document.getElementById("mem-state").value.trim().toUpperCase(),
+        zip: document.getElementById("mem-zip").value.trim(),
+        qty: qtyRequested,
+        method: document.getElementById("mem-fulfillment").value,
+        platform: document.getElementById("mem-platform").value,
+        priorPicksList: combinedPriorNotes || "None",
+        paid: false,
+        submittedAt: new Date().toISOString()
+      };
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        // Call hardened server-side RPC for authoritative window, inventory, duplicate & rate-limit validation
+        const { data: rpcOrderId, error } = await supabaseClient.rpc("submit_oot_request", {
+          p_barrel_id: b.id,
+          p_agreed_to_terms: agreedToTerms,
+          p_fb_full_name: newOrder.fbName,
+          p_email: newOrder.email,
+          p_phone: newOrder.phone,
+          p_ship_first_name: newOrder.shipFirst,
+          p_ship_last_name: newOrder.shipLast,
+          p_mailing_street: newOrder.street,
+          p_mailing_unit: newOrder.unit || null,
+          p_mailing_city: newOrder.city,
+          p_mailing_state: newOrder.state,
+          p_mailing_zip: newOrder.zip,
+          p_bottles_requested: newOrder.qty,
+          p_fulfillment_method: newOrder.method,
+          p_payment_platform: newOrder.platform,
+          p_prior_pick_ids: validPriorUuids,
+          p_prior_pick_notes: combinedPriorNotes || null,
+          p_handoff_notes: handoffNotes || null
+        });
+
+        if (error) {
+          showToast(`Submission rejected: ${error.message}`, "warning");
+          return;
+        }
+
+        if (!rpcOrderId || typeof rpcOrderId !== "string" || !/^[0-9a-f-]{36}$/i.test(rpcOrderId)) {
+          showToast("Submission could not be confirmed by the server. Please verify your connection and try again.", "warning");
+          return;
+        }
+
+        newOrder.id = rpcOrderId;
+        b.ootRequests.unshift(newOrder);
+        ootRequests = b.ootRequests;
+        e.target.reset();
+        updateMemberFormEstimate();
+        recalculateAll();
+        showToast("OOT request confirmed & saved! Check your email for payment details.", "success");
+      } catch (err) {
+        showToast(`Network error submitting request: ${err?.message || "Please try again."}`, "warning");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOTSTRAP ON LOAD
+    // -------------------------------------------------------------------------
+    // CENTRALIZED EVENT DELEGATION & CSP HASH COMPUTATION
+    // -------------------------------------------------------------------------
+    function setupDelegatedEventListeners() {
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        switch (action) {
+          case "switch-view":
+            switchView(btn.dataset.view);
+            break;
+          case "open-auth-modal":
+            openSupabaseAuthModal();
+            break;
+          case "close-auth-modal":
+            closeSupabaseAuthModal();
+            break;
+          case "sync-live-db":
+            syncAllFromSupabase();
+            break;
+          case "sign-out":
+            handleSupabaseSignOut();
+            break;
+          case "open-new-barrel-modal":
+            openNewBarrelModal();
+            break;
+          case "close-new-barrel-modal":
+            closeNewBarrelModal();
+            break;
+          case "save-active-barrel":
+            saveActiveBarrelToSupabase();
+            break;
+          case "add-picker-row":
+            addPickerRow();
+            break;
+          case "remove-picker-row":
+            removePickerRow(Number(btn.dataset.idx));
+            break;
+          case "add-prior-pick":
+            addPriorPickItem();
+            break;
+          case "export-barrels-csv":
+            exportAllBarrelsCSV();
+            break;
+          case "filter-barrels":
+            setAllBarrelsStatusFilter(btn.dataset.filter);
+            break;
+          case "open-edit-barrel-modal":
+            openEditBarrelModal(btn.dataset.barrelId);
+            break;
+          case "close-edit-barrel-modal":
+            closeEditBarrelModal();
+            break;
+          case "arm-barrel-delete":
+            armBarrelDelete(btn.dataset.barrelId);
+            break;
+          case "delete-barrel-by-id":
+            deleteBarrelById(btn.dataset.barrelId);
+            break;
+          case "arm-edit-modal-delete":
+            armEditModalDelete();
+            break;
+          case "reset-edit-modal-delete":
+            resetEditModalDeleteZone();
+            break;
+          case "export-oot-manifest":
+            exportCSVManifest();
+            break;
+          case "toggle-oot-paid":
+            toggleOOTPaidStatus(btn.dataset.orderId);
+            break;
+          case "arm-oot-delete":
+            armOOTDelete(btn.dataset.orderId);
+            break;
+          case "execute-delete-oot":
+            executeDeleteOOTRequest(btn.dataset.orderId);
+            break;
+          case "cancel-oot-delete":
+            cancelOOTDelete();
+            break;
+          case "export-oot-history":
+            exportOOTMemberHistoryCSV();
+            break;
+          case "save-admin-profile":
+            saveActiveAdminProfile();
+            break;
+        }
+      });
+
+      document.addEventListener("change", (e) => {
+        const el = e.target;
+        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-checkbox")) {
+          updateMemberFormEstimate();
+        } else if (el.id === "barrel-selector") {
+          handleBarrelChange(el.value);
+        } else if (el.id === "inp-primary-retailer") {
+          handlePrimaryRetailerChange(el.value);
+        } else if (el.dataset.barrelField) {
+          updateBarrelField(el.dataset.barrelField, el.value);
+        } else if (el.dataset.action === "update-coordinator") {
+          updateCoordinator(el.dataset.roleKey, el.dataset.roleTitle, el.value);
+        } else if (el.dataset.action === "update-prior-pick-stock") {
+          updatePriorPickStock(el.dataset.ppId, el.dataset.store, Number(el.value));
+        } else if (el.dataset.action === "update-retailer-metric") {
+          saveRetailerSplitMetric(el);
+        } else if (el.dataset.action === "inline-update-barrel-stock") {
+          inlineUpdateBarrelStoreStock(el.dataset.barrelId, el.dataset.store, Number(el.value));
+        } else if (el.id === "hist-date-from" || el.id === "hist-date-to" || el.id === "hist-paid-filter") {
+          renderOOTMemberHistoryReport();
+        } else if (el.id === "admin-retailer-select") {
+          handleAdminStoreSwitch(el.value);
+        }
+      });
+
+      document.addEventListener("input", (e) => {
+        const el = e.target;
+        if (el.id === "mem-qty") {
+          updateMemberFormEstimate();
+        } else if (el.dataset.barrelNumField) {
+          updateBarrelField(el.dataset.barrelNumField, Number(el.value));
+        } else if (el.dataset.action === "update-retailer-split") {
+          updateRetailerSplit(el.dataset.store, Number(el.value));
+        } else if (el.dataset.action === "update-team-req") {
+          updateTeamReq(el.dataset.teamType, Number(el.dataset.idx), Number(el.value));
+        } else if (el.dataset.action === "update-picker-name") {
+          updatePickerName(Number(el.dataset.idx), el.value);
+        } else if (el.dataset.holdbackKey) {
+          updateHoldback(el.dataset.holdbackKey, Number(el.value));
+        } else if (el.id === "all-barrels-search") {
+          renderAllBarrelsReport();
+        } else if (el.id === "hist-search-input") {
+          renderOOTMemberHistoryReport();
+        } else if (el.classList.contains("eb-store-inv-input")) {
+          updateEditModalStoreTotal();
+        }
+      });
+
+      document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
+      document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
+      document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
+      document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOTSTRAP ON LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener("DOMContentLoaded", async () => {
+      setupDelegatedEventListeners();
+      applyRoleVisibility();
+      renderMemberActiveBarrelBanner();
+      renderMemberPriorPicks();
+      updateMemberFormEstimate();
+      safeRefreshIcons();
+
+      const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
+      const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
+      if (savedUrl && savedKey) {
+        initSupabaseClient(savedUrl, savedKey);
+        await syncAllFromSupabase();
+      }
+    });
+  </script>
+</body>
+</html>
