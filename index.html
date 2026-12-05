@@ -3309,15 +3309,20 @@
       }
 
       container.innerHTML = available.map(pp => {
+        const availableQty = Math.max(0, Math.floor(Number(pp.total) || 0));
         return `
-          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-oak-950 border border-oak-700 hover:border-amber-500/40 cursor-pointer">
-            <div class="flex items-center gap-2 min-w-0">
-              <input type="checkbox" data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}"
-                class="mem-prior-checkbox rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
-              <span class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</span>
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-oak-950 border border-oak-700">
+            <div class="min-w-0">
+              <div class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</div>
+              <div class="text-[10px] font-mono text-emerald-400">${availableQty} available</div>
             </div>
-            <span class="text-[10px] font-mono text-emerald-400 shrink-0">${Number(pp.total) || 0} left</span>
-          </label>
+            <div class="flex items-center gap-2 shrink-0">
+              <label class="text-[10px] text-stone-400" for="mem-prior-qty-${escapeHTML(pp.id)}">Bottles</label>
+              <input id="mem-prior-qty-${escapeHTML(pp.id)}" type="number" min="0" max="${availableQty}" value="0" step="1"
+                data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}" data-prior-available="${availableQty}"
+                class="mem-prior-qty w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right font-mono text-stone-100">
+            </div>
+          </div>
         `;
       }).join("");
     }
@@ -3330,8 +3335,9 @@
 
       const m = computeBarrelMetrics(b);
       const qty = Math.max(1, Number(document.getElementById("mem-qty")?.value) || 1);
-      const checkedPriors = document.querySelectorAll(".mem-prior-checkbox:checked");
-      const totalBottles = qty + checkedPriors.length;
+      const priorPickBottles = Array.from(document.querySelectorAll(".mem-prior-qty"))
+        .reduce((sum, input) => sum + Math.max(0, Math.floor(Number(input.value) || 0)), 0);
+      const totalBottles = qty + priorPickBottles;
       const method = document.getElementById("mem-fulfillment")?.value || "Ship";
 
       const bottlesCost = totalBottles * m.taxedPrice;
@@ -3371,18 +3377,32 @@
         return;
       }
 
-      const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
-      const priorNames = checkedPriors.map(cb => cb.dataset.priorName);
-      const validPriorUuids = checkedPriors
-        .map(cb => cb.dataset.priorId)
-        .filter(id => /^[0-9a-f-]{36}$/i.test(id));
-      if (validPriorUuids.length !== checkedPriors.length) {
-        showToast("One or more selected prior picks are invalid. Refresh the page and try again.", "warning");
+      const selectedPriorInputs = Array.from(document.querySelectorAll(".mem-prior-qty"))
+        .map(input => ({
+          id: input.dataset.priorId,
+          name: input.dataset.priorName,
+          available: Number(input.dataset.priorAvailable),
+          quantity: Number(input.value)
+        }))
+        .filter(pick => pick.quantity > 0);
+      if (selectedPriorInputs.length > 6) {
+        showToast("You may bundle no more than 6 different prior picks per request.", "warning");
         return;
       }
-      const priorPickQuantities = validPriorUuids.map(priorPickId => ({
-        prior_pick_id: priorPickId,
-        quantity: 1
+      if (selectedPriorInputs.some(pick =>
+        !/^[0-9a-f-]{36}$/i.test(pick.id) ||
+        !Number.isInteger(pick.quantity) ||
+        pick.quantity < 1 ||
+        !Number.isInteger(pick.available) ||
+        pick.quantity > pick.available
+      )) {
+        showToast("A prior-pick quantity is invalid or exceeds available stock. Please review your selections.", "warning");
+        return;
+      }
+      const priorNames = selectedPriorInputs.map(pick => `${pick.name} (${pick.quantity})`);
+      const priorPickQuantities = selectedPriorInputs.map(pick => ({
+        prior_pick_id: pick.id,
+        quantity: pick.quantity
       }));
       const manualNotes = document.getElementById("mem-prior-notes").value.trim();
       const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
@@ -3570,7 +3590,7 @@
 
       document.addEventListener("change", (e) => {
         const el = e.target;
-        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-checkbox")) {
+        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-qty")) {
           updateMemberFormEstimate();
         } else if (el.id === "barrel-selector") {
           handleBarrelChange(el.value);
@@ -3595,7 +3615,13 @@
 
       document.addEventListener("input", (e) => {
         const el = e.target;
-        if (el.id === "mem-qty") {
+        if (el.id === "mem-qty" || el.classList.contains("mem-prior-qty")) {
+          if (el.classList.contains("mem-prior-qty")) {
+            const max = Math.max(0, Number(el.dataset.priorAvailable) || 0);
+            const value = Number(el.value);
+            if (!Number.isInteger(value) || value < 0) el.value = "0";
+            else if (value > max) el.value = String(max);
+          }
           updateMemberFormEstimate();
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
