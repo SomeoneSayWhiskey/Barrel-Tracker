@@ -1547,6 +1547,9 @@
                 method: o.fulfillment_method,
                 platform: o.payment_platform,
                 priorPicksList: o.prior_pick_notes || "None",
+                currentBottleUnitPrice: o.current_bottle_unit_price == null ? null : Number(o.current_bottle_unit_price),
+                shippingTotal: o.shipping_total == null ? null : Number(o.shipping_total),
+                orderTotal: o.order_total == null ? null : Number(o.order_total),
                 paid: o.paid_status === "Paid",
                 submittedAt: o.submitted_at
               });
@@ -1609,7 +1612,7 @@
         }
       }
 
-      // Load Prior Picks (Public reads aggregated v_available_prior_picks; Admins/Retailers read store inventory)
+      // Load Prior Picks (Public reads priced availability; Admins/Retailers read store inventory)
       if (userRole === "admin" || userRole === "retailer") {
         const { data: priorData } = await supabaseClient
           .from("prior_picks")
@@ -1634,14 +1637,15 @@
         }
       } else {
         const { data: publicPriors } = await supabaseClient
-          .from("v_available_prior_picks")
-          .select("prior_pick_id, code, name, total_stock_remaining");
+          .from("v_available_prior_picks_priced")
+          .select("prior_pick_id, code, name, total_stock_remaining, unit_price");
 
         if (publicPriors) {
           priorPicks = publicPriors.map(pp => ({
             id: pp.prior_pick_id,
             code: pp.code,
             name: pp.name,
+            unitPrice: pp.unit_price == null ? null : Number(pp.unit_price),
             stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
             unmappedTotal: Number(pp.total_stock_remaining) || 0
           }));
@@ -2678,11 +2682,11 @@
         return;
       }
 
-      const m = computeBarrelMetrics(b);
       tbody.innerHTML = orders.map(o => {
         const qty = Number(o.qty) || 1;
-        const shipFee = o.method === "Ship" ? (25 + Math.max(0, qty - 1) * 5) : 0;
-        const estTotal = qty * m.taxedPrice + shipFee;
+        const savedTotal = o.orderTotal == null || !Number.isFinite(Number(o.orderTotal))
+          ? null
+          : Number(o.orderTotal);
         const safeOrderId = escapeHTML(o.id);
         const fullStreet = `${o.street || ""}${o.unit ? " " + o.unit : ""}, ${o.city || ""}, ${o.state || ""} ${o.zip || ""}`;
 
@@ -2709,13 +2713,16 @@
             <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}</td>
             <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
             <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
-            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100">$${estTotal.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedTotal == null ? "—" : `$${savedTotal.toFixed(2)}`}</td>
             <td class="py-3 px-3 text-right">
               <div class="inline-flex items-center justify-end gap-2">
                 <span class="text-stone-400 text-[11px]">${escapeHTML(o.platform)}</span>
                 ${
                   armedOOTDeleteId === o.id
-                    ? `<button type="button" data-action="execute-delete-oot" data-order-id="${safeOrderId}"
+                    ? `<div class="max-w-xs text-left text-[10px] leading-snug text-rose-200" role="alert">
+                        Delete this OOT request? Regular barrel bottles will return to the available allocation, and bundled prior picks will return to their original retailer's inventory.
+                      </div>
+                      <button type="button" data-action="execute-delete-oot" data-order-id="${safeOrderId}"
                         class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow cursor-pointer transition">
                         Confirm Delete
                       </button>
@@ -2764,7 +2771,7 @@
           .eq("id", orderId);
 
         if (error) {
-          showToast(`Delete error: ${error.message}`, "warning");
+          showToast(`Unable to delete OOT request: ${error.message}`, "warning");
           return;
         }
       }
@@ -2776,7 +2783,7 @@
 
       renderOOTPortalTable();
       recalculateAll();
-      showToast(`Removed ${memberName}'s OOT request and returned bottles to local drop pool.`, "info");
+      showToast(`Removed ${memberName}'s OOT request. Regular barrel bottles are available again, and bundled prior picks were restored to their original retailer's inventory.`, "info");
     }
 
     async function toggleOOTPaidStatus(orderId) {
@@ -3296,6 +3303,7 @@
           mergedMap.set(pp.code || pp.id, {
             id: pp.id,
             name: pp.name,
+            unitPrice: pp.unitPrice == null ? null : Number(pp.unitPrice),
             total: getPickTotal(pp)
           });
         }
@@ -3309,20 +3317,19 @@
       }
 
       container.innerHTML = available.map(pp => {
-        const availableQty = Math.max(0, Math.floor(Number(pp.total) || 0));
         return `
-          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-oak-950 border border-oak-700">
-            <div class="min-w-0">
-              <div class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</div>
-              <div class="text-[10px] font-mono text-emerald-400">${availableQty} available</div>
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-oak-950 border border-oak-700 hover:border-amber-500/40 cursor-pointer">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}"
+                data-prior-price="${Number.isFinite(pp.unitPrice) ? pp.unitPrice.toFixed(2) : ""}"
+                class="mem-prior-checkbox rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
+              <span class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <label class="text-[10px] text-stone-400" for="mem-prior-qty-${escapeHTML(pp.id)}">Bottles</label>
-              <input id="mem-prior-qty-${escapeHTML(pp.id)}" type="number" min="0" max="${availableQty}" value="0" step="1"
-                data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}" data-prior-available="${availableQty}"
-                class="mem-prior-qty w-16 bg-oak-900 border border-oak-700 rounded-lg px-2 py-1 text-right font-mono text-stone-100">
-            </div>
-          </div>
+            <span class="text-right shrink-0">
+              <span class="block text-[10px] font-mono text-amber-300">$${Number.isFinite(pp.unitPrice) ? pp.unitPrice.toFixed(2) : "Price unavailable"}</span>
+              <span class="block text-[10px] font-mono text-emerald-400">${Number(pp.total) || 0} left</span>
+            </span>
+          </label>
         `;
       }).join("");
     }
@@ -3335,19 +3342,38 @@
 
       const m = computeBarrelMetrics(b);
       const qty = Math.max(1, Number(document.getElementById("mem-qty")?.value) || 1);
-      const priorPickBottles = Array.from(document.querySelectorAll(".mem-prior-qty"))
-        .reduce((sum, input) => sum + Math.max(0, Math.floor(Number(input.value) || 0)), 0);
-      const totalBottles = qty + priorPickBottles;
+      const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
+      const priorSubtotal = checkedPriors.reduce((sum, input) => {
+        const price = Number(input.dataset.priorPrice);
+        return sum + (Number.isFinite(price) && price >= 0 ? price : 0);
+      }, 0);
+      const hasMissingPriorPrice = checkedPriors.some(input => {
+        const price = Number(input.dataset.priorPrice);
+        return input.dataset.priorPrice === "" || !Number.isFinite(price) || price < 0;
+      });
+      const priorBottles = checkedPriors.length;
+      const totalBottles = qty + priorBottles;
       const method = document.getElementById("mem-fulfillment")?.value || "Ship";
 
-      const bottlesCost = totalBottles * m.taxedPrice;
-      const shipCost = method === "Ship" ? (25 + Math.max(0, totalBottles - 1) * 5) : 0;
-      const grandTotal = bottlesCost + shipCost;
+      const currentSubtotal = qty * m.taxedPrice;
+      const firstShipFee = Number(b.shipFirstFee ?? 25);
+      const additionalShipFee = Number(b.shipAddlFee ?? 5);
+      const shipCost = method === "Ship"
+        ? firstShipFee + Math.max(0, totalBottles - 1) * additionalShipFee
+        : 0;
+      const grandTotal = currentSubtotal + priorSubtotal + shipCost;
+
+      if (hasMissingPriorPrice) {
+        totalEl.textContent = "Unavailable";
+        breakdownEl.textContent = "A selected prior pick is missing its price. Please refresh before submitting.";
+        return;
+      }
 
       totalEl.textContent = `$${grandTotal.toFixed(2)}`;
-      breakdownEl.textContent = method === "Ship"
-        ? `${totalBottles} btl(s) × $${m.taxedPrice.toFixed(2)} + $${shipCost.toFixed(2)} S&H`
-        : `${totalBottles} btl(s) × $${m.taxedPrice.toFixed(2)} + $0.00 Proxy`;
+      const priorLabel = priorBottles
+        ? ` • Prior picks: ${priorBottles} bottle(s) $${priorSubtotal.toFixed(2)}`
+        : "";
+      breakdownEl.textContent = `Current pick: ${qty} × $${m.taxedPrice.toFixed(2)}${priorLabel} • ${method === "Ship" ? `S&H $${shipCost.toFixed(2)}` : "Proxy pickup $0.00"}`;
     }
 
     async function handleMemberFormSubmit(e) {
@@ -3377,32 +3403,24 @@
         return;
       }
 
-      const selectedPriorInputs = Array.from(document.querySelectorAll(".mem-prior-qty"))
-        .map(input => ({
-          id: input.dataset.priorId,
-          name: input.dataset.priorName,
-          available: Number(input.dataset.priorAvailable),
-          quantity: Number(input.value)
-        }))
-        .filter(pick => pick.quantity > 0);
-      if (selectedPriorInputs.length > 6) {
+      const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
+      if (checkedPriors.length > 6) {
         showToast("You may bundle no more than 6 different prior picks per request.", "warning");
         return;
       }
-      if (selectedPriorInputs.some(pick =>
-        !/^[0-9a-f-]{36}$/i.test(pick.id) ||
-        !Number.isInteger(pick.quantity) ||
-        pick.quantity < 1 ||
-        !Number.isInteger(pick.available) ||
-        pick.quantity > pick.available
+      if (checkedPriors.some(cb =>
+        !/^[0-9a-f-]{36}$/i.test(cb.dataset.priorId || "") ||
+        cb.dataset.priorPrice === "" ||
+        !Number.isFinite(Number(cb.dataset.priorPrice)) ||
+        Number(cb.dataset.priorPrice) < 0
       )) {
-        showToast("A prior-pick quantity is invalid or exceeds available stock. Please review your selections.", "warning");
+        showToast("A selected prior pick is missing a valid price or ID. Please refresh and try again.", "warning");
         return;
       }
-      const priorNames = selectedPriorInputs.map(pick => `${pick.name} (${pick.quantity})`);
-      const priorPickQuantities = selectedPriorInputs.map(pick => ({
-        prior_pick_id: pick.id,
-        quantity: pick.quantity
+      const priorNames = checkedPriors.map(cb => cb.dataset.priorName);
+      const priorPickQuantities = checkedPriors.map(cb => ({
+        prior_pick_id: cb.dataset.priorId,
+        quantity: 1
       }));
       const manualNotes = document.getElementById("mem-prior-notes").value.trim();
       const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
@@ -3590,7 +3608,7 @@
 
       document.addEventListener("change", (e) => {
         const el = e.target;
-        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-qty")) {
+        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-checkbox")) {
           updateMemberFormEstimate();
         } else if (el.id === "barrel-selector") {
           handleBarrelChange(el.value);
@@ -3615,13 +3633,7 @@
 
       document.addEventListener("input", (e) => {
         const el = e.target;
-        if (el.id === "mem-qty" || el.classList.contains("mem-prior-qty")) {
-          if (el.classList.contains("mem-prior-qty")) {
-            const max = Math.max(0, Number(el.dataset.priorAvailable) || 0);
-            const value = Number(el.value);
-            if (!Number.isInteger(value) || value < 0) el.value = "0";
-            else if (value > max) el.value = String(max);
-          }
+        if (el.id === "mem-qty") {
           updateMemberFormEstimate();
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
