@@ -1529,6 +1529,26 @@
               .in("barrel_id", barrelIds)
               .order("submitted_at", { ascending: false });
 
+            // Load bundled prior-pick quantities so cross-drop history reports
+            // the complete order bottle count, not only current-barrel bottles.
+            const ootRequestIds = (ootData || []).map(o => o.id);
+            const priorPickQtyByOrder = {};
+            if (ootRequestIds.length) {
+              const { data: priorPickRows, error: priorPickRowsError } = await supabaseClient
+                .from("oot_request_prior_picks")
+                .select("oot_request_id, quantity")
+                .in("oot_request_id", ootRequestIds);
+
+              if (priorPickRowsError) {
+                console.error("Could not load OOT prior-pick quantities for history:", priorPickRowsError);
+              } else {
+                (priorPickRows || []).forEach(row => {
+                  priorPickQtyByOrder[row.oot_request_id] =
+                    (priorPickQtyByOrder[row.oot_request_id] || 0) + (Number(row.quantity) || 0);
+                });
+              }
+            }
+
             (ootData || []).forEach(o => {
               if (!ootByBarrel[o.barrel_id]) ootByBarrel[o.barrel_id] = [];
               ootByBarrel[o.barrel_id].push({
@@ -1544,6 +1564,7 @@
                 state: o.mailing_state,
                 zip: o.mailing_zip,
                 qty: Number(o.bottles_requested) || 1,
+                priorPickQty: Number(priorPickQtyByOrder[o.id]) || 0,
                 method: o.fulfillment_method,
                 platform: o.payment_platform,
                 priorPicksList: o.prior_pick_notes || "None",
@@ -2854,9 +2875,15 @@
           const nameKey = (o.fbName || `${o.shipFirst || ""} ${o.shipLast || ""}`).trim().toLowerCase();
           const commonKey = emailKey || nameKey || o.id;
 
-          const qty = Number(o.qty) || 1;
-          const shipFee = o.method === "Ship" ? (25 + Math.max(0, qty - 1) * 5) : 0;
-          const totalSpend = qty * m.taxedPrice + shipFee;
+          const currentQty = Number(o.qty) || 1;
+          const priorPickQty = Number(o.priorPickQty) || 0;
+          const totalQty = currentQty + priorPickQty;
+          const shipFee = o.method === "Ship" ? (25 + Math.max(0, currentQty - 1) * 5) : 0;
+          // Prefer the persisted order total, which includes bundled prior picks
+          // and the actual shipping charge. Keep a legacy fallback for old rows.
+          const totalSpend = o.orderTotal != null
+            ? Number(o.orderTotal) || 0
+            : currentQty * m.taxedPrice + shipFee;
 
           if (!membersMap.has(commonKey)) {
             membersMap.set(commonKey, {
@@ -2878,14 +2905,16 @@
           if (o.city && o.state) rec.location = `${o.city}, ${o.state}`;
 
           rec.totalDrops += 1;
-          rec.totalBottles += qty;
+          rec.totalBottles += totalQty;
           rec.totalSpend += totalSpend;
           rec.purchases.push({
             barrelCode: b.code,
             barrelName: b.name,
             dropDate: b.dropDate || orderDateStr || "—",
             submittedDate: orderDateStr || "—",
-            qty,
+            qty: totalQty,
+            currentQty,
+            priorPickQty,
             method: o.method,
             priorPicksList: o.priorPicksList,
             paid: o.paid,
