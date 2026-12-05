@@ -3289,7 +3289,7 @@
       const getPickTotal = (pp) =>
         RETAILERS.reduce((s, r) => s + (pp.stock[r] || 0), 0) + (Number(pp.unmappedTotal) || 0);
 
-      // Merge explicit priorPicks + any completed barrels with remaining store inventory
+      // Only use actual prior-pick records; barrel IDs are not valid prior-pick IDs.
       const mergedMap = new Map();
       priorPicks.forEach(pp => {
         if (getPickTotal(pp) > 0) {
@@ -3298,19 +3298,6 @@
             name: pp.name,
             total: getPickTotal(pp)
           });
-        }
-      });
-
-      barrelsStore.forEach(b => {
-        if (b.status === "completed") {
-          const storeTotal = RETAILERS.reduce((s, r) => s + (Number(b.splits?.[r]) || 0), 0);
-          if (storeTotal > 0 && !mergedMap.has(b.code)) {
-            mergedMap.set(b.code, {
-              id: b.id,
-              name: `${b.name} (${b.code})`,
-              total: storeTotal
-            });
-          }
         }
       });
 
@@ -3389,6 +3376,14 @@
       const validPriorUuids = checkedPriors
         .map(cb => cb.dataset.priorId)
         .filter(id => /^[0-9a-f-]{36}$/i.test(id));
+      if (validPriorUuids.length !== checkedPriors.length) {
+        showToast("One or more selected prior picks are invalid. Refresh the page and try again.", "warning");
+        return;
+      }
+      const priorPickQuantities = validPriorUuids.map(priorPickId => ({
+        prior_pick_id: priorPickId,
+        quantity: 1
+      }));
       const manualNotes = document.getElementById("mem-prior-notes").value.trim();
       const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
       const combinedPriorNotes = [
@@ -3431,33 +3426,36 @@
       if (submitBtn) submitBtn.disabled = true;
 
       try {
-        // Call hardened server-side RPC for authoritative window, inventory, duplicate & rate-limit validation
-        const { data: rpcOrderId, error } = await supabaseClient.rpc("submit_oot_request", {
-          p_barrel_id: b.id,
-          p_agreed_to_terms: agreedToTerms,
-          p_fb_full_name: newOrder.fbName,
-          p_email: newOrder.email,
-          p_phone: newOrder.phone,
-          p_ship_first_name: newOrder.shipFirst,
-          p_ship_last_name: newOrder.shipLast,
-          p_mailing_street: newOrder.street,
-          p_mailing_unit: newOrder.unit || null,
-          p_mailing_city: newOrder.city,
-          p_mailing_state: newOrder.state,
-          p_mailing_zip: newOrder.zip,
-          p_bottles_requested: newOrder.qty,
-          p_fulfillment_method: newOrder.method,
-          p_payment_platform: newOrder.platform,
-          p_prior_pick_ids: validPriorUuids,
-          p_prior_pick_notes: combinedPriorNotes || null,
-          p_handoff_notes: handoffNotes || null
+        // Submit through the hardened Edge Function; it applies rate limits before calling submit_oot_request_v2.
+        const { data: submissionData, error } = await supabaseClient.functions.invoke("submit-oot-request", {
+          body: {
+            p_barrel_id: b.id,
+            p_agreed_to_terms: agreedToTerms,
+            p_fb_full_name: newOrder.fbName,
+            p_email: newOrder.email,
+            p_phone: newOrder.phone,
+            p_ship_first_name: newOrder.shipFirst,
+            p_ship_last_name: newOrder.shipLast,
+            p_mailing_street: newOrder.street,
+            p_mailing_unit: newOrder.unit || null,
+            p_mailing_city: newOrder.city,
+            p_mailing_state: newOrder.state,
+            p_mailing_zip: newOrder.zip,
+            p_bottles_requested: newOrder.qty,
+            p_fulfillment_method: newOrder.method,
+            p_payment_platform: newOrder.platform,
+            p_prior_pick_quantities: priorPickQuantities,
+            p_prior_pick_notes: combinedPriorNotes || null,
+            p_handoff_notes: handoffNotes || null
+          }
         });
 
         if (error) {
-          showToast(`Submission rejected: ${error.message}`, "warning");
+          showToast("Submission could not be completed. Please verify your information and try again.", "warning");
           return;
         }
 
+        const rpcOrderId = submissionData?.orderId;
         if (!rpcOrderId || typeof rpcOrderId !== "string" || !/^[0-9a-f-]{36}$/i.test(rpcOrderId)) {
           showToast("Submission could not be confirmed by the server. Please verify your connection and try again.", "warning");
           return;
