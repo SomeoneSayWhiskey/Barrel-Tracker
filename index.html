@@ -2206,6 +2206,10 @@
       if (b.status === "active") {
         if (!b.databaseWaterfall) return { stock: null, total: null, label: "Unavailable" };
         stock[b.primaryRetailer] = computeBarrelMetrics(b).netLocalDrop;
+        for (const r of RETAILERS) {
+          const split = b.retailerSplitRecords?.[r];
+          stock[r] = Math.max(0, (Number(stock[r]) || 0) - (Number(split?.soldOnline) || 0) - (Number(split?.pickedUpInStore) || 0));
+        }
       } else if (b.status === "completed") {
         if (!allBarrelsPriorInventoryLoaded) return { stock: null, total: null, label: "Unavailable" };
         const pp = priorPicks.find(p => p.sourceBarrelId === b.id) || priorPicks.find(p => !p.sourceBarrelId && p.code === b.code);
