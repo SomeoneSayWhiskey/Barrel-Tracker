@@ -3346,19 +3346,30 @@
       }
 
       container.innerHTML = available.map(pp => {
+        const availableStock = Math.max(0, Math.floor(Number(pp.total) || 0));
+        const pickId = escapeHTML(pp.id);
         return `
-          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-oak-950 border border-oak-700 hover:border-amber-500/40 cursor-pointer">
+          <div data-prior-pick-card class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-oak-950 border border-oak-700 hover:border-amber-500/40">
             <div class="flex items-center gap-2 min-w-0">
-              <input type="checkbox" data-prior-id="${escapeHTML(pp.id)}" data-prior-name="${escapeHTML(pp.name)}"
+              <input id="mem-prior-${pickId}" type="checkbox" data-prior-id="${pickId}" data-prior-name="${escapeHTML(pp.name)}"
+                data-prior-stock="${availableStock}"
                 data-prior-price="${Number.isFinite(pp.unitPrice) ? pp.unitPrice.toFixed(2) : ""}"
                 class="mem-prior-checkbox rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
-              <span class="text-xs text-stone-200 truncate">${escapeHTML(pp.name)}</span>
+              <label for="mem-prior-${pickId}" class="text-xs text-stone-200 truncate cursor-pointer">${escapeHTML(pp.name)}</label>
             </div>
-            <span class="text-right shrink-0">
-              <span class="block text-[10px] font-mono text-amber-300">$${Number.isFinite(pp.unitPrice) ? pp.unitPrice.toFixed(2) : "Price unavailable"}</span>
-              <span class="block text-[10px] font-mono text-emerald-400">${Number(pp.total) || 0} left</span>
-            </span>
-          </label>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-right">
+                <span class="block text-[10px] font-mono text-amber-300">$${Number.isFinite(pp.unitPrice) ? pp.unitPrice.toFixed(2) : "Price unavailable"}</span>
+                <span class="block text-[10px] font-mono text-emerald-400">${availableStock} left</span>
+              </span>
+              <label class="mem-prior-quantity-wrap hidden text-[10px] text-stone-400">
+                Qty
+                <input type="number" min="1" max="${availableStock}" step="1" value="1" disabled
+                  aria-label="Quantity of ${escapeHTML(pp.name)}"
+                  class="mem-prior-quantity mt-1 w-14 bg-oak-900 border border-oak-600 rounded-lg px-1.5 py-1 text-xs font-mono text-stone-100">
+              </label>
+            </div>
+          </div>
         `;
       }).join("");
     }
@@ -3372,15 +3383,25 @@
       const m = computeBarrelMetrics(b);
       const qty = Math.max(1, Number(document.getElementById("mem-qty")?.value) || 1);
       const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
-      const priorSubtotal = checkedPriors.reduce((sum, input) => {
-        const price = Number(input.dataset.priorPrice);
-        return sum + (Number.isFinite(price) && price >= 0 ? price : 0);
+      const selectedPriors = checkedPriors.map(input => ({
+        input,
+        quantity: Number(input.closest("[data-prior-pick-card]")?.querySelector(".mem-prior-quantity")?.value)
+      }));
+      const priorSubtotal = selectedPriors.reduce((sum, prior) => {
+        const price = Number(prior.input.dataset.priorPrice);
+        return sum + (Number.isFinite(price) && price >= 0 && Number.isInteger(prior.quantity) && prior.quantity > 0
+          ? price * prior.quantity
+          : 0);
       }, 0);
       const hasMissingPriorPrice = checkedPriors.some(input => {
         const price = Number(input.dataset.priorPrice);
         return input.dataset.priorPrice === "" || !Number.isFinite(price) || price < 0;
       });
-      const priorBottles = checkedPriors.length;
+      const hasInvalidPriorQuantity = selectedPriors.some(({ input, quantity }) =>
+        !Number.isInteger(quantity) || quantity < 1 || quantity > Number(input.dataset.priorStock)
+      );
+      const priorBottles = selectedPriors.reduce((sum, prior) =>
+        sum + (Number.isInteger(prior.quantity) && prior.quantity > 0 ? prior.quantity : 0), 0);
       const totalBottles = qty + priorBottles;
       const method = document.getElementById("mem-fulfillment")?.value || "Ship";
 
@@ -3392,9 +3413,11 @@
         : 0;
       const grandTotal = currentSubtotal + priorSubtotal + shipCost;
 
-      if (hasMissingPriorPrice) {
+      if (hasMissingPriorPrice || hasInvalidPriorQuantity) {
         totalEl.textContent = "Unavailable";
-        breakdownEl.textContent = "A selected prior pick is missing its price. Please refresh before submitting.";
+        breakdownEl.textContent = hasMissingPriorPrice
+          ? "A selected prior pick is missing its price. Please refresh before submitting."
+          : "A selected prior-pick quantity must be a whole number between 1 and the available stock.";
         return;
       }
 
@@ -3446,10 +3469,27 @@
         showToast("A selected prior pick is missing a valid price or ID. Please refresh and try again.", "warning");
         return;
       }
-      const priorNames = checkedPriors.map(cb => cb.dataset.priorName);
-      const priorPickQuantities = checkedPriors.map(cb => ({
-        prior_pick_id: cb.dataset.priorId,
-        quantity: 1
+      const selectedPriors = checkedPriors.map(cb => {
+        const quantityInput = cb.closest("[data-prior-pick-card]")?.querySelector(".mem-prior-quantity");
+        return {
+          checkbox: cb,
+          quantity: Number(quantityInput?.value),
+          stock: Number(cb.dataset.priorStock),
+          quantityInput
+        };
+      });
+      if (selectedPriors.some(({ quantity, stock, quantityInput }) =>
+        !quantityInput || !Number.isInteger(quantity) || quantity < 1 || quantity > stock
+      )) {
+        showToast("Each selected prior-pick quantity must be a whole number between 1 and its available stock.", "warning");
+        return;
+      }
+      const priorNames = selectedPriors.map(({ checkbox, quantity }) =>
+        quantity > 1 ? `${quantity} × ${checkbox.dataset.priorName}` : checkbox.dataset.priorName
+      );
+      const priorPickQuantities = selectedPriors.map(({ checkbox, quantity }) => ({
+        prior_pick_id: checkbox.dataset.priorId,
+        quantity
       }));
       const manualNotes = document.getElementById("mem-prior-notes").value.trim();
       const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
@@ -3532,6 +3572,14 @@
         b.ootRequests.unshift(newOrder);
         ootRequests = b.ootRequests;
         e.target.reset();
+        document.querySelectorAll("[data-prior-pick-card]").forEach(card => {
+          card.querySelector(".mem-prior-quantity-wrap")?.classList.add("hidden");
+          const quantityInput = card.querySelector(".mem-prior-quantity");
+          if (quantityInput) {
+            quantityInput.disabled = true;
+            quantityInput.value = "1";
+          }
+        });
         updateMemberFormEstimate();
         recalculateAll();
         showToast("OOT request confirmed & saved! Check your email for payment details.", "success");
@@ -3637,7 +3685,17 @@
 
       document.addEventListener("change", (e) => {
         const el = e.target;
-        if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-checkbox")) {
+        if (el.classList.contains("mem-prior-checkbox")) {
+          const card = el.closest("[data-prior-pick-card]");
+          const quantityWrap = card?.querySelector(".mem-prior-quantity-wrap");
+          const quantityInput = card?.querySelector(".mem-prior-quantity");
+          if (quantityWrap) quantityWrap.classList.toggle("hidden", !el.checked);
+          if (quantityInput) {
+            quantityInput.disabled = !el.checked;
+            if (!el.checked) quantityInput.value = "1";
+          }
+          updateMemberFormEstimate();
+        } else if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-quantity")) {
           updateMemberFormEstimate();
         } else if (el.id === "barrel-selector") {
           handleBarrelChange(el.value);
@@ -3662,7 +3720,7 @@
 
       document.addEventListener("input", (e) => {
         const el = e.target;
-        if (el.id === "mem-qty") {
+        if (el.id === "mem-qty" || el.classList.contains("mem-prior-quantity")) {
           updateMemberFormEstimate();
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
