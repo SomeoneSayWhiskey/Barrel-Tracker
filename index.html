@@ -591,6 +591,7 @@
                 <th class="py-2.5 px-3 text-center">Btls</th>
                 <th class="py-2.5 px-3">Method</th>
                 <th class="py-2.5 px-3">Shipment Status</th>
+                <th class="py-2.5 px-3">Shipping Coordinator</th>
                 <th class="py-2.5 px-3">Prior Picks</th>
                 <th class="py-2.5 px-3 text-right">Est. Total</th>
                 <th class="py-2.5 px-3 text-right">Platform / Actions</th>
@@ -1583,6 +1584,10 @@
                 paid: o.paid_status === "Paid",
                 paidStatus: o.paid_status,
                 shipmentStatus: o.shipment_status,
+                shippingCoordinatorId: o.shipping_coordinator_id,
+                handoffNotes: o.handoff_notes,
+                includeMedallion: o.include_medallion,
+                paidVerifiedAt: o.paid_verified_at,
                 submittedAt: o.submitted_at
               });
             });
@@ -2696,6 +2701,40 @@
     // -------------------------------------------------------------------------
     // OOT OPS PORTAL (MEMBER QUEUE, PAYMENT VERIFICATION & TWO-STEP DELETE)
     // -------------------------------------------------------------------------
+    function allOOTOrders() {
+      return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelCode: b.code})));
+    }
+    function opsOrders() { return allOOTOrders().filter(o => o.method !== "Ship" || o.shipmentStatus !== "Shipped"); }
+    function coordinatorName(o) { return Object.values(adminPaymentProfiles).find(p => p.id === o.shippingCoordinatorId)?.fullName || "Unassigned"; }
+    function shipmentControl(o) {
+      if (o.method !== "Ship") return "N/A";
+      return `<select aria-label="Shipment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${["Pending","Held","Shipped"].map(v => `<option ${v === o.shipmentStatus ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+    }
+    function coordinatorControl(o) {
+      if (o.method !== "Ship") return "N/A";
+      return `<select aria-label="Shipping coordinator" data-oot-coordinator="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1"><option value="">Unassigned</option>${Object.values(adminPaymentProfiles).map(p => `<option value="${escapeHTML(p.id)}" ${p.id === o.shippingCoordinatorId ? "selected" : ""}>${escapeHTML(p.fullName)}</option>`).join("")}</select>`;
+    }
+    document.addEventListener("change", async e => {
+      const el = e.target;
+      const id = el.dataset.ootStatus || el.dataset.ootCoordinator;
+      if (!id || userRole !== "admin" || !supabaseSession) return;
+      const order = allOOTOrders().find(o => o.id === id);
+      if (!order || order.method !== "Ship") return;
+      const field = el.dataset.ootStatus ? "shipment_status" : "shipping_coordinator_id";
+      const value = el.value || null;
+      const old = field === "shipment_status" ? order.shipmentStatus : order.shippingCoordinatorId;
+      if (!confirm(`Save ${field === "shipment_status" ? "shipment status" : "coordinator assignment"} change?`)) { el.value = old || ""; return; }
+      el.disabled = true;
+      try {
+        let q = supabaseClient.from("oot_requests").update({[field]:value}).eq("id",id).eq("fulfillment_method","Ship");
+        q = old == null ? q.is(field,null) : q.eq(field,old);
+        const {data,error} = await q.select(`id,${field}`).single();
+        if (error || !data || data[field] !== value) throw new Error("Update not confirmed");
+        await syncAllFromSupabase();
+        showToast("Fulfillment updated.","success");
+      } catch (err) { el.value = old || ""; showToast("Update could not be confirmed. Refresh and retry.","warning"); }
+      finally { el.disabled = false; }
+    });
     function renderOOTPortalTable() {
       const b = getActiveBarrel();
       const tbody = document.getElementById("oot-orders-tbody");
@@ -2710,9 +2749,9 @@
       document.getElementById("oot-coord-paypal").textContent = shipProf?.paypal || "—";
       document.getElementById("oot-coord-zelle").textContent = shipProf?.zelle || "—";
 
-      const orders = b ? (b.ootRequests || []) : [];
+      const orders = opsOrders();
       if (!orders.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-stone-400">No OOT member requests submitted for this barrel yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-stone-400">No outstanding OOT requests.</td></tr>`;
         return;
       }
 
@@ -2737,7 +2776,7 @@
               </button>
             </td>
             <td class="py-3 px-3">
-              <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)}</div>
+              <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)} <span class="text-amber-300">${escapeHTML(o.barrelCode)}</span></div>
               <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div>
             </td>
             <td class="py-3 px-3 text-stone-300">
@@ -2746,7 +2785,8 @@
             </td>
             <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}</td>
             <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
-            <td class="py-3 px-3">${o.method === "Ship" ? `<button type="button" data-action="toggle-oot-shipment" data-order-id="${safeOrderId}" title="Change shipment status" class="px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer ${o.shipmentStatus === "Shipped" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}">${o.shipmentStatus === "Shipped" ? "✓ Shipped" : "Pending"}</button>` : `<span class="text-stone-400 text-xs">N/A</span>`}</td>
+            <td class="py-3 px-3">${shipmentControl(o)}</td>
+            <td class="py-3 px-3">${coordinatorControl(o)}</td>
             <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
             <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedTotal == null ? "—" : `$${savedTotal.toFixed(2)}`}</td>
             <td class="py-3 px-3 text-right">
@@ -2794,7 +2834,7 @@
     }
 
     async function executeDeleteOOTRequest(orderId) {
-      const b = getActiveBarrel();
+      const b = barrelsStore.find(b => (b.ootRequests || []).some(o => o.id === orderId));
       if (!b) return;
       const target = (b.ootRequests || []).find(o => o.id === orderId);
       const memberName = target?.fbName || "OOT member";
@@ -2812,7 +2852,7 @@
       }
 
       b.ootRequests = (b.ootRequests || []).filter(o => o.id !== orderId);
-      ootRequests = b.ootRequests;
+      ootRequests = getActiveBarrel()?.ootRequests || [];
       armedOOTDeleteId = null;
       if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
 
@@ -2823,7 +2863,7 @@
     }
 
     async function toggleOOTPaidStatus(orderId) {
-      const b = getActiveBarrel();
+      const b = barrelsStore.find(b => (b.ootRequests || []).some(o => o.id === orderId));
       if (!b) return;
       const order = (b.ootRequests || []).find(o => o.id === orderId);
       if (!order) return;
@@ -2872,14 +2912,14 @@
 
     function exportCSVManifest() {
       const b = getActiveBarrel();
-      const orders = b ? (b.ootRequests || []) : [];
+      const orders = opsOrders();
       if (!orders.length) {
         showToast("No OOT orders to export.", "warning");
         return;
       }
-      const headers = ["Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
+      const headers = ["Barrel", "Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
       const rows = orders.map(o => [
-        o.paid ? "Paid" : "Unpaid", o.method === "Ship" ? o.shipmentStatus : "N/A", o.fbName, o.email, o.phone,
+        o.barrelCode, coordinatorName(o), o.paidStatus, o.method === "Ship" ? o.shipmentStatus : "N/A", o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
         o.qty, o.method, o.platform, o.priorPicksList
       ].map(v => sanitizeCSVCell(v)).join(","));
@@ -2889,7 +2929,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `ssw_oot_manifest_${b.code}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `ssw_oot_manifest_all_drops_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2962,7 +3002,8 @@
             method: o.method,
             priorPicksList: o.priorPicksList,
             paid: o.paid,
-            totalSpend
+            totalSpend,
+            order: o
           });
         });
       });
@@ -3021,7 +3062,8 @@
                   <span class="font-mono font-bold text-amber-300">${Number(p.qty) || 0}x</span>
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
-                  <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${p.paid ? "Paid" : "Unpaid"}]</span>
+                  <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
+                  <details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · $${p.totalSpend.toFixed(2)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)} · Coordinator: ${coordinatorControl(p.order)}</div></details>
                 </div>
               `).join("")}
             </div>
