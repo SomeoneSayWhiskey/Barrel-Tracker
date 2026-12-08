@@ -3366,7 +3366,7 @@
             const holdbackTotal = (Number(b.holdbacks?.store) || 0)
               + (Number(b.holdbacks?.artists) || 0)
               + (Number(b.holdbacks?.gifts) || 0);
-            const editable = userRole === "retailer" && !!split;
+            const editable = (userRole === "admin" || userRole === "retailer") && !!split;
             const metricControl = (field, label, value) => editable
               ? `<label class="block text-left"><span class="block text-[10px] text-stone-400 mb-1">${label}</span>
                    <input type="number" min="0" step="1" value="${Number(value) || 0}"
@@ -3434,31 +3434,45 @@
       const allowedFields = new Set(["sold_online", "picked_up_in_store"]);
       const field = input?.dataset.field;
       const splitId = input?.dataset.splitId;
-      if (userRole !== "retailer" || !allowedFields.has(field) || !splitId || !supabaseClient) return;
-
-      const rawValue = Number(input.value);
-      const value = Number.isFinite(rawValue) ? Math.max(0, Math.floor(rawValue)) : 0;
-      input.value = String(value);
-      input.disabled = true;
-      const { error } = await supabaseClient
-        .from("barrel_retailer_splits")
-        .update({ [field]: value })
-        .eq("id", splitId);
-      input.disabled = false;
-
-      if (error) {
-        console.error("Retailer inventory update failed:", error);
+      if (!["admin", "retailer"].includes(userRole) || !allowedFields.has(field) || !splitId || !supabaseClient) return;
+      const store = assignedStoreName;
+      const barrel = barrelsStore.find(b => b.retailerSplitRecords?.[store]?.id === splitId);
+      if (!barrel) return;
+      const value = Number(input.value);
+      if (!input.value.trim() || !Number.isSafeInteger(value) || value < 0) {
         input.value = input.dataset.original || "0";
-        showToast("Unable to save that inventory update. Please try again.", "warning");
+        showToast("Enter a nonnegative whole bottle count.", "warning");
         return;
       }
-      input.dataset.original = String(value);
-      const barrel = barrelsStore.find(b => b.retailerSplitRecords?.[assignedStoreName]?.id === splitId);
-      if (barrel) {
-        barrel.retailerSplitRecords[assignedStoreName][field === "sold_online" ? "soldOnline" : "pickedUpInStore"] = value;
+      input.disabled = true;
+      try {
+        const { data, error } = await supabaseClient
+          .from("barrel_retailer_splits")
+          .update({ [field]: value })
+          .eq("id", splitId)
+          .select("id, sold_online, picked_up_in_store")
+          .single();
+        if (error || !data || data.id !== splitId || Number(data[field]) !== value) {
+          throw new Error(error?.message || "Saved value could not be confirmed.");
+        }
+        input.dataset.original = String(value);
+        const record = barrel.retailerSplitRecords[store];
+        record.soldOnline = Number(data.sold_online) || 0;
+        record.pickedUpInStore = Number(data.picked_up_in_store) || 0;
+        try {
+          await syncAllFromSupabase({ preserveView: true });
+          showToast("Retailer inventory updated.", "success");
+        } catch (refreshError) {
+          console.error("Retailer inventory refresh failed:", refreshError);
+          showToast("Sales saved. Refresh the page to reload inventory.", "warning");
+        }
+      } catch (error) {
+        console.error("Retailer inventory update failed:", error);
+        input.value = input.dataset.original || "0";
+        showToast("Unable to confirm that inventory update. Refresh and try again.", "warning");
+      } finally {
+        input.disabled = false;
       }
-      renderRetailerPortal();
-      showToast("Retailer inventory updated.", "success");
     }
 
     // -------------------------------------------------------------------------
