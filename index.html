@@ -581,10 +581,18 @@
           </button>
         </div>
 
+        <div class="flex flex-wrap items-center gap-3 bg-oak-900 rounded-xl p-3 text-xs">
+          <span id="oot-bulk-count" aria-live="polite">0 selected</span>
+          <label for="oot-bulk-status">Bulk shipment status</label>
+          <select id="oot-bulk-status" class="bg-oak-950 border border-oak-700 rounded p-2"><option>Shipped</option><option>Held</option><option>Pending</option></select>
+          <button type="button" id="oot-bulk-apply" disabled class="bg-amber-500 text-oak-950 font-bold rounded px-3 py-2 disabled:opacity-40">Apply status</button>
+          <span class="text-stone-400">Only shipping orders; Shipped requires payment.</span>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
+                <th class="px-3"><input type="checkbox" id="oot-bulk-all" aria-label="Select all eligible shipping orders"></th>
                 <th class="py-2.5 px-3">Payment</th>
                 <th class="py-2.5 px-3">Member</th>
                 <th class="py-2.5 px-3">Shipping Address</th>
@@ -1088,6 +1096,8 @@
     let barrelsStore = [];
     let activeBarrelId = null;
     let priorPicks = [];
+    let memberPriorPicks = [];
+    let memberPriorPicksError = false;
     let ootRequests = [];
 
     let allBarrelsFilter = "all";
@@ -1196,6 +1206,7 @@
         return;
       }
       currentView = view;
+      updateOOTQueueBadge();
       ["member", "admin", "barrels", "oot", "history", "profiles", "retailer"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
@@ -1506,10 +1517,11 @@
           });
 
           if (userRole === "admin") {
-            const { data: coordsData } = await supabaseClient
+            const { data: coordsData, error: coordsError } = await supabaseClient
               .from("barrel_coordinators")
-              .select("*")
+              .select("barrel_id, role_key, admin_profile_id, admin_profiles!barrel_coordinators_admin_profile_id_fkey(full_name)")
               .in("barrel_id", barrelIds);
+            if (coordsError) { console.error("Coordinator lookup failed:", coordsError); showToast("Coordinator assignments could not be loaded.", "warning"); }
 
             const profileIdToName = {};
             Object.values(adminPaymentProfiles).forEach(p => {
@@ -1518,7 +1530,7 @@
 
             (coordsData || []).forEach(c => {
               if (!coordsByBarrel[c.barrel_id]) coordsByBarrel[c.barrel_id] = {};
-              coordsByBarrel[c.barrel_id][c.role_key] = profileIdToName[c.admin_profile_id] || "";
+              coordsByBarrel[c.barrel_id][c.role_key] = c.admin_profiles?.full_name || profileIdToName[c.admin_profile_id] || "";
             });
 
             const { data: teamData } = await supabaseClient
@@ -1676,21 +1688,9 @@
           });
         }
       } else {
-        const { data: publicPriors } = await supabaseClient
-          .from("v_available_prior_picks_priced")
-          .select("prior_pick_id, code, name, total_stock_remaining, unit_price");
-
-        if (publicPriors) {
-          priorPicks = publicPriors.map(pp => ({
-            id: pp.prior_pick_id,
-            code: pp.code,
-            name: pp.name,
-            unitPrice: pp.unit_price == null ? null : Number(pp.unit_price),
-            stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
-            unmappedTotal: Number(pp.total_stock_remaining) || 0
-          }));
-        }
+        priorPicks = [];
       }
+      await refreshMemberPriorPicks();
 
       const activeB = getActiveBarrel();
       ootRequests = activeB ? activeB.ootRequests : [];
@@ -1743,8 +1743,7 @@
 
     function recalculateAll() {
       const b = getActiveBarrel();
-      const badge = document.getElementById("oot-badge-count");
-      if (badge) badge.textContent = b ? (b.ootRequests || []).length : 0;
+      updateOOTQueueBadge();
 
       if (!b) return;
       const m = computeBarrelMetrics(b);
@@ -2138,6 +2137,8 @@
             }, { onConflict: "prior_pick_id,retailer_id" });
         }
       }
+      await refreshMemberPriorPicks();
+      renderMemberPriorPicks();
     }
 
     async function addPriorPickItem() {
@@ -2354,6 +2355,7 @@
         if (existingPP) Object.assign(existingPP, refreshed);
         else priorPicks.push(refreshed);
         renderPriorPicksPanels();
+        await refreshMemberPriorPicks();
         renderMemberPriorPicks();
       } catch (error) {
         console.error("Prior-pick inventory initialization failed:", error);
@@ -2702,9 +2704,13 @@
     // OOT OPS PORTAL (MEMBER QUEUE, PAYMENT VERIFICATION & TWO-STEP DELETE)
     // -------------------------------------------------------------------------
     function allOOTOrders() {
-      return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelCode: b.code})));
+      return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelId: b.id, barrelCode: b.code})));
     }
     function opsOrders() { return allOOTOrders().filter(o => o.method !== "Ship" || o.shipmentStatus !== "Shipped"); }
+    function updateOOTQueueBadge() {
+      const badge = document.getElementById("oot-badge-count");
+      if (badge) badge.textContent = opsOrders().length;
+    }
     function coordinatorName(o) { return o.method !== "Ship" ? "N/A" : (barrelsStore.find(b => b.id === o.barrelId)?.coordinators?.shipping || "Unassigned"); }
     function shipmentControl(o) {
       if (o.method !== "Ship") return "N/A";
@@ -2727,10 +2733,82 @@
         q = old == null ? q.is(field,null) : q.eq(field,old);
         const {data,error} = await q.select(`id,${field}`).single();
         if (error || !data || data[field] !== value) throw new Error("Update not confirmed");
+        const storedOrder = barrelsStore.find(b => b.id === order.barrelId)?.ootRequests?.find(o => o.id === id);
+        if (storedOrder) storedOrder.shipmentStatus = data[field];
+        updateOOTQueueBadge();
         await syncAllFromSupabase();
         showToast("Fulfillment updated.","success");
       } catch (err) { el.value = old || ""; showToast("Update could not be confirmed. Refresh and retry.","warning"); }
       finally { el.disabled = false; }
+    });
+    const bulkOOTSelected = new Set();
+    let bulkOOTBusy = false;
+    function bulkOOTEligible(o) {
+      const status = document.getElementById("oot-bulk-status")?.value;
+      return userRole === "admin" && !!supabaseSession && o.method === "Ship" && o.paidStatus !== "Forfeited" && o.shipmentStatus !== status && (status !== "Shipped" || o.paidStatus === "Paid");
+    }
+    function refreshBulkOOTControls() {
+      const eligible = opsOrders().filter(bulkOOTEligible);
+      const ids = new Set(eligible.map(o => o.id));
+      for (const id of bulkOOTSelected) if (!ids.has(id)) bulkOOTSelected.delete(id);
+      document.querySelectorAll("[data-oot-bulk-id]").forEach(el => {
+        el.checked = bulkOOTSelected.has(el.dataset.ootBulkId);
+        el.disabled = bulkOOTBusy || !ids.has(el.dataset.ootBulkId);
+      });
+      const all = document.getElementById("oot-bulk-all");
+      all.checked = eligible.length > 0 && eligible.every(o => bulkOOTSelected.has(o.id));
+      all.indeterminate = bulkOOTSelected.size > 0 && !all.checked;
+      all.disabled = bulkOOTBusy || !eligible.length;
+      document.getElementById("oot-bulk-count").textContent = `${bulkOOTSelected.size} selected`;
+      document.getElementById("oot-bulk-apply").disabled = bulkOOTBusy || !bulkOOTSelected.size;
+      document.getElementById("oot-bulk-status").disabled = bulkOOTBusy;
+    }
+    document.addEventListener("change", e => {
+      const el = e.target;
+      if (bulkOOTBusy) return;
+      if (el.id === "oot-bulk-status") refreshBulkOOTControls();
+      else if (el.id === "oot-bulk-all") {
+        bulkOOTSelected.clear();
+        if (el.checked) opsOrders().filter(bulkOOTEligible).forEach(o => bulkOOTSelected.add(o.id));
+        refreshBulkOOTControls();
+      } else if (el.dataset.ootBulkId) {
+        if (el.checked) bulkOOTSelected.add(el.dataset.ootBulkId); else bulkOOTSelected.delete(el.dataset.ootBulkId);
+        refreshBulkOOTControls();
+      }
+    });
+    document.getElementById("oot-bulk-apply").addEventListener("click", async () => {
+      if (bulkOOTBusy || userRole !== "admin" || !supabaseSession) return;
+      const status = document.getElementById("oot-bulk-status").value;
+      if (!["Pending","Held","Shipped"].includes(status)) return;
+      const orders = opsOrders().filter(o => bulkOOTSelected.has(o.id) && bulkOOTEligible(o));
+      if (!orders.length) return;
+      const bottles = orders.reduce((n,o) => n + Number(o.qty || 0) + Number(o.priorPickQty || 0), 0);
+      if (!confirm(`Mark ${orders.length} orders (${bottles} bottles including prior picks) as ${status}?`)) return;
+      bulkOOTBusy = true;
+      refreshBulkOOTControls();
+      let confirmed = 0;
+      try {
+        // Match each order's original status and payment state to avoid overwriting concurrent changes.
+        for (const o of orders) {
+          let q = supabaseClient.from("oot_requests").update({shipment_status:status}).eq("id",o.id).eq("fulfillment_method","Ship").eq("paid_status",o.paidStatus);
+          q = o.shipmentStatus == null ? q.is("shipment_status",null) : q.eq("shipment_status",o.shipmentStatus);
+          const {data,error} = await q.select("id,shipment_status").single();
+          if (error || !data || data.shipment_status !== status) break;
+          const stored = barrelsStore.find(b => b.id === o.barrelId)?.ootRequests?.find(x => x.id === o.id);
+          if (stored) stored.shipmentStatus = status;
+          bulkOOTSelected.delete(o.id);
+          confirmed++;
+        }
+      } catch (err) { console.warn("Bulk shipment update interrupted"); }
+      finally {
+        updateOOTQueueBadge();
+        renderOOTPortalTable();
+        renderOOTMemberHistoryReport();
+        try { await syncAllFromSupabase(); } catch (err) { console.warn("Bulk shipment refresh failed"); }
+        bulkOOTBusy = false;
+        refreshBulkOOTControls();
+        showToast(`${confirmed} of ${orders.length} shipment updates confirmed.${confirmed < orders.length ? " Review remaining orders before retrying." : ""}`, confirmed === orders.length ? "success" : "warning");
+      }
     });
     function renderOOTPortalTable() {
       const b = getActiveBarrel();
@@ -2748,7 +2826,8 @@
 
       const orders = opsOrders();
       if (!orders.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-stone-400">No outstanding OOT requests.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-stone-400">No outstanding OOT requests.</td></tr>`;
+        refreshBulkOOTControls();
         return;
       }
 
@@ -2762,6 +2841,7 @@
 
         return `
           <tr class="hover:bg-oak-900/60 transition">
+            <td class="px-3">${o.method === "Ship" ? `<input type="checkbox" data-oot-bulk-id="${safeOrderId}" aria-label="Select shipping order">` : "—"}</td>
             <td class="py-3 px-3">
               <button type="button" data-action="toggle-oot-paid" data-order-id="${safeOrderId}"
                 class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition ${
@@ -2812,6 +2892,7 @@
           </tr>
         `;
       }).join("");
+      refreshBulkOOTControls();
     }
 
     function armOOTDelete(orderId) {
@@ -3000,7 +3081,7 @@
             priorPicksList: o.priorPicksList,
             paid: o.paid,
             totalSpend,
-            order: o
+            order: {...o, barrelId: b.id}
           });
         });
       });
@@ -3060,7 +3141,7 @@
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
                   <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
-                  <details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · $${p.totalSpend.toFixed(2)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)} · Coordinator: ${coordinatorControl(p.order)}</div></details>
+                  <div class="mt-1 text-stone-200">Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · $${p.totalSpend.toFixed(2)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
                 </div>
               `).join("")}
             </div>
@@ -3401,27 +3482,33 @@
       }
     }
 
+    async function refreshMemberPriorPicks() {
+      memberPriorPicks = [];
+      memberPriorPicksError = false;
+      if (!supabaseClient) return;
+      const { data, error } = await supabaseClient
+        .from("v_available_prior_picks_priced")
+        .select("prior_pick_id, code, name, total_stock_remaining, unit_price");
+      if (error) {
+        memberPriorPicksError = true;
+        console.error("Member prior-pick pricing load failed:", error);
+        return;
+      }
+      memberPriorPicks = (data || []).map(pp => ({
+        id: pp.prior_pick_id, code: pp.code, name: pp.name,
+        unitPrice: pp.unit_price == null ? null : Number(pp.unit_price),
+        total: Number(pp.total_stock_remaining) || 0
+      })).filter(pp => pp.total > 0);
+    }
+
     function renderMemberPriorPicks() {
       const container = document.getElementById("member-prior-picks-container");
       if (!container) return;
-
-      const getPickTotal = (pp) =>
-        RETAILERS.reduce((s, r) => s + (pp.stock[r] || 0), 0) + (Number(pp.unmappedTotal) || 0);
-
-      // Only use actual prior-pick records; barrel IDs are not valid prior-pick IDs.
-      const mergedMap = new Map();
-      priorPicks.forEach(pp => {
-        if (getPickTotal(pp) > 0) {
-          mergedMap.set(pp.code || pp.id, {
-            id: pp.id,
-            name: pp.name,
-            unitPrice: pp.unitPrice == null ? null : Number(pp.unitPrice),
-            total: getPickTotal(pp)
-          });
-        }
-      });
-
-      const available = Array.from(mergedMap.values());
+      if (memberPriorPicksError) {
+        container.innerHTML = `<div class="col-span-full text-xs text-amber-400">Prior-pick pricing could not be loaded. Please refresh before bundling.</div>`;
+        return;
+      }
+      const available = memberPriorPicks;
 
       if (!available.length) {
         container.innerHTML = `<div class="col-span-full text-xs text-stone-400">No prior picks currently available for bundling.</div>`;
