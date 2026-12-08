@@ -1469,6 +1469,14 @@
         let coordsByBarrel = {};
         let teamByBarrel = {};
         let ootByBarrel = {};
+        const waterfallByBarrel = {};
+        if (userRole === "admin" && barrelIds.length) {
+          const { data, error } = await supabaseClient.from("v_barrel_inventory_waterfall")
+            .select("barrel_id,admin_bottles,picker_bottles,holdback_bottles,other_locations_bottles,primary_store_bottles,oot_ship_bottles,net_local_drop_bottles")
+            .in("barrel_id", barrelIds);
+          if (error) showToast("Database inventory unavailable; admin calculations are preliminary.", "warning");
+          (data || []).forEach(row => { waterfallByBarrel[row.barrel_id] = row; });
+        }
 
         // Public users do not need retailer allocations or private split records.
         if (barrelIds.length > 0 && userRole !== "public") {
@@ -1572,6 +1580,7 @@
                 shippingTotal: o.shipping_total == null ? null : Number(o.shipping_total),
                 orderTotal: o.order_total == null ? null : Number(o.order_total),
                 paid: o.paid_status === "Paid",
+                paidStatus: o.paid_status,
                 submittedAt: o.submitted_at
               });
             });
@@ -1620,6 +1629,8 @@
             ootWindowClose: b.oot_window_close ? b.oot_window_close.slice(0, 16) : "",
             splits,
             retailerSplitRecords: splitRecordsByBarrel[b.id] || {},
+            effectiveAllocatedBottles: b.effective_allocated_bottles == null ? null : Number(b.effective_allocated_bottles),
+            databaseWaterfall: waterfallByBarrel[b.id] || null,
             coordinators: coordsByBarrel[b.id] || {},
             adminRequests: loadedAdminReqs,
             pickerRequests: loadedPickerReqs,
@@ -1627,6 +1638,7 @@
           };
         });
 
+        barrelsStore.forEach(b => { b.inventoryBaseline = inventoryInputSignature(b); });
         if (!activeBarrelId || !barrelsStore.some(b => b.id === activeBarrelId)) {
           const active = barrelsStore.find(b => b.status === "active") || barrelsStore[0];
           activeBarrelId = active ? active.id : null;
@@ -1688,6 +1700,10 @@
     // -------------------------------------------------------------------------
     // INVENTORY MATH & RECALCULATION
     // -------------------------------------------------------------------------
+    function inventoryInputSignature(b) {
+      return JSON.stringify([b.status,b.primaryRetailer,b.retailerBottles,b.splits,b.holdbacks,b.adminRequests,b.pickerRequests,(b.ootRequests || []).map(o => [o.id,o.qty,o.method,o.paidStatus === "Forfeited"])]);
+    }
+
     function computeBarrelMetrics(b) {
       if (!b) {
         return {
@@ -1704,17 +1720,18 @@
       const holdbackTotal = (Number(b.holdbacks?.store) || 0) + (Number(b.holdbacks?.artists) || 0) + (Number(b.holdbacks?.gifts) || 0);
       const primaryGross = Math.max(0, (b.retailerBottles || 0) - otherStores - adminTotal - pickerTotal - holdbackTotal);
       const ootShipTotal = (b.ootRequests || [])
-        .filter(o => o.method === "Ship")
+        .filter(o => o.method === "Ship" && o.paidStatus !== "Forfeited")
         .reduce((s, o) => s + (Number(o.qty) || 0), 0);
       const netLocalDrop = Math.max(0, primaryGross - ootShipTotal);
       const taxedPrice = b.publicTaxedBottlePrice != null
         ? Number(b.publicTaxedBottlePrice)
         : Math.round((Number(b.retailCost) || 0) * (1 + (Number(b.taxRate) || 0) / 100) * 100) / 100;
 
-      return {
-        lostWH, otherStores, adminTotal, pickerTotal, holdbackTotal,
-        primaryGross, ootShipTotal, netLocalDrop, taxedPrice
-      };
+      const db = b.databaseWaterfall;
+      if (userRole === "admin" && db && b.inventoryBaseline === inventoryInputSignature(b)) {
+        return { lostWH, taxedPrice, otherStores: Number(db.other_locations_bottles), adminTotal: Number(db.admin_bottles), pickerTotal: Number(db.picker_bottles), holdbackTotal: Number(db.holdback_bottles), primaryGross: Number(db.primary_store_bottles), ootShipTotal: Number(db.oot_ship_bottles), netLocalDrop: Number(db.net_local_drop_bottles) };
+      }
+      return { lostWH, otherStores, adminTotal, pickerTotal, holdbackTotal, primaryGross, ootShipTotal, netLocalDrop, taxedPrice };
     }
 
     function recalculateAll() {
@@ -2034,6 +2051,7 @@
       }
 
       await saveBarrelStoreSplitsToDB(b);
+      await syncAllFromSupabase();
       showToast(`Saved ${b.name} to Supabase!`, "success");
     }
 
@@ -2047,7 +2065,7 @@
       for (const rName of RETAILERS) {
         const rid = nameToId[rName];
         if (!rid) continue;
-        const allocated = rName === b.primaryRetailer ? m.netLocalDrop : (Number(b.splits[rName]) || 0);
+        const allocated = rName === b.primaryRetailer && b.status !== "completed" ? m.netLocalDrop : (Number(b.splits[rName]) || 0);
         await supabaseClient
           .from("barrel_retailer_splits")
           .upsert({
@@ -2797,6 +2815,7 @@
 
       renderOOTPortalTable();
       recalculateAll();
+      if (supabaseClient && supabaseSession) await syncAllFromSupabase();
       showToast(`Removed ${memberName}'s OOT request. Regular barrel bottles are available again, and bundled prior picks were restored to their original retailer's inventory.`, "info");
     }
 
@@ -2805,18 +2824,21 @@
       if (!b) return;
       const order = (b.ootRequests || []).find(o => o.id === orderId);
       if (!order) return;
-      order.paid = !order.paid;
+      const nextPaid = !order.paid;
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
-        await supabaseClient
+        const { error } = await supabaseClient
           .from("oot_requests")
-          .update({
-            paid_status: order.paid ? "Paid" : "Unpaid",
-            paid_verified_at: order.paid ? new Date().toISOString() : null
-          })
+          .update({ paid_status: nextPaid ? "Paid" : "Unpaid", paid_verified_at: nextPaid ? new Date().toISOString() : null })
           .eq("id", orderId);
+        if (error) { showToast(error.message, "warning"); return; }
+        await syncAllFromSupabase();
+        return;
       }
+      order.paid = nextPaid;
+      order.paidStatus = nextPaid ? "Paid" : "Unpaid";
       renderOOTPortalTable();
+      recalculateAll();
     }
 
     function exportCSVManifest() {
@@ -3128,11 +3150,11 @@
       const barrelCards = barrelsStore.length
         ? barrelsStore.map(b => {
             const split = b.retailerSplitRecords?.[store] || null;
-            const allocated = split
-              ? split.allocatedBottles
-              : (userRole === "admin" && b.primaryRetailer === store
-                  ? computeBarrelMetrics(b).netLocalDrop
-                  : 0);
+            const allocated = userRole === "retailer" && b.effectiveAllocatedBottles != null
+              ? b.effectiveAllocatedBottles
+              : userRole === "admin" && b.status === "active" && b.primaryRetailer === store
+                ? computeBarrelMetrics(b).netLocalDrop
+                : (split?.allocatedBottles || 0);
             const soldOnline = split?.soldOnline || 0;
             const pickedUp = split?.pickedUpInStore || 0;
             const remaining = Math.max(0, allocated - soldOnline - pickedUp);
