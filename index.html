@@ -590,6 +590,7 @@
                 <th class="py-2.5 px-3">Shipping Address</th>
                 <th class="py-2.5 px-3 text-center">Btls</th>
                 <th class="py-2.5 px-3">Method</th>
+                <th class="py-2.5 px-3">Shipment Status</th>
                 <th class="py-2.5 px-3">Prior Picks</th>
                 <th class="py-2.5 px-3 text-right">Est. Total</th>
                 <th class="py-2.5 px-3 text-right">Platform / Actions</th>
@@ -1581,6 +1582,7 @@
                 orderTotal: o.order_total == null ? null : Number(o.order_total),
                 paid: o.paid_status === "Paid",
                 paidStatus: o.paid_status,
+                shipmentStatus: o.shipment_status,
                 submittedAt: o.submitted_at
               });
             });
@@ -2710,7 +2712,7 @@
 
       const orders = b ? (b.ootRequests || []) : [];
       if (!orders.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-stone-400">No OOT member requests submitted for this barrel yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-stone-400">No OOT member requests submitted for this barrel yet.</td></tr>`;
         return;
       }
 
@@ -2744,6 +2746,7 @@
             </td>
             <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}</td>
             <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
+            <td class="py-3 px-3">${o.method === "Ship" ? `<button type="button" data-action="toggle-oot-shipment" data-order-id="${safeOrderId}" title="Change shipment status" class="px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer ${o.shipmentStatus === "Shipped" ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}">${o.shipmentStatus === "Shipped" ? "✓ Shipped" : "Pending"}</button>` : `<span class="text-stone-400 text-xs">N/A</span>`}</td>
             <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
             <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedTotal == null ? "—" : `$${savedTotal.toFixed(2)}`}</td>
             <td class="py-3 px-3 text-right">
@@ -2841,6 +2844,32 @@
       recalculateAll();
     }
 
+    async function toggleOOTShipmentStatus(orderId, button) {
+      if (userRole !== "admin" || !supabaseClient || !supabaseSession) return;
+      const order = (getActiveBarrel()?.ootRequests || []).find(o => o.id === orderId);
+      if (!order || order.method !== "Ship" || !["Pending", "Shipped"].includes(order.shipmentStatus)) return;
+      const nextStatus = order.shipmentStatus === "Shipped" ? "Pending" : "Shipped";
+      if (!window.confirm(`Change shipment status to ${nextStatus}?`)) return;
+      button.disabled = true;
+      try {
+        const { data, error } = await supabaseClient.from("oot_requests")
+          .update({ shipment_status: nextStatus })
+          .eq("id", orderId).eq("fulfillment_method", "Ship")
+          .eq("shipment_status", order.shipmentStatus)
+          .select("id, shipment_status").single();
+        if (error || !data || data.shipment_status !== nextStatus) {
+          showToast("Shipment status could not be saved. Refresh and try again.", "warning");
+          return;
+        }
+        order.shipmentStatus = data.shipment_status;
+        renderOOTPortalTable();
+        await syncAllFromSupabase();
+        showToast(`Shipment status updated to ${nextStatus}.`, "success");
+      } catch (error) {
+        showToast("Unable to confirm shipment update. Refresh before retrying.", "warning");
+      } finally { button.disabled = false; }
+    }
+
     function exportCSVManifest() {
       const b = getActiveBarrel();
       const orders = b ? (b.ootRequests || []) : [];
@@ -2848,9 +2877,9 @@
         showToast("No OOT orders to export.", "warning");
         return;
       }
-      const headers = ["Paid Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
+      const headers = ["Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
       const rows = orders.map(o => [
-        o.paid ? "Paid" : "Unpaid", o.fbName, o.email, o.phone,
+        o.paid ? "Paid" : "Unpaid", o.method === "Ship" ? o.shipmentStatus : "N/A", o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
         o.qty, o.method, o.platform, o.priorPicksList
       ].map(v => sanitizeCSVCell(v)).join(","));
@@ -3676,6 +3705,9 @@
             break;
           case "export-oot-manifest":
             exportCSVManifest();
+            break;
+          case "toggle-oot-shipment":
+            toggleOOTShipmentStatus(btn.dataset.orderId, btn);
             break;
           case "toggle-oot-paid":
             toggleOOTPaidStatus(btn.dataset.orderId);
