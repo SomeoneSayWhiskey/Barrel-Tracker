@@ -1584,7 +1584,7 @@
                 paid: o.paid_status === "Paid",
                 paidStatus: o.paid_status,
                 shipmentStatus: o.shipment_status,
-                shippingCoordinatorId: o.shipping_coordinator_id,
+                barrelId: o.barrel_id,
                 handoffNotes: o.handoff_notes,
                 includeMedallion: o.include_medallion,
                 paidVerifiedAt: o.paid_verified_at,
@@ -2705,25 +2705,22 @@
       return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelCode: b.code})));
     }
     function opsOrders() { return allOOTOrders().filter(o => o.method !== "Ship" || o.shipmentStatus !== "Shipped"); }
-    function coordinatorName(o) { return Object.values(adminPaymentProfiles).find(p => p.id === o.shippingCoordinatorId)?.fullName || "Unassigned"; }
+    function coordinatorName(o) { return o.method !== "Ship" ? "N/A" : (barrelsStore.find(b => b.id === o.barrelId)?.coordinators?.shipping || "Unassigned"); }
     function shipmentControl(o) {
       if (o.method !== "Ship") return "N/A";
       return `<select aria-label="Shipment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${["Pending","Held","Shipped"].map(v => `<option ${v === o.shipmentStatus ? "selected" : ""}>${v}</option>`).join("")}</select>`;
     }
-    function coordinatorControl(o) {
-      if (o.method !== "Ship") return "N/A";
-      return `<select aria-label="Shipping coordinator" data-oot-coordinator="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1"><option value="">Unassigned</option>${Object.values(adminPaymentProfiles).map(p => `<option value="${escapeHTML(p.id)}" ${p.id === o.shippingCoordinatorId ? "selected" : ""}>${escapeHTML(p.fullName)}</option>`).join("")}</select>`;
-    }
+    function coordinatorControl(o) { return escapeHTML(coordinatorName(o)); }
     document.addEventListener("change", async e => {
       const el = e.target;
-      const id = el.dataset.ootStatus || el.dataset.ootCoordinator;
+      const id = el.dataset.ootStatus;
       if (!id || userRole !== "admin" || !supabaseSession) return;
       const order = allOOTOrders().find(o => o.id === id);
       if (!order || order.method !== "Ship") return;
-      const field = el.dataset.ootStatus ? "shipment_status" : "shipping_coordinator_id";
+      const field = "shipment_status";
       const value = el.value || null;
-      const old = field === "shipment_status" ? order.shipmentStatus : order.shippingCoordinatorId;
-      if (!confirm(`Save ${field === "shipment_status" ? "shipment status" : "coordinator assignment"} change?`)) { el.value = old || ""; return; }
+      const old = order.shipmentStatus;
+      if (!confirm("Save shipment status change?")) { el.value = old || ""; return; }
       el.disabled = true;
       try {
         let q = supabaseClient.from("oot_requests").update({[field]:value}).eq("id",id).eq("fulfillment_method","Ship");
