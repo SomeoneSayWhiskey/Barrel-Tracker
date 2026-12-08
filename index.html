@@ -1555,16 +1555,20 @@
             // the complete order bottle count, not only current-barrel bottles.
             const ootRequestIds = (ootData || []).map(o => o.id);
             const priorPickQtyByOrder = {};
+            const priorPickLinesByOrder = {};
+            let priorPickPricingLoaded = true;
             if (ootRequestIds.length) {
               const { data: priorPickRows, error: priorPickRowsError } = await supabaseClient
                 .from("oot_request_prior_picks")
-                .select("oot_request_id, quantity")
+                .select("oot_request_id, quantity, prior_pick_id, unit_price, prior_picks(code, name)")
                 .in("oot_request_id", ootRequestIds);
 
               if (priorPickRowsError) {
-                console.error("Could not load OOT prior-pick quantities for history:", priorPickRowsError);
+                priorPickPricingLoaded = false;
+                console.error("Could not load OOT prior-pick pricing:", priorPickRowsError);
               } else {
                 (priorPickRows || []).forEach(row => {
+                  (priorPickLinesByOrder[row.oot_request_id] ||= []).push({code: row.prior_picks?.code || row.prior_pick_id, qty: Number(row.quantity), unitPrice: row.unit_price == null ? null : Number(row.unit_price)});
                   priorPickQtyByOrder[row.oot_request_id] =
                     (priorPickQtyByOrder[row.oot_request_id] || 0) + (Number(row.quantity) || 0);
                 });
@@ -1587,6 +1591,7 @@
                 zip: o.mailing_zip,
                 qty: Number(o.bottles_requested) || 1,
                 priorPickQty: Number(priorPickQtyByOrder[o.id]) || 0,
+                priorPickLines: priorPickPricingLoaded ? (priorPickLinesByOrder[o.id] || []) : null,
                 method: o.fulfillment_method,
                 platform: o.payment_platform,
                 priorPicksList: o.prior_pick_notes || "None",
@@ -2810,6 +2815,16 @@
         showToast(`${confirmed} of ${orders.length} shipment updates confirmed.${confirmed < orders.length ? " Review remaining orders before retrying." : ""}`, confirmed === orders.length ? "success" : "warning");
       }
     });
+    function savedMoney(v) { return v != null && Number.isFinite(Number(v)) ? "$" + Number(v).toFixed(2) : "Unavailable"; }
+    function savedPricing(o) {
+      const lines = o.priorPickLines;
+      const prior = Array.isArray(lines) && lines.every(l => l.unitPrice != null && Number.isFinite(l.unitPrice)) ? lines.reduce((n,l)=>n+Math.round(l.qty*l.unitPrice*100),0)/100 : null;
+      return { current: o.currentBottleUnitPrice == null ? null : Math.round(o.qty*o.currentBottleUnitPrice*100)/100, prior, lines: Array.isArray(lines) ? lines.map(l=>`${l.code}: ${l.qty} × ${savedMoney(l.unitPrice)} = ${savedMoney(l.unitPrice == null ? null : l.qty*l.unitPrice)}`).join("; ") || "None" : "Unavailable" };
+    }
+    function savedPricingText(o) {
+      const p = savedPricing(o);
+      return `Current: ${o.qty} × ${savedMoney(o.currentBottleUnitPrice)} = ${savedMoney(p.current)} | Prior picks: ${p.lines} | Prior subtotal: ${savedMoney(p.prior)} | Shipping: ${savedMoney(o.shippingTotal)} | Total: ${savedMoney(o.orderTotal)}`;
+    }
     function renderOOTPortalTable() {
       const b = getActiveBarrel();
       const tbody = document.getElementById("oot-orders-tbody");
@@ -2865,7 +2880,7 @@
             <td class="py-3 px-3">${shipmentControl(o)}</td>
             <td class="py-3 px-3">${coordinatorControl(o)}</td>
             <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
-            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedTotal == null ? "—" : `$${savedTotal.toFixed(2)}`}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedMoney(savedTotal)}<div class="text-[11px] font-normal text-stone-300 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></td>
             <td class="py-3 px-3 text-right">
               <div class="inline-flex items-center justify-end gap-2">
                 <span class="text-stone-400 text-[11px]">${escapeHTML(o.platform)}</span>
@@ -2995,11 +3010,11 @@
         showToast("No OOT orders to export.", "warning");
         return;
       }
-      const headers = ["Barrel", "Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks"];
+      const headers = ["Barrel", "Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
       const rows = orders.map(o => [
         o.barrelCode, coordinatorName(o), o.paidStatus, o.method === "Ship" ? o.shipmentStatus : "N/A", o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
-        o.qty, o.method, o.platform, o.priorPicksList
+        o.qty, o.method, o.platform, o.priorPicksList, savedMoney(o.currentBottleUnitPrice), savedMoney(savedPricing(o).current), savedPricing(o).lines, savedMoney(savedPricing(o).prior), savedMoney(o.shippingTotal), savedMoney(o.orderTotal)
       ].map(v => sanitizeCSVCell(v)).join(","));
 
       const csv = [headers.join(","), ...rows].join("\n");
@@ -3043,9 +3058,7 @@
           const shipFee = o.method === "Ship" ? (25 + Math.max(0, currentQty - 1) * 5) : 0;
           // Prefer the persisted order total, which includes bundled prior picks
           // and the actual shipping charge. Keep a legacy fallback for old rows.
-          const totalSpend = o.orderTotal != null
-            ? Number(o.orderTotal) || 0
-            : currentQty * m.taxedPrice + shipFee;
+          const totalSpend = o.orderTotal != null && Number.isFinite(Number(o.orderTotal)) ? Number(o.orderTotal) : null;
 
           if (!membersMap.has(commonKey)) {
             membersMap.set(commonKey, {
@@ -3068,7 +3081,8 @@
 
           rec.totalDrops += 1;
           rec.totalBottles += totalQty;
-          rec.totalSpend += totalSpend;
+          rec.totalSpend += totalSpend ?? 0;
+          if (totalSpend == null) rec.missingPricing = true;
           rec.purchases.push({
             barrelCode: b.code,
             barrelName: b.name,
@@ -3115,7 +3129,7 @@
       document.getElementById("hist-kpi-members").textContent = members.length;
       document.getElementById("hist-kpi-orders").textContent = totalDrops;
       document.getElementById("hist-kpi-bottles").textContent = totalBottles;
-      document.getElementById("hist-kpi-spend").textContent = `$${totalSpend.toFixed(2)}`;
+      document.getElementById("hist-kpi-spend").textContent = members.some(m => m.missingPricing) ? `${savedMoney(totalSpend)} (known totals only)` : savedMoney(totalSpend);
 
       if (!members.length) {
         tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-stone-400">No OOT member purchase records match your selected filters.</td></tr>`;
@@ -3132,7 +3146,7 @@
           <td class="py-3 px-3 text-stone-300">${escapeHTML(mem.location || "—")}</td>
           <td class="py-3 px-3 text-center font-mono font-bold text-stone-200">${Number(mem.totalDrops) || 0}</td>
           <td class="py-3 px-3 text-center font-mono font-bold text-amber-400">${Number(mem.totalBottles) || 0}</td>
-          <td class="py-3 px-3 text-right font-mono font-bold text-emerald-400">$${mem.totalSpend.toFixed(2)}</td>
+          <td class="py-3 px-3 text-right font-mono font-bold text-emerald-400">${savedMoney(mem.totalSpend)}${mem.missingPricing ? " (known totals only)" : ""}</td>
           <td class="py-3 px-3">
             <div class="flex flex-wrap gap-1.5">
               ${mem.purchases.map(p => `
@@ -3141,7 +3155,7 @@
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
                   <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
-                  <div class="mt-1 text-stone-200">Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · $${p.totalSpend.toFixed(2)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
+                  <div class="mt-1 text-stone-200">Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
                 </div>
               `).join("")}
             </div>
@@ -3159,11 +3173,11 @@
       const headers = ["Member FB Name", "Email (Common Key)", "Phone", "Location", "Total Drops", "Total Bottles", "Cumulative Spend", "Barrels Purchased Breakdown"];
       const rows = members.map(m => {
         const breakdown = m.purchases
-          .map(p => `${p.qty}x ${p.barrelName} [${p.barrelCode}] on ${p.submittedDate} ($${p.totalSpend.toFixed(2)} - ${p.paid ? "Paid" : "Unpaid"})`)
+          .map(p => `${p.qty}x ${p.barrelName} [${p.barrelCode}] on ${p.submittedDate} (${savedPricingText(p.order)} - ${p.paid ? "Paid" : "Unpaid"})`)
           .join(" | ");
         return [
           m.fbName, m.email, m.phone, m.location,
-          m.totalDrops, m.totalBottles, m.totalSpend.toFixed(2), breakdown
+          m.totalDrops, m.totalBottles, m.missingPricing ? `${savedMoney(m.totalSpend)} (known totals only)` : m.totalSpend.toFixed(2), breakdown
         ].map(v => sanitizeCSVCell(v)).join(",");
       });
       const csv = [headers.join(","), ...rows].join("\n");
