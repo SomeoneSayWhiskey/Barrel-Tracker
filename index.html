@@ -3370,13 +3370,13 @@
             const metricControl = (field, label, value) => editable
               ? `<label class="block text-left"><span class="block text-[10px] text-stone-400 mb-1">${label}</span>
                    <input type="number" min="0" step="1" value="${Number(value) || 0}"
-                     data-action="update-retailer-metric" data-split-id="${escapeHTML(split.id)}"
+                     data-sales-field="true" data-split-id="${escapeHTML(split.id)}"
                      data-field="${field}" data-original="${Number(value) || 0}"
                      class="w-full bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1.5 text-right font-mono text-sm text-stone-100">
                  </label>`
               : `<div class="text-left"><div class="text-[10px] text-stone-400">${label}</div><div class="font-mono text-sm text-stone-100">${Number(value) || 0}</div></div>`;
             return `
-              <div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
+              <div data-sales-card class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                   <div>
                     <div class="font-mono text-[10px] text-amber-400">${escapeHTML(b.code)} • ${escapeHTML((b.status || "").toUpperCase())}</div>
@@ -3395,6 +3395,7 @@
                   <div><div class="text-[10px] text-stone-400">Remaining allocation</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
+                ${editable ? `<div class="flex items-center justify-end gap-3"><span class="text-xs text-stone-400">Save both sales counts together</span><button type="button" data-action="save-retailer-sales" data-split-id="${escapeHTML(split.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : ""}
                 <div class="text-[10px] text-stone-400 border-t border-oak-800 pt-2">
                   Barrel totals: ${Number(b.producerBottles) || 0} producer bottles • ${Number(b.retailerBottles) || 0} retailer bottles
                   <span class="mx-1">•</span> Holdbacks: ${holdbackTotal} total (store ${Number(b.holdbacks?.store) || 0}, artists ${Number(b.holdbacks?.artists) || 0}, gifts ${Number(b.holdbacks?.gifts) || 0})
@@ -3430,49 +3431,32 @@
       contentEl.innerHTML = `<div class="space-y-3">${barrelCards}</div>${priorPickSection}`;
     }
 
-    async function saveRetailerSplitMetric(input) {
-      const allowedFields = new Set(["sold_online", "picked_up_in_store"]);
-      const field = input?.dataset.field;
-      const splitId = input?.dataset.splitId;
-      if (!["admin", "retailer"].includes(userRole) || !allowedFields.has(field) || !splitId || !supabaseClient) return;
+    async function saveRetailerSales(button) {
+      const splitId = button.dataset.splitId;
       const store = assignedStoreName;
       const barrel = barrelsStore.find(b => b.retailerSplitRecords?.[store]?.id === splitId);
-      if (!barrel) return;
-      const value = Number(input.value);
-      if (!input.value.trim() || !Number.isSafeInteger(value) || value < 0) {
-        input.value = input.dataset.original || "0";
-        showToast("Enter a nonnegative whole bottle count.", "warning");
-        return;
+      if (!["admin", "retailer"].includes(userRole) || !barrel || !supabaseClient) return;
+      const inputs = [...(button.closest("[data-sales-card]")?.querySelectorAll("[data-sales-field]") || [])];
+      const values = {};
+      for (const input of inputs) {
+        const value = Number(input.value);
+        if (!input.value.trim() || !Number.isSafeInteger(value) || value < 0 || value > 2147483647) {
+          showToast("Enter a valid nonnegative whole bottle count.", "warning"); return;
+        }
+        if (["sold_online", "picked_up_in_store"].includes(input.dataset.field)) values[input.dataset.field] = value;
       }
-      input.disabled = true;
+      if (Object.keys(values).length !== 2) { showToast("Both sales fields are required.", "warning"); return; }
+      button.disabled = true; button.textContent = "Saving…";
+      inputs.forEach(input => input.disabled = true);
       try {
-        const { data, error } = await supabaseClient
-          .from("barrel_retailer_splits")
-          .update({ [field]: value })
-          .eq("id", splitId)
-          .select("id, sold_online, picked_up_in_store")
-          .single();
-        if (error || !data || data.id !== splitId || Number(data[field]) !== value) {
-          throw new Error(error?.message || "Saved value could not be confirmed.");
-        }
-        input.dataset.original = String(value);
-        const record = barrel.retailerSplitRecords[store];
-        record.soldOnline = Number(data.sold_online) || 0;
-        record.pickedUpInStore = Number(data.picked_up_in_store) || 0;
-        try {
-          await syncAllFromSupabase({ preserveView: true });
-          showToast("Retailer inventory updated.", "success");
-        } catch (refreshError) {
-          console.error("Retailer inventory refresh failed:", refreshError);
-          showToast("Sales saved. Refresh the page to reload inventory.", "warning");
-        }
-      } catch (error) {
-        console.error("Retailer inventory update failed:", error);
-        input.value = input.dataset.original || "0";
-        showToast("Unable to confirm that inventory update. Refresh and try again.", "warning");
-      } finally {
-        input.disabled = false;
-      }
+        const {data,error} = await supabaseClient.from("barrel_retailer_splits").update(values).eq("id",splitId).select("id,sold_online,picked_up_in_store").single();
+        if (error || !data || data.id !== splitId || Object.keys(values).some(k => Number(data[k]) !== values[k])) throw new Error(error?.message || "Saved values could not be confirmed.");
+        barrel.retailerSplitRecords[store].soldOnline = Number(data.sold_online);
+        barrel.retailerSplitRecords[store].pickedUpInStore = Number(data.picked_up_in_store);
+        try { await syncAllFromSupabase({preserveView:true}); showToast("Sales saved successfully.", "success"); }
+        catch (error) { console.error(error); showToast("Sales saved. Refresh to reload inventory.", "warning"); }
+      } catch(error) { console.error(error); showToast(`Sales save not confirmed: ${error.message}`, "warning"); }
+      finally { button.disabled = false; button.textContent = "Save Sales"; inputs.forEach(input => input.disabled = false); }
     }
 
     // -------------------------------------------------------------------------
@@ -3845,6 +3829,9 @@
         const action = btn.dataset.action;
 
         switch (action) {
+          case "save-retailer-sales":
+            saveRetailerSales(btn);
+            break;
           case "switch-view":
             switchView(btn.dataset.view);
             break;
@@ -3953,8 +3940,7 @@
           updateCoordinator(el.dataset.roleKey, el.dataset.roleTitle, el.value);
         } else if (el.dataset.action === "update-prior-pick-stock") {
           updatePriorPickStock(el.dataset.ppId, el.dataset.store, Number(el.value));
-        } else if (el.dataset.action === "update-retailer-metric") {
-          saveRetailerSplitMetric(el);
+
         } else if (el.dataset.action === "inline-update-barrel-stock") {
           inlineUpdateBarrelStoreStock(el.dataset.barrelId, el.dataset.store, Number(el.value));
         } else if (el.id === "hist-date-from" || el.id === "hist-date-to" || el.id === "hist-paid-filter") {
