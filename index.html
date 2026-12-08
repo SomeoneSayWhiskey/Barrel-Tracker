@@ -1377,7 +1377,7 @@
       }
     }
 
-    async function syncAllFromSupabase({ preserveView = false, requireOrderId = null } = {}) {
+    async function syncAllFromSupabase({ preserveView = false, requireOrderId = null, requireSales = null } = {}) {
       if (!supabaseClient) return;
 
       // Check session
@@ -1474,7 +1474,7 @@
 
       const { data: barrelsData, error: barrelsLoadError } = await barrelQuery;
       if (barrelsLoadError) {
-        if (requireOrderId) throw new Error("Barrel data could not be refreshed.");
+        if (requireOrderId || requireSales) throw new Error("Barrel data could not be refreshed.");
         console.error("Barrel loading failed:", barrelsLoadError);
         showToast("Unable to load barrel information. Please refresh or try again later.", "warning");
       }
@@ -1491,6 +1491,7 @@
           const { data, error } = await supabaseClient.from("v_barrel_inventory_waterfall")
             .select("barrel_id,admin_bottles,picker_bottles,holdback_bottles,other_locations_bottles,primary_store_bottles,oot_ship_bottles,net_local_drop_bottles")
             .in("barrel_id", barrelIds);
+          if (error && requireSales) throw new Error("Inventory waterfall refresh failed.");
           if (error) showToast("Database inventory unavailable; admin calculations are preliminary.", "warning");
           (data || []).forEach(row => { waterfallByBarrel[row.barrel_id] = row; });
         }
@@ -1504,7 +1505,9 @@
 
           if (splitsLoadError) {
             console.error("Retailer split loading failed:", splitsLoadError);
+            if (requireSales) throw new Error("Retailer sales refresh failed.");
           }
+          if (requireSales && !(splitsData || []).some(s => s.id === requireSales.id && Number(s.sold_online) === requireSales.sold_online && Number(s.picked_up_in_store) === requireSales.picked_up_in_store)) throw new Error("Refreshed sales do not match confirmed values.");
           (splitsData || []).forEach(s => {
             if (!splitsByBarrel[s.barrel_id]) splitsByBarrel[s.barrel_id] = {};
             if (!splitRecordsByBarrel[s.barrel_id]) splitRecordsByBarrel[s.barrel_id] = {};
@@ -1686,6 +1689,7 @@
           .eq("is_archived", false);
 
         allBarrelsPriorInventoryLoaded = !priorLoadError && Array.isArray(priorData);
+        if (requireSales && priorLoadError) throw new Error("Prior Pick inventory refresh failed.");
         if (priorData) {
           priorPicks = priorData.map(pp => {
             const stock = { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 };
@@ -3457,8 +3461,20 @@
         if (error || !data || data.id !== splitId || Object.keys(values).some(k => Number(data[k]) !== values[k])) throw new Error(error?.message || "Saved values could not be confirmed.");
         barrel.retailerSplitRecords[store].soldOnline = Number(data.sold_online);
         barrel.retailerSplitRecords[store].pickedUpInStore = Number(data.picked_up_in_store);
-        try { await syncAllFromSupabase({preserveView:true}); showToast("Sales saved successfully.", "success"); }
-        catch (error) { console.error(error); showToast("Sales saved. Refresh to reload inventory.", "warning"); }
+        try {
+          await syncAllFromSupabase({preserveView:true, requireSales:{id:splitId,...values}});
+          if (userRole === "admin") renderAllBarrelsReport();
+          showToast("Sales saved and inventory refreshed.", "success");
+        } catch (error) {
+          console.error(error);
+          if (["admin","retailer"].includes(userRole)) {
+            const confirmed = barrelsStore.find(b => b.retailerSplitRecords?.[store]?.id === splitId)?.retailerSplitRecords?.[store];
+            if (confirmed) { confirmed.soldOnline = values.sold_online; confirmed.pickedUpInStore = values.picked_up_in_store; }
+            if (currentView === "retailer") renderRetailerPortal();
+            if (userRole === "admin") renderAllBarrelsReport();
+          }
+          showToast("Sales saved, but full inventory refresh failed. Please refresh to verify all totals.", "warning");
+        }
       } catch(error) { console.error(error); showToast(`Sales save not confirmed: ${error.message}`, "warning"); }
       finally { button.disabled = false; button.textContent = "Save Sales"; inputs.forEach(input => input.disabled = false); }
     }
