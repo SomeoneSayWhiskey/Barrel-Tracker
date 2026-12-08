@@ -2267,7 +2267,7 @@
             return;
           }
         }
-        await syncCompletedBarrelToPriorPicks(b);
+        if (await syncCompletedBarrelToPriorPicks(b) === false) return;
       }
       renderMemberPriorPicks();
       showToast(`Updated ${b.code} ${storeName} inventory to ${b.splits[storeName]} btls.`, "success");
@@ -2275,73 +2275,66 @@
 
     async function syncCompletedBarrelToPriorPicks(b) {
       if (!b || b.status !== "completed") return;
-      const totalStoreStock = RETAILERS.reduce((s, r) => s + (Number(b.splits?.[r]) || 0), 0);
+      if (!supabaseClient || !supabaseSession || !/^[0-9a-f-]{36}$/i.test(b.id)) return;
 
-      let existingPP = priorPicks.find(p => p.sourceBarrelId === b.id || p.code === b.code);
-      if (!existingPP && totalStoreStock <= 0) return;
-
-      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(b.id)) {
-        const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
-        const nameToId = {};
-        (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
-
-        let ppId = existingPP?.id;
-        if (!ppId || !/^[0-9a-f-]{36}$/i.test(ppId)) {
-          const { data: foundRow } = await supabaseClient
-            .from("prior_picks")
-            .select("id")
-            .or(`source_barrel_id.eq.${b.id},code.eq.${b.code}`)
-            .maybeSingle();
-
-          if (foundRow?.id) {
-            ppId = foundRow.id;
-          } else {
-            const { data: inserted } = await supabaseClient
-              .from("prior_picks")
-              .insert({
-                source_barrel_id: b.id,
-                code: b.code,
-                name: `${b.name} (${b.code})`,
-                is_archived: false
-              })
-              .select("id")
-              .single();
-            ppId = inserted?.id;
-          }
+      try {
+        const { data: retailersData, error: retailersError } = await supabaseClient
+          .from("retailers").select("id, name");
+        if (retailersError) throw retailersError;
+        const nameToId = Object.fromEntries((retailersData || []).map(r => [r.name, r.id]));
+        const { data: foundRow, error: lookupError } = await supabaseClient
+          .from("prior_picks").select("id, code, name, is_archived")
+          .or(`source_barrel_id.eq.${b.id},code.eq.${b.code}`).maybeSingle();
+        if (lookupError) throw lookupError;
+        let pp = foundRow;
+        if (pp?.is_archived) return;
+        if (!pp) {
+          const totalStoreStock = RETAILERS.reduce((sum, r) => sum + (Number(b.splits?.[r]) || 0), 0);
+          if (totalStoreStock <= 0) return;
+          const { data: inserted, error: insertError } = await supabaseClient
+            .from("prior_picks").insert({ source_barrel_id: b.id, code: b.code,
+              name: `${b.name} (${b.code})`, is_archived: false })
+            .select("id, code, name, is_archived").single();
+          if (insertError) throw insertError;
+          pp = inserted;
         }
-
-        if (ppId) {
-          for (const rName of RETAILERS) {
-            const rid = nameToId[rName];
-            if (!rid) continue;
-            await supabaseClient
-              .from("prior_pick_store_inventory")
-              .upsert({
-                prior_pick_id: ppId,
-                retailer_id: rid,
-                quantity_available: Number(b.splits?.[rName]) || 0,
-                updated_at: new Date().toISOString()
-              }, { onConflict: "prior_pick_id,retailer_id" });
-          }
-
-          if (!existingPP) {
-            existingPP = {
-              id: ppId,
-              sourceBarrelId: b.id,
-              code: b.code,
-              name: `${b.name} (${b.code})`,
-              stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
-              unmappedTotal: 0
-            };
-            priorPicks.push(existingPP);
-          }
-          RETAILERS.forEach(r => {
-            existingPP.stock[r] = Number(b.splits?.[r]) || 0;
-          });
+        // Initialize missing rows only. Never overwrite an existing balance,
+        // including a zero balance or a deduction made by another session.
+        const rows = RETAILERS.filter(r => nameToId[r]).map(r => ({
+          prior_pick_id: pp.id, retailer_id: nameToId[r],
+          quantity_available: Number(b.splits?.[r]) || 0,
+          updated_at: new Date().toISOString()
+        }));
+        if (rows.length) {
+          const { error: inventoryError } = await supabaseClient
+            .from("prior_pick_store_inventory").upsert(rows, {
+              onConflict: "prior_pick_id,retailer_id", ignoreDuplicates: true
+            });
+          if (inventoryError) throw inventoryError;
         }
+        const { data: inventory, error: readError } = await supabaseClient
+          .from("prior_pick_store_inventory").select("retailer_id, quantity_available")
+          .eq("prior_pick_id", pp.id);
+        if (readError) throw readError;
+        const stock = Object.fromEntries(RETAILERS.map(r => [r, 0]));
+        let unmappedTotal = 0;
+        for (const row of inventory || []) {
+          const name = RETAILERS.find(r => nameToId[r] === row.retailer_id);
+          if (name) stock[name] = Number(row.quantity_available) || 0;
+          else unmappedTotal += Number(row.quantity_available) || 0;
+        }
+        const existingPP = priorPicks.find(p => p.id === pp.id);
+        const refreshed = { id: pp.id, sourceBarrelId: b.id, code: pp.code,
+          name: pp.name, stock, unmappedTotal };
+        if (existingPP) Object.assign(existingPP, refreshed);
+        else priorPicks.push(refreshed);
+        renderPriorPicksPanels();
+        renderMemberPriorPicks();
+      } catch (error) {
+        console.error("Prior-pick inventory initialization failed:", error);
+        showToast(`Prior-pick inventory sync failed: ${error.message}`, "warning");
+        return false;
       }
-      renderPriorPicksPanels();
-      renderMemberPriorPicks();
     }
 
     function armBarrelDelete(barrelId) {
@@ -2554,7 +2547,7 @@
             updated_at: new Date().toISOString()
           }, { onConflict: "barrel_id,retailer_id" });
         }
-        await syncCompletedBarrelToPriorPicks(b);
+        if (await syncCompletedBarrelToPriorPicks(b) === false) return;
       }
 
       closeEditBarrelModal();
