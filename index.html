@@ -516,7 +516,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 class="font-display font-bold text-lg text-amber-400">All Single Barrels Master Directory &amp; Store Inventory</h2>
-            <p class="text-xs text-stone-400">Green counts show available inventory (planned for upcoming picks). Allocation inputs retain existing allocation controls; adjust completed-pick live stock in Prior Picks.</p>
+            <p class="text-xs text-stone-400">Green counts show available inventory (planned for upcoming picks). Use Edit All to change barrel allocations; adjust completed-pick live stock in Prior Picks.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-action="export-barrels-csv" class="px-3.5 py-2 rounded-xl bg-oak-900 hover:bg-oak-800 border border-oak-700 text-xs font-semibold text-stone-200 cursor-pointer">
@@ -2293,9 +2293,7 @@
                   <div class="bg-oak-900 border border-oak-700 rounded-lg p-1 text-center">
                     <div class="text-[9px] text-stone-400">${escapeHTML(r)}</div>
                     <div class="font-mono font-bold text-emerald-300">${inv.stock ? inv.stock[r] : "—"}</div>
-                    <div class="text-[9px] text-stone-400">Allocation</div>
-                    <input type="number" min="0" value="${Number(b.splits?.[r]) || 0}" data-action="inline-update-barrel-stock" data-barrel-id="${safeId}" data-store="${escapeHTML(r)}"
-                      class="w-full bg-transparent text-center font-mono text-[11px] font-bold text-stone-100 focus:outline-none">
+
                   </div>
                 `).join("")}
               </div>
@@ -2321,35 +2319,6 @@
           </tr>
         `;
       }).join("");
-    }
-
-    async function inlineUpdateBarrelStoreStock(barrelId, storeName, qty) {
-      const b = barrelsStore.find(x => x.id === barrelId);
-      if (!b) return;
-      if (!b.splits) b.splits = {};
-      b.splits[storeName] = Math.max(0, qty || 0);
-
-      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
-        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", storeName).single();
-        if (rRow) {
-          const { error } = await supabaseClient
-            .from("barrel_retailer_splits")
-            .upsert({
-              barrel_id: barrelId,
-              retailer_id: rRow.id,
-              allocated_bottles: b.splits[storeName],
-              updated_at: new Date().toISOString()
-            }, { onConflict: "barrel_id,retailer_id" });
-          if (error) {
-            showToast(`Store inventory sync warning: ${error.message}`, "warning");
-            return;
-          }
-        }
-        if (await syncCompletedBarrelToPriorPicks(b) === false) return;
-      }
-      await syncAllFromSupabase({ preserveView: true });
-      renderMemberPriorPicks();
-      showToast(`Updated ${b.code} ${storeName} inventory to ${b.splits[storeName]} btls.`, "success");
     }
 
     async function syncCompletedBarrelToPriorPicks(b) {
@@ -3960,9 +3929,6 @@
           updateCoordinator(el.dataset.roleKey, el.dataset.roleTitle, el.value);
         } else if (el.dataset.action === "update-prior-pick-stock") {
           updatePriorPickStock(el.dataset.ppId, el.dataset.store, Number(el.value));
-
-        } else if (el.dataset.action === "inline-update-barrel-stock") {
-          inlineUpdateBarrelStoreStock(el.dataset.barrelId, el.dataset.store, Number(el.value));
         } else if (el.id === "hist-date-from" || el.id === "hist-date-to" || el.id === "hist-paid-filter") {
           renderOOTMemberHistoryReport();
         } else if (el.id === "admin-retailer-select") {
