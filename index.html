@@ -187,7 +187,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- ===================================================================== -->
     <!-- VIEW 1: PUBLIC MEMBER OOT DROP FORM                                   -->
     <!-- ===================================================================== -->
-    <section id="view-member" class="space-y-6">
+    <section id="view-member" class="space-y-6"><div id="admin-preview-banner" class="hidden glass-card rounded-xl p-4 border border-amber-500"><strong>Administrator Preview — no orders or emails</strong><p class="text-sm">Includes upcoming and closed-window active releases. Estimates exclude previously held bottles.</p><button type="button" id="admin-preview-exit" class="text-amber-400 underline">Exit Preview</button></div>
       <!-- Active Single Barrel Hero Banner -->
       <div id="member-active-barrel-banner" class="glass-card amber-glow rounded-2xl p-6"></div>
 
@@ -331,7 +331,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- ===================================================================== -->
     <!-- VIEW 2: ADMIN PORTAL (BARREL WATERFALL, SPLITS & COORDINATORS)        -->
     <!-- ===================================================================== -->
-    <section id="view-admin" class="hidden space-y-6">
+    <section id="view-admin" class="hidden space-y-6"><button type="button" id="admin-preview-open" class="border border-amber-500 rounded-xl px-4 py-3 text-amber-400 font-bold">Preview OOT Form</button>
       <!-- Empty State when no barrels exist -->
       <div id="admin-no-barrels-empty" class="hidden glass-card rounded-2xl p-8 text-center space-y-3">
         <h2 class="font-display font-bold text-lg text-amber-400">No Single Barrels in Live Database Yet</h2>
@@ -1268,6 +1268,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         openSupabaseAuthModal();
         return;
       }
+      if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       currentView = view;
       updateOOTQueueBadge();
       ["member", "admin", "barrels", "oot", "history", "profiles", "retailer"].forEach(v => {
@@ -1370,6 +1371,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         supabaseSession = session || null;
         if (event === "SIGNED_OUT" || !session) {
           userRole = "public";
+          if(adminPreview){resetAdminPreview(); document.getElementById("oot-member-form").classList.add("hidden"); document.getElementById("member-active-barrel-banner").textContent="Sign in again or refresh to view public releases.";}
           assignedStoreName = null;
           if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
           updateConnectionBadge(true, "Admin / Store Sign In");
@@ -3543,7 +3545,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // -------------------------------------------------------------------------
     // PUBLIC OOT MEMBER FORM RENDERING & SUBMISSION
     // -------------------------------------------------------------------------
-    function openMemberReleases(){const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
+    let adminPreview=false;
+    function openMemberReleases(){if(adminPreview && userRole==="admin" && supabaseSession)return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
     function releaseNotesMarkup(b){
       return [["Tasting Notes",b.tastingNotes],["Other Notes",b.otherNotes]].filter(([,v])=>String(v||"").trim()).map(([label,v])=>`<section class="mt-2 p-3 rounded-lg border border-oak-700 bg-oak-950"><h4 class="text-amber-400 font-bold text-xs mb-1">${label}</h4><p class="text-stone-200 text-sm whitespace-pre-wrap break-words">${escapeHTML(v)}</p></section>`).join("");
@@ -3559,7 +3562,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     function renderMemberActiveBarrelBanner(){
       const releases=openMemberReleases(), banner=document.getElementById("member-active-barrel-banner"), list=document.getElementById("mem-releases");
       const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
-      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
+      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${adminPreview?` <span class="text-xs text-amber-400">${escapeHTML(b.status)}</span>`:""}${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
       list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (max ${b.maxBottles||1})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" max="${b.maxBottles||1}" step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
       document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
@@ -3627,7 +3630,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
 
     function updateMemberFormEstimate() {
-      const b = getPublicDropBarrel();
+      const b = openMemberReleases()[0];
       const totalEl = document.getElementById("mem-est-total");
       const breakdownEl = document.getElementById("mem-est-breakdown");
       if (!b || !totalEl || !breakdownEl) return;
@@ -3660,11 +3663,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const currentSubtotal = selections.reduce((n,x)=>n+x.quantity*computeBarrelMetrics(barrelsStore.find(b=>b.id===x.barrel_id)).taxedPrice,0);
       const firstShipFee = 25;
       const additionalShipFee = 5;
-      const shipCost = method === "Ship"
+      const shipCost = method === "Ship" && totalBottles > 0
         ? firstShipFee + Math.max(0, totalBottles - 1) * additionalShipFee
         : 0;
       const grandTotal = currentSubtotal + priorSubtotal + shipCost;
 
+      if (selections.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!openMemberReleases().some(b=>b.id===x.barrel_id&&x.quantity<=(b.maxBottles||1)))) {totalEl.textContent="Unavailable";breakdownEl.textContent="Select quantities within release limits.";return;}
       if (hasMissingPriorPrice || hasInvalidPriorQuantity) {
         totalEl.textContent = "Unavailable";
         breakdownEl.textContent = hasMissingPriorPrice
@@ -3682,6 +3686,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
     async function handleMemberFormSubmit(e) {
       e.preventDefault();
+      if(adminPreview){memberStatus("Preview only. No order can be submitted.");return;}
       const b = getPublicDropBarrel();
       if (!b) {
         showToast("No active Single Barrel drop is open right now.", "warning");
@@ -3796,9 +3801,25 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
     function memberStatus(t){document.getElementById("mem-status").textContent=t;}
     function memberEdit(){memberPending=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
+    function resetAdminPreview(){
+      adminPreview=false;
+      const el=id=>document.getElementById(id);
+      el("oot-member-form").reset(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
+      el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
+      el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
+      el("mem-final").disabled=false; el("mem-email").readOnly=false; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden"); memberStatus("");
+    }
     function setupMemberVerification(){
       const el=id=>document.getElementById(id);
-      const run=(id,fn)=>el(id).addEventListener("click",async()=>{el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
+      el("admin-preview-open").addEventListener("click",async()=>{
+        if(userRole!=="admin"||!supabaseSession||memberAuth){showToast("Administrator session required; refresh to clear any member session.","warning");return;}
+        resetAdminPreview(); adminPreview=true; switchView("member");
+        el("admin-preview-banner").classList.remove("hidden"); el("mem-auth").classList.add("hidden"); memberEdit();
+        el("mem-final").disabled=true; el("oot-member-form").querySelector('button[type="submit"]').classList.add("hidden");
+        memberStatus("Preview only — use the live estimate below. No verification or submission.");
+      });
+      el("admin-preview-exit").addEventListener("click",()=>switchView("admin"));
+      const run=(id,fn)=>el(id).addEventListener("click",async()=>{if(adminPreview)return;el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
       run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
