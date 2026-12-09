@@ -335,6 +335,7 @@
               Save Changes to Live DB
             </button>
           </div>
+          <div id="admin-barrel-sticker" class="shrink-0 lg:max-w-[240px] text-center"></div>
         </div>
 
         <!-- Bottle Allocation Waterfall KPIs -->
@@ -1846,6 +1847,11 @@
       const b = getActiveBarrel();
       if (!b) return;
 
+      const artworkPanel = document.getElementById("admin-barrel-sticker");
+      if (artworkPanel) {
+        const artwork = stickerMarkup(b);
+        artworkPanel.innerHTML = `<div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Tater Sticker</div>${artwork || '<p class="text-xs text-stone-400 mt-2">No artwork uploaded</p>'}<button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${escapeHTML(b.id)}" class="block mx-auto mt-2 px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-xs cursor-pointer">${artwork ? 'Manage Tater Sticker' : 'Upload Tater Sticker'}</button>`;
+      }
       document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${b.specs} • Host: ${b.primaryRetailer}`;
       document.getElementById("inp-primary-retailer").value = b.primaryRetailer;
       document.getElementById("inp-drop-date").value = b.dropDate || "";
