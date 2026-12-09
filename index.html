@@ -469,7 +469,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <!-- 7 Operational Coordinators -->
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-sm text-emerald-400">3. Operational Coordinator Matrix</h3>
-            <p class="text-[11px] text-stone-400">Shipping Coordinator's payment handles auto-populate OOT confirmation emails.</p>
+            <p class="text-[11px] text-stone-400">Payment & Shipping Coordinator's payment handles auto-populate OOT confirmation emails.</p>
             <div id="coordinator-matrix-container" class="space-y-1.5"></div>
           </div>
         </div>
@@ -603,7 +603,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div>
             <h2 class="font-display font-bold text-lg text-amber-400">OOT Member Fulfillment &amp; Payment Queue</h2>
             <p class="text-xs text-stone-400">
-              Active Shipping Coordinator: <strong id="oot-shipping-coord-name" class="text-stone-200">Unassigned</strong>
+              Active Payment & Shipping Coordinator: <strong id="oot-shipping-coord-name" class="text-stone-200">Unassigned</strong>
               <span id="oot-shipping-coord-email" class="font-mono text-sky-300"></span>
             </p>
             <div class="flex flex-wrap gap-3 mt-1.5 text-[11px] font-mono text-stone-300">
@@ -635,7 +635,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                 <th class="py-2.5 px-3 text-center">Btls</th>
                 <th class="py-2.5 px-3">Method</th>
                 <th class="py-2.5 px-3">Fulfillment Status</th>
-                <th class="py-2.5 px-3">Shipping Coordinator</th>
+                <th class="py-2.5 px-3">Payment & Shipping Coordinator</th>
                 <th class="py-2.5 px-3">Prior Picks</th>
                 <th class="py-2.5 px-3 text-right">Order Total</th>
                 <th class="py-2.5 px-3 text-right">Platform / Actions</th>
@@ -725,7 +725,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-oak-700 pb-3">
           <div>
             <h2 class="font-display font-bold text-lg text-amber-400">My Admin Payment &amp; Contact Profile</h2>
-            <p class="text-xs text-stone-400">Strictly locked to your authenticated account. Used automatically when assigned as Shipping Coordinator.</p>
+            <p class="text-xs text-stone-400">Strictly locked to your authenticated account. Used automatically when assigned as Payment & Shipping Coordinator.</p>
           </div>
           <span id="profile-auth-uid-pill" class="px-3 py-1 rounded-full text-[11px] font-mono bg-oak-950 border border-oak-700 text-sky-300">Not Signed In</span>
         </div>
@@ -1137,11 +1137,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     const RETAILERS = ["G&G", "Liberty", "Bethany", "Apollo"];
     const COORDINATOR_ROLES = [
       { key: "barrel", title: "Barrel Coordinator" },
-      { key: "hype", title: "Hype / Drop Coordinator" },
+
       { key: "design", title: "Design & Medallion Coordinator" },
-      { key: "payment", title: "Payment Coordinator" },
-      { key: "mule", title: "Mule / Local Handoff Coordinator" },
-      { key: "shipping", title: "Shipping Coordinator" },
+
+      { key: "shipping", title: "Payment & Shipping Coordinator" },
       { key: "sticker", title: "Tater Sticker Coordinator" }
     ];
 
@@ -2966,7 +2965,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const tbody = document.getElementById("oot-orders-tbody");
       if (!tbody) return;
 
-      // Hydrate Shipping Coordinator banner
+      // Hydrate Payment & Shipping Coordinator banner
       const shipName = b?.coordinators?.shipping || "";
       const shipProf = adminPaymentProfiles[shipName];
       document.getElementById("oot-shipping-coord-name").textContent = shipName || "Unassigned";
@@ -3164,7 +3163,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No OOT orders to export.", "warning");
         return;
       }
-      const headers = ["Barrel", "Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
+      const headers = ["Barrel", "Payment & Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
       const rows = orders.map(o => [
         o.barrelCode, coordinatorName(o), o.paidStatus, o.method !== "Ship" && o.shipmentStatus === "Shipped" ? "Delivered" : o.shipmentStatus, o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
@@ -3309,7 +3308,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
                   <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
-                  <div class="mt-1 text-stone-200">Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
+                  <div class="mt-1 text-stone-200">Payment & Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
                 </div>
               `).join("")}
             </div>
