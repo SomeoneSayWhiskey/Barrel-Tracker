@@ -1777,7 +1777,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (userRole === "admin" || userRole === "retailer") {
         const { data: priorData, error: priorLoadError } = await supabaseClient
           .from("prior_picks")
-          .select("id, source_barrel_id, code, name, is_archived, prior_pick_store_inventory(retailer_id, quantity_available)")
+          .select("id, source_barrel_id, code, name, is_archived, prior_pick_store_inventory(id, retailer_id, quantity_available, post_completion_sold_online, post_completion_picked_up)")
           .eq("is_archived", false);
 
         allBarrelsPriorInventoryLoaded = !priorLoadError && Array.isArray(priorData);
@@ -1795,7 +1795,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                 unmappedTotal += qty;
               }
             });
-            return { id: pp.id, sourceBarrelId: pp.source_barrel_id, code: pp.code, name: pp.name, stock, unmappedTotal };
+            return { id: pp.id, sourceBarrelId: pp.source_barrel_id, code: pp.code, name: pp.name, stock, unmappedTotal, inventoryRows: (pp.prior_pick_store_inventory || []).map(i=>({...i,storeName:retailerIdToName[i.retailer_id]})) };
           });
         }
       } else {
@@ -5007,7 +5007,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const priorPickSection = `
         <div class="pt-4 border-t border-oak-700 space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
-          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : priorPicks.length ? priorPicks.map(pp => `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 flex items-center justify-between gap-3"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>`).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : priorPicks.length ? priorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>${editable ? `<div class="grid grid-cols-2 gap-3 border-t border-oak-800 pt-3">${[["online","Sold online",inv.post_completion_sold_online],["store","Picked up in store",inv.post_completion_picked_up]].map(([k,label,v])=>`<label class="text-xs text-stone-400">${label}<input type="number" min="0" step="1" data-prior-field="${k}" data-original="${Number(v)||0}" value="${Number(v)||0}" class="block w-full bg-oak-900 border border-oak-700 rounded-lg p-2 text-right text-stone-100"></label>`).join("")}</div><div class="flex justify-end items-center gap-3"><span class="text-xs text-stone-400">Post-completion sales only; exclude OOT orders already deducted.</span><button data-action="save-prior-sales" data-inventory-id="${escapeHTML(inv.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
       contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
@@ -5034,6 +5034,14 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           await syncAllFromSupabase({preserveView:true});dialog.close();showToast("Receipt recorded. Verify refreshed allocation.","success");
         }catch(err){status.textContent=committed?"Receipt saved; refresh the portal before recording another receipt.":`Receipt not confirmed: ${err.message||"Unknown error"}. Check history before retrying.`;if(committed){form.querySelector(".rr-cancel").disabled=false;}else{controls.forEach(x=>x.disabled=false);}}finally{busy=false;}
       };dialog.showModal();
+    }
+
+    async function savePriorSales(button) {
+      const card=button.closest('[data-prior-sales-card]'); const a=card.querySelector('[data-prior-field="online"]'), b=card.querySelector('[data-prior-field="store"]');
+      const valid=x=>x.value.trim()!=='' && Number.isSafeInteger(Number(x.value)) && Number(x.value)>=0 && Number(x.value)<=2147483647;
+      if(!valid(a)||!valid(b)){showToast('Enter valid whole bottle counts.','warning');return;}
+      button.disabled=a.disabled=b.disabled=true; let committed=false;
+      try {const {error}=await supabaseClient.rpc('save_prior_pick_sales',{p_inventory_id:button.dataset.inventoryId,p_online:Number(a.value),p_in_store:Number(b.value),p_expected_online:Number(a.dataset.original),p_expected_in_store:Number(b.dataset.original)}); if(error)throw error; committed=true; await syncAllFromSupabase({preserveView:true}); renderRetailerPortal(); showToast('Sales saved.','success');}catch(e){showToast(committed?'Sales saved; refresh to verify inventory.':e.message,'warning');}finally{button.disabled=a.disabled=b.disabled=false;}
     }
 
     async function saveRetailerSales(button) {
@@ -5494,6 +5502,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         switch (action) {
           case "retailer-distributor-receipt":
             openRetailerDistributorReceipt(btn.dataset.barrelId);
+            break;
+          case "save-prior-sales":
+            savePriorSales(btn);
             break;
           case "save-retailer-sales":
             saveRetailerSales(btn);
