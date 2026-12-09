@@ -2748,7 +2748,7 @@
       const badge = document.getElementById("oot-badge-count");
       if (badge) badge.textContent = opsOrders().length;
     }
-    function coordinatorName(o) { return o.method !== "Ship" ? "N/A" : (barrelsStore.find(b => b.id === o.barrelId)?.coordinators?.shipping || "Unassigned"); }
+    function coordinatorName(o) { return barrelsStore.find(b => b.id === o.barrelId)?.coordinators?.shipping || "Unassigned"; }
     function combinedMembers(o) { return allOOTOrders().filter(x => x.combinedOrderId === o.combinedOrderId); }
     async function updateCombinedOOT(o, field, value) {
       if (userRole !== "admin" || !supabaseSession || bulkOOTBusy) return;
