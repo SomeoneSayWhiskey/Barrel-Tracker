@@ -582,6 +582,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                 <th class="py-2.5 px-3 text-right">Pricing</th>
                 <th class="py-2.5 px-3">Store Inventory (G&amp;G / Lib / Beth / Apo)</th>
                 <th class="py-2.5 px-3 text-right">Total Available Bottles</th>
+                <th class="py-2.5 px-3">Coordinators</th>
                 <th class="py-2.5 px-3">Status</th>
                 <th class="py-2.5 px-3 text-right">Actions</th>
               </tr>
@@ -1033,6 +1034,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
+        <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Coordinators</legend><div id="eb-coordinators" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div><p id="eb-coordinator-hint" class="text-stone-400"></p></fieldset>
         <!-- Per-Partner Store Inventory Allocations -->
         <div class="p-3.5 rounded-xl bg-oak-900 border border-sky-500/25 space-y-2">
           <div class="flex items-center justify-between">
@@ -2346,12 +2348,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           (b.name || "").toLowerCase().includes(q) ||
           (b.code || "").toLowerCase().includes(q) ||
           (b.distillery || "").toLowerCase().includes(q) ||
-          (b.primaryRetailer || "").toLowerCase().includes(q)
+          (b.primaryRetailer || "").toLowerCase().includes(q) || Object.values(b.coordinators||{}).some(n=>String(n).toLowerCase().includes(q))
         );
       });
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-stone-400">No Single Barrels match your current filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-stone-400">No Single Barrels match your current filter.</td></tr>`;
         return;
       }
 
@@ -2397,6 +2399,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </td>
             <td class="py-3 px-3 text-right"><div class="font-mono font-bold text-emerald-300">${inv.total ?? "—"}</div><div class="text-[10px] text-stone-400">${inv.label}${inv.extra ? ` · ${inv.extra} other` : ""}</div></td>
             <td class="py-3 px-3">
+              <div class="min-w-[190px] space-y-1">${COORDINATOR_ROLES.map(r=>`<div><span class="text-stone-400">${escapeHTML(r.title)}:</span> <span class="${r.key==='shipping'&&b.status==='active'&&!eligibleShipping(b.coordinators?.shipping)?'text-rose-300':'text-stone-100'}">${escapeHTML(b.coordinators?.[r.key]||'Unassigned')}</span></div>`).join('')}</div>
+            </td><td class="py-3 px-3">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase border ${statusStyles[b.status] || statusStyles.archived}">
                 ${escapeHTML(b.status)}
               </span>
@@ -2614,6 +2618,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if(b.specs && (b.age_statement==="unknown" || b.proof==null)) parts.push(b.specs);
       return parts.join(" • ") || "Specifications not provided";
     }
+    function refreshEditShipping(){
+      const el=document.getElementById('eb-role-shipping');if(!el)return;
+      const active=document.getElementById('eb-status').value==='active',date=document.getElementById('eb-drop-date').value,id=document.getElementById('eb-id').value,names=dropShippingNames(date,id),prev=el.value;
+      const options=ADMIN_ROSTER.filter(n=>!active||eligibleShipping(n));
+      el.innerHTML='<option value="">Unassigned</option>'+options.map(n=>`<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('');
+      el.value=active&&names.length===1?names[0]:prev;el.disabled=active&&names.length===1;el.required=active;
+      document.getElementById('eb-coordinator-hint').textContent=active&&names.length===1?'Coordinator matches the existing drop. Use Reassign entire drop to change it.':active?'An eligible Payment & Shipping Coordinator is required.':'Coordinator assignment is optional.';
+    }
     async function openEditBarrelModal(barrelId) {
       try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
@@ -2649,7 +2661,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
       document.getElementById("eb-oot-close").value = b.ootWindowClose || "";
       resetEditModalDeleteZone();
-
+      document.getElementById('eb-coordinators').innerHTML=COORDINATOR_ROLES.map(r=>{const current=b.coordinators?.[r.key]||'';return `<label class="block text-stone-400">${escapeHTML(r.title)}<select id="eb-role-${r.key}" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-2 text-stone-100"><option value="">Unassigned</option>${[...new Set([...ADMIN_ROSTER,...(current?[current]:[])])].map(n=>`<option value="${escapeHTML(n)}" ${n===current?'selected':''}>${escapeHTML(n)}</option>`).join('')}</select></label>`;}).join('');
+      refreshEditShipping();
+      document.getElementById('eb-status').onchange=refreshEditShipping;
+      document.getElementById('eb-drop-date').onchange=refreshEditShipping;
       document.getElementById("edit-barrel-modal").classList.remove("hidden");
       document.getElementById("edit-barrel-form").scrollTop = 0;
       safeRefreshIcons();
@@ -2678,7 +2693,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       let structured; try { structured=structuredBarrelFields("eb"); const d=resolveDistillery(document.getElementById("eb-distillery").value); structured.distillery_id=d.id; structured.original_barrel_number=document.getElementById("eb-original-number").value.trim(); } catch(err) { showToast(err.message,"warning"); return; }
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
-      if(newStatus==="active"){const name=b.coordinators?.shipping,date=document.getElementById("eb-drop-date").value;if(!eligibleShipping(name)||dropShippingNames(date,b.id).some(n=>n!==name)){showToast("Assign the eligible matching Payment & Shipping Coordinator on the barrel dashboard before activating or changing the drop date.","warning");return;}}
+      const selectedRoles=Object.fromEntries(COORDINATOR_ROLES.map(r=>[r.key,document.getElementById('eb-role-'+r.key).value]));
+      const roleIds={};for(const r of COORDINATOR_ROLES){const n=selectedRoles[r.key];if(n===(b.coordinators?.[r.key]||''))continue;if(n&&!adminPaymentProfiles[n]?.id){showToast('Select an active coordinator','warning');return;}roleIds[r.key]=n?adminPaymentProfiles[n].id:null;}
+      if(newStatus==='active'){const name=selectedRoles.shipping,date=document.getElementById('eb-drop-date').value;if(!date||!eligibleShipping(name)||dropShippingNames(date,b.id).some(n=>n!==name)){showToast('Select an eligible matching Payment & Shipping Coordinator and drop date.','warning');return;}}
+      const previousBarrel=structuredClone(b);
       const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
 
 
@@ -2712,7 +2730,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
 
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
-        const { error } = await supabaseClient.from("barrels").update({
+        const { error } = await supabaseClient.rpc("edit_barrel_with_coordinators",{p_id:barrelId,p_roles:roleIds,p_barrel:{
           ...art, ...notes, ...structured,
           code: b.code,
           name: b.name,
@@ -2732,9 +2750,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           oot_window_open: b.ootWindowOpen ? new Date(b.ootWindowOpen).toISOString() : null,
           oot_window_close: b.ootWindowClose ? new Date(b.ootWindowClose).toISOString() : null,
           updated_at: new Date().toISOString()
-        }).eq("id", barrelId);
+        }});
 
         if (error) {
+          Object.assign(b,previousBarrel);
           showToast(`DB save error: ${error.message}`, "warning");
           return;
         }
@@ -2755,6 +2774,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         if (await syncCompletedBarrelToPriorPicks(b) === false) return;
       }
 
+      b.coordinators={...b.coordinators,...selectedRoles};
       b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url; b.tastingNotes=notes.tasting_notes; b.otherNotes=notes.other_notes;
       closeEditBarrelModal();
       renderAllBarrelsReport();
@@ -2767,14 +2787,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No barrels to export.", "warning");
         return;
       }
-      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis"];
+      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis", ...COORDINATOR_ROLES.map(r=>r.title)];
       const rows = barrelsStore.map(b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
         return [
           b.code, b.originalBarrelNumber||"", b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.specs, b.status, b.dropDate, b.primaryRetailer,
           Number(b.retailCost).toFixed(2), m.taxedPrice.toFixed(2), b.retailerBottles,
-          ...RETAILERS.map(r => inv.stock?.[r] ?? ""), inv.total ?? "", inv.label
+          ...RETAILERS.map(r => inv.stock?.[r] ?? ""), inv.total ?? "", inv.label, ...COORDINATOR_ROLES.map(r=>b.coordinators?.[r.key]||"")
         ].map(v => sanitizeCSVCell(v)).join(",");
       });
       const csv = [headers.join(","), ...rows].join("\n");
