@@ -210,7 +210,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <label class="flex items-start gap-3 p-4 rounded-xl bg-amber-950/25 border border-amber-500/30 cursor-pointer">
           <input id="mem-agreed-terms" type="checkbox" required class="mt-0.5 rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
           <span class="text-xs text-stone-200 leading-relaxed">
-            <strong class="text-amber-300">Required Terms &amp; 24-Hour Payment Policy:</strong> I understand that submitting this form is a binding request. If awarded bottle(s), payment is due within 24 hours via Venmo, Zelle, or PayPal, and shipping transit risk transfers once tendered to the carrier.
+            <strong class="text-amber-300">Required Terms &amp; 24-Hour Payment Policy:</strong> I understand that submitting this form is a binding request. If awarded bottle(s), payment is due within 24 hours via an enabled payment method, and shipping transit risk transfers once tendered to the carrier.
           </span>
         </label>
 
@@ -288,10 +288,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div>
             <label class="block text-stone-400 mb-1">Preferred Payment Platform *</label>
             <select id="mem-platform" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-              <option value="Venmo">Venmo</option>
-              <option value="Zelle">Zelle</option>
-              <option value="PayPal">PayPal</option>
-            </select>
+              <option value="">Select releases first</option>
+            </select><p id="mem-payment-status" class="text-xs text-amber-300 mt-1" aria-live="polite"></p>
           </div>
         </div>
 
@@ -4879,6 +4877,26 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let adminPreview=false;
     function openMemberReleases(){if(adminPreview && userRole==="admin" && supabaseSession)return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
+    let paymentOptionsRequest=0, paymentOptionsKey="", paymentOptionsPreference="";
+    async function refreshMemberPaymentOptions(force=false){
+      const select=document.getElementById("mem-platform"), status=document.getElementById("mem-payment-status");
+      const ids=memberSelections().filter(x=>x.quantity>0).map(x=>x.barrel_id).sort(), key=ids.join(",");
+      if(!force&&key===paymentOptionsKey)return;
+      paymentOptionsKey=key; const request=++paymentOptionsRequest;
+      const previous=select.value||paymentOptionsPreference; select.disabled=true; select.replaceChildren(new Option("Loading payment methods…",""));
+      status.textContent="";
+      try{
+        if(!ids.length){select.replaceChildren(new Option("Select releases first",""));return;}
+        const {data,error}=await (memberAuth||supabaseClient).rpc("oot_payment_options",{p_barrel_ids:ids});
+        if(request!==paymentOptionsRequest)return;
+        if(error)throw error;
+        const methods=(data||[]).filter(x=>["Venmo","PayPal","Zelle","Cash App"].includes(x));
+        select.replaceChildren(new Option(methods.length?"Select payment method":"No payment methods available",""),...methods.map(x=>new Option(x,x)));
+        select.disabled=!methods.length;
+        if(methods.includes(previous))select.value=previous;else if(methods.length===1)select.value=methods[0];
+        if(!methods.length)status.textContent="Registration unavailable: select releases with the same configured payment coordinator, or contact an administrator.";
+      }catch(e){if(request!==paymentOptionsRequest)return;paymentOptionsKey="";select.replaceChildren(new Option("Payment options unavailable",""));status.textContent="Unable to load payment methods. Change release selection or refresh to retry.";}
+    }
     function releaseNotesMarkup(b){
       return [["Tasting Notes",b.tastingNotes],["Other Notes",b.otherNotes]].filter(([,v])=>String(v||"").trim()).map(([label,v])=>`<section class="mt-2 p-3 rounded-lg border border-oak-700 bg-oak-950"><h4 class="text-amber-400 font-bold text-xs mb-1">${label}</h4><p class="text-stone-200 text-sm whitespace-pre-wrap break-words">${escapeHTML(v)}</p></section>`).join("");
     }
@@ -4895,6 +4913,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
       banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${adminPreview?` <span class="text-xs text-amber-400">${escapeHTML(b.status)}</span>`:""}${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
       list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (max ${b.maxBottles||1})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" max="${b.maxBottles||1}" step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
+      void refreshMemberPaymentOptions();
       document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
 
@@ -4961,6 +4980,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
 
     function updateMemberFormEstimate() {
+      void refreshMemberPaymentOptions();
       const b = openMemberReleases()[0];
       const totalEl = document.getElementById("mem-est-total");
       const breakdownEl = document.getElementById("mem-est-breakdown");
@@ -5088,6 +5108,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         return;
       }
 
+      const paymentSelect=document.getElementById("mem-platform");
+      if(paymentSelect.disabled||!paymentSelect.value){memberStatus("Select an available payment method before continuing.");return;}
       const newOrder = {
         id: null,
         fbName: document.getElementById("mem-fb-name").value.trim(),
@@ -5119,7 +5141,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
         const lines=q.lines.map(l=>`${l.name} — ${l.quantity} × ${money(l.unit_price)} = ${money(l.subtotal)}`);
-        lines.push("Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
+        lines.push("Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
         if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
@@ -5152,7 +5174,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       el("admin-preview-exit").addEventListener("click",()=>switchView("admin"));
       const run=(id,fn)=>el(id).addEventListener("click",async()=>{if(adminPreview)return;el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
       run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
-      run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
+      run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
       run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
