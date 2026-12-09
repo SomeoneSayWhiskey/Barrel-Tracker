@@ -830,7 +830,7 @@
   <!-- ======================================================================= -->
   <!-- MODAL 2: NEW SINGLE BARREL PICK                                         -->
   <!-- ======================================================================= -->
-  <div id="new-barrel-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="new-barrel-modal" class="overflow-y-auto hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-card rounded-2xl max-w-lg w-full p-6 space-y-4 border border-amber-500/30">
       <div class="flex items-center justify-between border-b border-oak-700 pb-3">
         <h3 class="font-display font-bold text-base text-amber-400">Create New Single Barrel Release</h3>
@@ -892,6 +892,12 @@
             <input id="nb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
         </div>
+        <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
+<label><input type="checkbox" id="nb-sticker"> Tater sticker available</label>
+<input type="file" id="nb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs">
+<img id="nb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
+<label><input type="checkbox" id="nb-remove"> Remove saved artwork</label>
+<p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" data-action="close-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
           <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Launch Barrel Pick</button>
@@ -1025,6 +1031,12 @@
           </div>
         </div>
 
+        <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
+<label><input type="checkbox" id="eb-sticker"> Tater sticker available</label>
+<input type="file" id="eb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs">
+<img id="eb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
+<label><input type="checkbox" id="eb-remove"> Remove saved artwork</label>
+<p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
         <div class="pt-3 border-t border-oak-700 flex items-center justify-between gap-2">
           <div id="eb-delete-zone">
             <button type="button" data-action="arm-edit-modal-delete" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer">
@@ -1656,6 +1668,7 @@
             name: b.name,
             distillery: b.distillery,
             specs: b.specs,
+            hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url,
             dropDate: b.drop_date || "",
             status: b.status || "active",
             primaryRetailer: primaryName,
@@ -2288,7 +2301,7 @@
           <tr class="hover:bg-oak-900/60 transition">
             <td class="py-3 px-3">
               <div class="font-mono text-[10px] text-amber-400 font-bold">${escapeHTML(b.code)}</div>
-              <div class="font-semibold text-stone-100">${escapeHTML(b.name)}</div>
+              <div class="font-semibold text-stone-100">${escapeHTML(b.name)}</div>${stickerMarkup(b)}
             </td>
             <td class="py-3 px-3">
               <div class="text-stone-200">${escapeHTML(b.distillery)}</div>
@@ -2485,9 +2498,42 @@
       showToast(`Deleted barrel ${target.name} (${target.code}).`, "info");
     }
 
+    function stickerURL(value) {
+      try { const u = new URL(value); return u.origin === "https://eaaawoedrgtwplpsqmtr.supabase.co" && u.pathname.startsWith("/storage/v1/object/public/tater-stickers/") ? u.href : ""; } catch { return ""; }
+    }
+    function stickerMarkup(b) {
+      const url = stickerURL(b.stickerImageUrl);
+      return b.hasSticker && url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img src="${escapeHTML(url)}" alt="Tater sticker artwork (open full size)" class="max-h-32 max-w-full rounded-lg border border-oak-700" loading="lazy"></a>` : "";
+    }
+    function resetSticker(prefix,b={}) {
+      document.getElementById(prefix+"-sticker").checked=!!b.hasSticker;
+      document.getElementById(prefix+"-art").value="";
+      document.getElementById(prefix+"-remove").checked=false;
+      const img=document.getElementById(prefix+"-preview");
+      if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+      const url=stickerURL(b.stickerImageUrl); img.src=url||""; img.classList.toggle("hidden",!url);
+    }
+    async function stickerPayload(prefix,b={}) {
+      if(userRole!=="admin" || !supabaseClient || !supabaseSession) throw new Error("Administrator login required");
+      const file=document.getElementById(prefix+"-art").files[0];
+      const remove=document.getElementById(prefix+"-remove").checked;
+      if(file && remove) throw new Error("Choose replacement or removal, not both.");
+      let url=remove ? null : b.stickerImageUrl||null;
+      if(file) {
+        const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file.type];
+        if(!ext || file.size>5242880 || !file.size) throw new Error("Choose a PNG, JPEG or WebP up to 5 MB.");
+        const path=crypto.randomUUID()+"."+ext;
+        const bucket=supabaseClient.storage.from("tater-stickers");
+        const {error}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+        if(error) throw error;
+        url=bucket.getPublicUrl(path).data.publicUrl;
+      }
+      return {has_sticker:document.getElementById(prefix+"-sticker").checked || !!file,sticker_image_url:url};
+    }
     function openEditBarrelModal(barrelId) {
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
+      resetSticker("eb",b);
       document.getElementById("eb-id").value = b.id;
       document.getElementById("eb-code").value = b.code;
       document.getElementById("eb-name").value = b.name;
@@ -2538,6 +2584,7 @@
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
 
+      let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
       if (newStatus === "active") {
         barrelsStore.forEach(other => {
@@ -2575,6 +2622,7 @@
         }
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
         const { error } = await supabaseClient.from("barrels").update({
+          ...art,
           code: b.code,
           name: b.name,
           distillery: b.distillery,
@@ -2615,6 +2663,7 @@
         if (await syncCompletedBarrelToPriorPicks(b) === false) return;
       }
 
+      b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url;
       closeEditBarrelModal();
       renderAllBarrelsReport();
       loadBarrelIntoUI();
@@ -2650,6 +2699,7 @@
     // NEW BARREL MODAL
     // -------------------------------------------------------------------------
     function openNewBarrelModal() {
+      resetSticker("nb");
       document.getElementById("new-barrel-modal").classList.remove("hidden");
       safeRefreshIcons();
     }
@@ -2671,6 +2721,7 @@
       const ootOpen = document.getElementById("nb-oot-open").value;
       const ootClose = document.getElementById("nb-oot-close").value;
 
+      let art; try { art=await stickerPayload("nb"); } catch(err) { showToast(err.message,"warning"); return; }
       // Mark previous active barrels completed so only the newest barrel is active
       barrelsStore.forEach(b => {
         if (b.status === "active") b.status = "completed";
@@ -2682,6 +2733,7 @@
         await supabaseClient.from("barrels").update({ status: "completed" }).eq("status", "active");
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", primaryRetailer).single();
         const { data: inserted, error } = await supabaseClient.from("barrels").insert({
+          ...art,
           code,
           name,
           distillery,
@@ -2708,6 +2760,7 @@
 
       const newBarrel = {
         id: newId,
+        hasSticker:art.has_sticker, stickerImageUrl:art.sticker_image_url,
         code,
         name,
         distillery,
@@ -3372,7 +3425,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                   <div>
                     <div class="font-mono text-[10px] text-amber-400">${escapeHTML(b.code)} • ${escapeHTML((b.status || "").toUpperCase())}</div>
-                    <div class="font-bold text-sm text-stone-100">${escapeHTML(b.name)}</div>
+                    <div class="font-bold text-sm text-stone-100">${escapeHTML(b.name)}</div>${stickerMarkup(b)}
                     <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)}</div>
                   </div>
                   <div class="sm:text-right">
@@ -3507,7 +3560,7 @@
                 </span>
                 <span class="text-xs font-mono text-amber-400">${escapeHTML(b.code)}</span>
               </div>
-              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">${escapeHTML(b.name)}</h1>
+              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">${escapeHTML(b.name)}</h1>${stickerMarkup(b)}
               <p class="text-xs text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • Host Partner: <strong>${escapeHTML(b.primaryRetailer)}</strong></p>
             </div>
             <div class="p-3.5 rounded-xl bg-oak-950/90 border border-amber-500/30 text-right shrink-0">
@@ -4018,6 +4071,12 @@
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
+      for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-art").addEventListener("change",()=>{
+        const f=document.getElementById(prefix+"-art").files[0]; const img=document.getElementById(prefix+"-preview");
+        if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+        if(f && ["image/png","image/jpeg","image/webp"].includes(f.type) && f.size<=5242880){img.src=URL.createObjectURL(f);img.classList.remove("hidden");document.getElementById(prefix+"-sticker").checked=true;}
+        else {img.removeAttribute("src");img.classList.add("hidden");}
+      });
       document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
       document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
     }
