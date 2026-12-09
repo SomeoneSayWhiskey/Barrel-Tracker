@@ -602,7 +602,7 @@
                 <th class="py-2.5 px-3">Shipping Address</th>
                 <th class="py-2.5 px-3 text-center">Btls</th>
                 <th class="py-2.5 px-3">Method</th>
-                <th class="py-2.5 px-3">Shipment Status</th>
+                <th class="py-2.5 px-3">Fulfillment Status</th>
                 <th class="py-2.5 px-3">Shipping Coordinator</th>
                 <th class="py-2.5 px-3">Prior Picks</th>
                 <th class="py-2.5 px-3 text-right">Order Total</th>
@@ -2743,7 +2743,7 @@
     function allOOTOrders() {
       return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelId: b.id, barrelCode: b.code})));
     }
-    function opsOrders() { return allOOTOrders().filter(o => o.method !== "Ship" || o.shipmentStatus !== "Shipped"); }
+    function opsOrders() { return allOOTOrders().filter(o => o.shipmentStatus !== "Shipped"); }
     function updateOOTQueueBadge() {
       const badge = document.getElementById("oot-badge-count");
       if (badge) badge.textContent = opsOrders().length;
@@ -2754,7 +2754,7 @@
       if (userRole !== "admin" || !supabaseSession || bulkOOTBusy) return;
       const group = combinedMembers(o);
       const expected = Object.fromEntries(group.map(x => [x.id, field === "paid_status" ? x.paidStatus : x.shipmentStatus]));
-      if (!confirm(`Set all ${group.length} release records to ${value}?`)) { renderOOTPortalTable(); return; }
+      if (!confirm(`Set all ${group.length} release records to ${field === "shipment_status" && value === "Shipped" && o.method !== "Ship" ? "Delivered" : value}?`)) { renderOOTPortalTable(); return; }
       bulkOOTBusy = true;
       try {
         const {data,error} = await supabaseClient.rpc("admin_update_combined_oot", {p_id:o.combinedOrderId,p_field:field,p_value:value,p_expected:expected});
@@ -2765,8 +2765,9 @@
       finally { bulkOOTBusy=false; renderOOTPortalTable(); }
     }
     function shipmentControl(o) {
-      if (o.method !== "Ship") return "N/A";
-      return `<select aria-label="Shipment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${["Pending","Held","Shipped"].map(v => `<option ${v === o.shipmentStatus ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+      const shipping = o.method === "Ship";
+      const paid = o.combinedOrderId ? combinedMembers(o).every(x=>x.paidStatus === "Paid") : o.paidStatus === "Paid";
+      return `<select aria-label="Fulfillment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${(shipping ? ["Pending","Held","Shipped"] : ["Pending","Shipped"]).map(v => `<option value="${v}" ${v === o.shipmentStatus ? "selected" : ""} ${v === "Shipped" && !paid ? "disabled" : ""}>${v === "Shipped" && !shipping ? "Delivered" : v}</option>`).join("")}</select>`;
     }
     function coordinatorControl(o) { return escapeHTML(coordinatorName(o)); }
     document.addEventListener("change", async e => {
@@ -2774,15 +2775,16 @@
       const id = el.dataset.ootStatus;
       if (!id || userRole !== "admin" || !supabaseSession) return;
       const order = allOOTOrders().find(o => o.id === id);
-      if (!order || order.method !== "Ship") return;
+      if (!order) return;
+      if (el.value === "Shipped" && order.paidStatus !== "Paid") { el.value = order.shipmentStatus; showToast("Payment required before fulfillment completion.","warning"); return; }
       if (order.combinedOrderId) { await updateCombinedOOT(order,"shipment_status",el.value); return; }
       const field = "shipment_status";
       const value = el.value || null;
       const old = order.shipmentStatus;
-      if (!confirm("Save shipment status change?")) { el.value = old || ""; return; }
+      if (!confirm(`Save fulfillment status as ${value === "Shipped" && order.method !== "Ship" ? "Delivered" : value}?`)) { el.value = old || ""; return; }
       el.disabled = true;
       try {
-        let q = supabaseClient.from("oot_requests").update({[field]:value}).eq("id",id).eq("fulfillment_method","Ship");
+        let q = supabaseClient.from("oot_requests").update({[field]:value}).eq("id",id).eq("fulfillment_method",order.method).eq("paid_status",order.paidStatus);
         q = old == null ? q.is(field,null) : q.eq(field,old);
         const {data,error} = await q.select(`id,${field}`).single();
         if (error || !data || data[field] !== value) throw new Error("Update not confirmed");
@@ -3078,7 +3080,7 @@
       }
       const headers = ["Barrel", "Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
       const rows = orders.map(o => [
-        o.barrelCode, coordinatorName(o), o.paidStatus, o.method === "Ship" ? o.shipmentStatus : "N/A", o.fbName, o.email, o.phone,
+        o.barrelCode, coordinatorName(o), o.paidStatus, o.method !== "Ship" && o.shipmentStatus === "Shipped" ? "Delivered" : o.shipmentStatus, o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
         o.qty, o.method, o.platform, o.priorPicksList, savedMoney(o.currentBottleUnitPrice), savedMoney(savedPricing(o).current), savedPricing(o).lines, savedMoney(savedPricing(o).prior), savedMoney(o.shippingTotal), savedMoney(o.orderTotal)
       ].map(v => sanitizeCSVCell(v)).join(","));
