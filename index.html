@@ -1513,6 +1513,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           adminPaymentProfiles[p.full_name] = {
             id: p.id,
             authUserId: p.auth_user_id,
+            isActive: p.is_active === true,
             fullName: p.full_name,
             email: p.email || "",
             venmoEnabled: p.venmo_enabled === true,
@@ -2029,6 +2030,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     async function updateCoordinator(roleKey, roleTitle, adminName) {
       const b = getActiveBarrel();
       if (!b) return;
+      const previous=b.coordinators[roleKey]||"";
+      if(roleKey==="shipping"&&b.status==="active"&&(!eligibleShipping(adminName)||dropShippingNames(b.dropDate,b.id).some(n=>n!==adminName))){showToast("Active barrels require the same eligible coordinator for the drop. Use Reassign entire drop.","warning");renderCoordinatorMatrix();return;}
       b.coordinators[roleKey] = adminName;
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(b.id)) {
@@ -2044,6 +2047,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             }, { onConflict: "barrel_id,role_key" });
 
           if (error) {
+            b.coordinators[roleKey]=previous;renderCoordinatorMatrix();
             showToast(`Coordinator DB sync warning: ${error.message}`, "warning");
           } else {
             showToast(`Saved ${roleTitle}: ${adminName}`, "success");
@@ -2313,7 +2317,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       return { stock, total: Object.values(stock).reduce((a,v) => a+v,0)+extra, extra, label: b.status === "upcoming" ? "Planned" : "Available" };
     }
 
+    function eligibleShipping(name){const p=adminPaymentProfiles[name];return !!(p?.isActive && [[p.venmoEnabled,p.venmo],[p.paypalEnabled,p.paypal],[p.zelleEnabled,p.zelle],[p.cashAppEnabled,p.cashApp]].some(([enabled,value])=>enabled&&String(value||"").trim()));}
+    function dropShippingNames(date,exclude){return [...new Set(barrelsStore.filter(b=>b.status==="active"&&b.dropDate===date&&b.id!==exclude).map(b=>b.coordinators?.shipping).filter(Boolean))];}
+    function refreshNewShipping(){const el=document.getElementById("nb-role-shipping");if(!el)return;const active=document.getElementById("nb-status").value==="active", names=dropShippingNames(document.getElementById("nb-date").value);const previous=el.value;el.innerHTML='<option value="">Unassigned</option>'+ADMIN_ROSTER.filter(eligibleShipping).map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n].id)}">${escapeHTML(n)}</option>`).join("");el.value=active&&names.length===1?adminPaymentProfiles[names[0]]?.id||"":previous;el.disabled=active&&names.length===1;el.required=active;}
+    function renderShippingIssues(){if(userRole!=="admin")return;const table=document.getElementById("all-barrels-tbody");if(!table)return;let panel=document.getElementById("shipping-issues");if(!panel){panel=document.createElement("section");panel.id="shipping-issues";panel.className="p-3 my-3 border border-oak-700 rounded-xl text-sm";table.closest("table").before(panel);}const active=barrelsStore.filter(b=>b.status==="active");const issues=active.filter(b=>!b.dropDate||!eligibleShipping(b.coordinators?.shipping)||dropShippingNames(b.dropDate).length>1);panel.innerHTML='<h3 class="font-bold text-amber-400">Barrel Configuration Issues</h3>'+ (issues.length?issues.map(b=>`<div class="my-2">${escapeHTML(b.code)} — ${escapeHTML(b.name)} <button type="button" class="text-amber-400 underline" data-fix="${escapeHTML(b.id)}">Open barrel</button></div>`).join(""):'<p>No active coordinator configuration issues.</p>')+`<div class="flex flex-wrap gap-2 mt-3"><select id="shipping-group-date" class="bg-oak-950 p-2 rounded">${[...new Set(active.map(b=>b.dropDate).filter(Boolean))].map(d=>`<option>${escapeHTML(d)}</option>`).join("")}</select><select id="shipping-group-person" class="bg-oak-950 p-2 rounded">${ADMIN_ROSTER.filter(eligibleShipping).map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n].id)}">${escapeHTML(n)}</option>`).join("")}</select><button type="button" id="shipping-group-save" class="text-amber-400">Reassign entire drop</button></div>`;panel.querySelectorAll('[data-fix]').forEach(btn=>btn.onclick=()=>{handleBarrelChange(btn.dataset.fix);openEditBarrelModal(btn.dataset.fix);});panel.querySelector('#shipping-group-save').onclick=async()=>{const date=panel.querySelector('#shipping-group-date').value,id=panel.querySelector('#shipping-group-person').value;if(!date||!id||!confirm('Reassign all active barrels on '+date+'? Existing orders may block this change.'))return;const btn=panel.querySelector('#shipping-group-save');btn.disabled=true;try{const {error}=await supabaseClient.rpc('reassign_drop_shipping_coordinator',{p_drop_date:date,p_coordinator_id:id});if(error)throw error;await syncAllFromSupabase({preserveView:true});showToast('Drop coordinator saved','success');}catch(err){showToast(err.message,'warning');}finally{btn.disabled=false;}};}
     function renderAllBarrelsReport() {
+      renderShippingIssues();
       const tbody = document.getElementById("all-barrels-tbody");
       if (!tbody) return;
 
@@ -2669,6 +2678,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       let structured; try { structured=structuredBarrelFields("eb"); const d=resolveDistillery(document.getElementById("eb-distillery").value); structured.distillery_id=d.id; structured.original_barrel_number=document.getElementById("eb-original-number").value.trim(); } catch(err) { showToast(err.message,"warning"); return; }
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
+      if(newStatus==="active"){const name=b.coordinators?.shipping,date=document.getElementById("eb-drop-date").value;if(!eligibleShipping(name)||dropShippingNames(date,b.id).some(n=>n!==name)){showToast("Assign the eligible matching Payment & Shipping Coordinator on the barrel dashboard before activating or changing the drop date.","warning");return;}}
       const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
 
 
@@ -2804,7 +2814,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const form=document.getElementById("new-barrel-form"); form.reset(); resetSticker("nb");
       document.getElementById("nb-splits").innerHTML=RETAILERS.map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
       document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
-      form.oninput=updateNewBarrelAllocation; updateNewBarrelAllocation();
+      form.oninput=()=>{updateNewBarrelAllocation();refreshNewShipping();}; updateNewBarrelAllocation();refreshNewShipping();
       document.getElementById("new-barrel-modal").classList.remove("hidden");
       document.getElementById("new-barrel-form").scrollTop = 0; safeRefreshIcons();
     }
@@ -2819,6 +2829,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       e.preventDefault(); if(creatingBarrel)return;
       const el=k=>document.getElementById("nb-"+k), val=k=>el(k).value.trim(), num=k=>Number(val(k));
       if(userRole!=="admin"||!supabaseClient||!supabaseSession){showToast("Administrator login required","warning");return;}
+      if(val("status")==="active"&&(!val("role-shipping")||dropShippingNames(val("date")).length>1)){showToast("Assign an eligible Payment & Shipping Coordinator for this drop date","warning");return;}
       if(updateNewBarrelAllocation()<0||num("producer")<num("btls")){showToast("Check yield and allocations","warning");return;}
 
       creatingBarrel=true; const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true; let saved=false;
