@@ -157,7 +157,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </button>
           </nav>
 
-          <button id="distillery-open" type="button" onclick="openDistilleryDirectory()" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
+          <button id="distillery-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
           <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
 <!-- Signed-In Admin Selector -->
           <div id="active-admin-wrapper" class="hidden flex items-center gap-1.5 bg-oak-900 border border-oak-700 rounded-xl px-2.5 py-1.5">
@@ -4192,6 +4192,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     window.addEventListener("DOMContentLoaded", async () => {
       setupDelegatedEventListeners();
       setupAppearance();
+      document.getElementById("distillery-open").addEventListener("click", openDistilleryDirectory);
       applyRoleVisibility();
       renderMemberActiveBarrelBanner();
       renderMemberPriorPicks();
