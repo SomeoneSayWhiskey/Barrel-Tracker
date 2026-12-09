@@ -4951,7 +4951,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if (titleEl) titleEl.textContent = `${store} — Store Allocation & Prior Pick Stock`;
 
       const barrelCards = barrelsStore.length
-        ? barrelsStore.map(b => {
+        ? barrelsStore.filter(b => b.status !== "completed").map(b => {
             const split = b.retailerSplitRecords?.[store] || null;
             const allocated = userRole === "retailer" && b.effectiveAllocatedBottles != null
               ? b.effectiveAllocatedBottles
@@ -5006,26 +5006,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
       const priorPickSection = `
         <div class="pt-4 border-t border-oak-700 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">${escapeHTML(store)} — Prior Pick Inventory on Shelf</h3>
-            <span class="text-[11px] text-stone-400">Updates live OOT Member Form availability</span>
-          </div>
-          ${
-            priorPicks.length
-              ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  ${priorPicks.map(pp => `
-                    <div class="p-3.5 rounded-xl bg-oak-950 border border-oak-700 flex items-center justify-between gap-2">
-                      <span class="text-xs font-semibold text-stone-200 truncate">${escapeHTML(pp.name)}</span>
-                      <input type="number" min="0" value="${Number(pp.stock?.[store]) || 0}"
-                        data-action="update-prior-pick-stock" data-pp-id="${escapeHTML(pp.id)}" data-store="${escapeHTML(store)}"
-                        class="w-20 bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1 text-right font-mono text-xs text-stone-100">
-                    </div>
-                  `).join("")}
-                </div>`
-              : `<div class="text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800">No prior picks listed yet.</div>`
-          }
-        </div>
-      `;
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : priorPicks.length ? priorPicks.map(pp => `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 flex items-center justify-between gap-3"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>`).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+        </div>`;
 
       contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
     }
