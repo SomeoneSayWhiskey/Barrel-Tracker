@@ -174,6 +174,7 @@
           <p class="text-xs text-stone-400 mt-1">Complete all required fields below. Payment is due within 24 hours of bottle award confirmation.</p>
         </div>
 
+        <div id="mem-auth" class="space-y-3"><h3 class="text-amber-400 font-bold">1. Verify your email</h3><input id="mem-auth-email" type="email" placeholder="Email address" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3"><button type="button" id="mem-send-code" class="bg-amber-500 text-oak-950 rounded-xl p-3">Send verification code</button><div id="mem-code-wrap" class="hidden space-y-2"><input id="mem-code" inputmode="numeric" maxlength="6" placeholder="Six-digit code" class="bg-oak-950 border border-oak-700 rounded-xl p-3"><button type="button" id="mem-verify-code" class="bg-amber-500 text-oak-950 rounded-xl p-3">Verify code</button></div></div><p id="mem-status" role="status" class="text-sm text-amber-300"></p><button type="button" id="mem-restart" class="hidden text-xs text-amber-400">Change verified email</button><fieldset id="mem-details" disabled class="hidden space-y-6"><h3 class="text-amber-400 font-bold">2. Configure your order</h3>
         <!-- Mandatory Terms Agreement -->
         <label class="flex items-start gap-3 p-4 rounded-xl bg-amber-950/25 border border-amber-500/30 cursor-pointer">
           <input id="mem-agreed-terms" type="checkbox" required class="mt-0.5 rounded border-oak-600 bg-oak-900 text-amber-500 focus:ring-amber-500">
@@ -286,14 +287,15 @@
         <!-- Live Estimate & Submit Bar -->
         <div class="p-4 rounded-2xl bg-oak-950 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div class="text-[10px] uppercase tracking-wider text-stone-400">Estimated Total Due Upon Award</div>
+            <div class="text-[10px] uppercase tracking-wider text-stone-400">Estimated Total Before Consolidation Review</div>
             <div id="mem-est-total" class="text-2xl font-mono font-bold text-amber-400">$0.00</div>
             <div id="mem-est-breakdown" class="text-[11px] text-stone-400">Select quantity above</div>
           </div>
           <button type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow-lg cursor-pointer transition">
-            Submit OOT Barrel Request
+            Review Order
           </button>
         </div>
+      </fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
     </section>
 
@@ -3742,13 +3744,11 @@
         submittedAt: new Date().toISOString()
       };
 
+      if (!memberAuth || !memberVerifiedEmail || newOrder.email !== memberVerifiedEmail) { memberStatus("Verify your email first."); return; }
       const submitBtn = e.target.querySelector('button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = true;
-
+      submitBtn.disabled = true;
       try {
-        // Submit through the hardened Edge Function; it applies rate limits before calling submit_oot_request_v2.
-        const { data: submissionData, error } = await supabaseClient.functions.invoke("submit-oot-request", {
-          body: {
+        const payload = {
             p_barrel_id: b.id,
             p_agreed_to_terms: agreedToTerms,
             p_fb_full_name: newOrder.fbName,
@@ -3767,43 +3767,33 @@
             p_prior_pick_quantities: priorPickQuantities,
             p_prior_pick_notes: combinedPriorNotes || null,
             p_handoff_notes: handoffNotes || null
-          }
-        });
-
-        if (error) {
-          showToast("Submission could not be completed. Please verify your information and try again.", "warning");
-          return;
-        }
-
-        const rpcOrderId = submissionData?.orderId;
-        if (!rpcOrderId || typeof rpcOrderId !== "string" || !/^[0-9a-f-]{36}$/i.test(rpcOrderId)) {
-          showToast("Submission could not be confirmed by the server. Please verify your connection and try again.", "warning");
-          return;
-        }
-
-        // The server has committed the order. Do not fabricate a local order
-        // without its saved pricing, prior-pick lines, and shipment status.
-        e.target.reset();
-        document.querySelectorAll("[data-prior-pick-card]").forEach(card => {
-          card.querySelector(".mem-prior-quantity-wrap")?.classList.add("hidden");
-          const quantityInput = card.querySelector(".mem-prior-quantity");
-          if (quantityInput) {
-            quantityInput.disabled = true;
-            quantityInput.value = "1";
-          }
-        });
-        try {
-          await syncAllFromSupabase({ preserveView: true, requireOrderId: rpcOrderId });
-          showToast("OOT request confirmed & saved! Check your email for payment details.", "success");
-        } catch (refreshError) {
-          console.error("Post-submission refresh failed:", refreshError);
-          showToast("Order saved successfully. Live data could not be refreshed; refresh the page. Do not resubmit.", "warning");
-        }
-      } catch (err) {
-        showToast(`Network error submitting request: ${err?.message || "Please try again."}`, "warning");
-      } finally {
-        if (submitBtn) submitBtn.disabled = false;
-      }
+        };
+        const {data:q,error} = await memberAuth.rpc("review_verified_oot_order",{p_barrel_id:b.id,p_quantity:newOrder.qty,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone});
+        if(error) throw error;
+        memberPending={...payload,p_accepted_quote:q};
+        const money=n=>"$"+Number(n).toFixed(2);
+        const lines=q.lines.map(l=>`${l.name} — ${l.quantity} × ${money(l.unit_price)} = ${money(l.subtotal)}`);
+        lines.push("Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
+        if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
+        if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
+        document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        document.getElementById("mem-confirm-wrap").classList.toggle("hidden",!q.shipping.consolidated);
+        document.getElementById("mem-confirm-address").checked=false;
+        document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
+        document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
+      } catch(err){memberStatus(err.message||"Review failed.");} finally {submitBtn.disabled=false;}
+    }
+    let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
+    function memberStatus(t){document.getElementById("mem-status").textContent=t;}
+    function memberEdit(){memberPending=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
+    function setupMemberVerification(){
+      const el=id=>document.getElementById(id);
+      const run=(id,fn)=>el(id).addEventListener("click",async()=>{el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
+      run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
+      run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
+      run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
+      el("mem-back").addEventListener("click",memberEdit);
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_accepted_quote.shipping.consolidated&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_verified_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details. Order ID: "+data);try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -3960,6 +3950,7 @@
       });
 
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
+      setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
       document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
       document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
