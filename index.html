@@ -244,9 +244,8 @@
         <!-- Bottle Quantity, Fulfillment & Payment Platform -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-oak-800 text-xs">
           <div>
-            <label class="block text-stone-400 mb-1">Current Pick Bottles Requested *</label>
-            <input id="mem-qty" type="number" min="1" max="6" value="1" required
-              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+            <label class="block text-stone-400 mb-1">Select one or more releases *</label>
+            <div id="mem-releases" class="space-y-2"></div>
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Fulfillment Method *</label>
@@ -881,7 +880,7 @@
           <div>
             <label class="block text-stone-400 mb-1">Retail Price ($)</label>
             <input id="nb-price" type="number" step="0.01" min="0" value="79.99" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div>
+          </div><label class="block text-xs text-stone-400">Max bottles per member<input id="nb-limit" type="number" min="1" step="1" required value="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -966,7 +965,7 @@
           <div>
             <label class="block text-stone-400 mb-1">Retail Cost ($)</label>
             <input id="eb-retail-cost" type="number" step="0.01" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div>
+          </div><label class="block text-xs text-stone-400">Max bottles per member<input id="eb-limit" type="number" min="1" step="1" required value="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
           <div>
             <label class="block text-stone-400 mb-1">Tax Rate (%)</label>
             <input id="eb-tax-rate" type="number" step="0.001" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
@@ -1619,6 +1618,7 @@
               if (!ootByBarrel[o.barrel_id]) ootByBarrel[o.barrel_id] = [];
               ootByBarrel[o.barrel_id].push({
                 id: o.id,
+                combinedOrderId:o.combined_order_id,
                 fbName: o.fb_full_name,
                 email: o.email,
                 phone: o.phone,
@@ -1681,6 +1681,7 @@
               ? null
               : Number(b.public_taxed_bottle_price),
             // Retailer view intentionally excludes shipping-cost fields.
+            maxBottles: Number(b.max_bottles_per_member ?? 1),
             shipFirstFee: userRole === "retailer" ? 0 : Number(b.shipping_fee_first_bottle ?? 25),
             shipAddlFee: userRole === "retailer" ? 0 : Number(b.shipping_fee_additional_bottle ?? 5),
             producerBottles: Number(b.bottles_per_producer) || 0,
@@ -2095,6 +2096,7 @@
         drop_date: b.dropDate || null,
         primary_retailer_id: rRow.id,
         retail_cost: b.retailCost,
+          max_bottles_per_member: b.maxBottles || 1,
         tax_rate_pct: b.taxRate,
         bottles_per_producer: b.producerBottles,
         bottles_per_retailer: b.retailerBottles,
@@ -2266,8 +2268,8 @@
       const inventory = barrelsStore.filter(b => ["active", "completed"].includes(b.status)).map(allBarrelInventory);
       document.getElementById("master-kpi-available").textContent = inventory.some(i => i.total === null) ? "Unavailable" : inventory.reduce((sum,i) => sum+i.total,0);
       document.getElementById("master-kpi-total").textContent = barrelsStore.length;
-      const activeB = barrelsStore.find(b => b.status === "active");
-      document.getElementById("master-kpi-active").textContent = activeB ? `${activeB.name} (${activeB.code})` : "None Active";
+      const activeB = barrelsStore.filter(b => b.status === "active");
+      document.getElementById("master-kpi-active").textContent = activeB.map(b=>b.code).join(", ") || "None Active";
       const totalYield = barrelsStore.reduce((s, b) => s + (Number(b.retailerBottles) || 0), 0);
       document.getElementById("master-kpi-yield").textContent = totalYield;
       const avgTaxed = barrelsStore.length
@@ -2549,6 +2551,7 @@
       document.getElementById("eb-drop-date").value = b.dropDate || "";
       document.getElementById("eb-primary-retailer").value = b.primaryRetailer;
       document.getElementById("eb-retail-cost").value = b.retailCost;
+      document.getElementById("eb-limit").value = b.maxBottles || 1;
       document.getElementById("eb-tax-rate").value = b.taxRate;
       document.getElementById("eb-producer-btls").value = b.producerBottles;
       document.getElementById("eb-retailer-btls").value = b.retailerBottles;
@@ -2592,11 +2595,7 @@
 
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
-      if (newStatus === "active") {
-        barrelsStore.forEach(other => {
-          if (other.id !== barrelId && other.status === "active") other.status = "completed";
-        });
-      }
+
 
       b.code = document.getElementById("eb-code").value.trim();
       b.name = document.getElementById("eb-name").value.trim();
@@ -2605,6 +2604,7 @@
       b.status = newStatus;
       b.dropDate = document.getElementById("eb-drop-date").value;
       b.primaryRetailer = document.getElementById("eb-primary-retailer").value;
+      b.maxBottles = Number(document.getElementById("eb-limit").value);
       b.retailCost = Number(document.getElementById("eb-retail-cost").value) || 0;
       b.taxRate = Number(document.getElementById("eb-tax-rate").value) || 8.25;
       b.producerBottles = Number(document.getElementById("eb-producer-btls").value) || 0;
@@ -2623,9 +2623,7 @@
       };
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
-        if (newStatus === "active") {
-          await supabaseClient.from("barrels").update({ status: "completed" }).eq("status", "active").neq("id", barrelId);
-        }
+
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
         const { error } = await supabaseClient.from("barrels").update({
           ...art,
@@ -2637,6 +2635,7 @@
           drop_date: b.dropDate || null,
           primary_retailer_id: rRow.id,
           retail_cost: b.retailCost,
+          max_bottles_per_member: b.maxBottles || 1,
           tax_rate_pct: b.taxRate,
           bottles_per_producer: b.producerBottles,
           bottles_per_retailer: b.retailerBottles,
@@ -2724,7 +2723,7 @@
       const el=k=>document.getElementById("nb-"+k), val=k=>el(k).value.trim(), num=k=>Number(val(k));
       if(userRole!=="admin"||!supabaseClient||!supabaseSession){showToast("Administrator login required","warning");return;}
       if(updateNewBarrelAllocation()<0||num("producer")<num("btls")){showToast("Check yield and allocations","warning");return;}
-      if(val("status")==="active"&&barrelsStore.some(b=>b.status==="active")){showToast("Complete the existing active barrel first","warning");return;}
+
       creatingBarrel=true; const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true; let saved=false;
       try{
         const {data:rows,error:re}=await supabaseClient.from("retailers").select("id,name");if(re)throw re;
@@ -2732,7 +2731,7 @@
         const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
         COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
         const art=await stickerPayload("nb");
-        const p={...art,code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const p={...art,max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
         const {data:id,error}=await supabaseClient.rpc("create_configured_barrel",{p,splits,coordinators});if(error)throw error;saved=true;
         document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
@@ -3465,78 +3464,14 @@
     // -------------------------------------------------------------------------
     // PUBLIC OOT MEMBER FORM RENDERING & SUBMISSION
     // -------------------------------------------------------------------------
-    function renderMemberActiveBarrelBanner() {
-      const banner = document.getElementById("member-active-barrel-banner");
-      const closedBanner = document.getElementById("member-form-closed-banner");
-      const form = document.getElementById("oot-member-form");
-      const b = getPublicDropBarrel();
-
-      if (!b) {
-        if (banner) {
-          banner.innerHTML = `
-            <div class="text-center space-y-2 py-4">
-              <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                Someone Say Whiskey • Single Barrel Program
-              </span>
-              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">Next Single Barrel Drop Coming Soon</h1>
-              <p class="text-xs text-stone-400 max-w-lg mx-auto">No Single Barrel pick is currently open for OOT intake. Check back once the next pick is announced in the group.</p>
-            </div>
-          `;
-        }
-        if (closedBanner) closedBanner.classList.remove("hidden");
-        if (form) form.classList.add("hidden");
-        return;
-      }
-
-      const now = new Date();
-      const openDt = b.ootWindowOpen ? new Date(b.ootWindowOpen) : null;
-      const closeDt = b.ootWindowClose ? new Date(b.ootWindowClose) : null;
-      const isBeforeOpen = openDt && now < openDt;
-      const isAfterClose = closeDt && now > closeDt;
-      const isClosed = isBeforeOpen || isAfterClose;
-
-      const m = computeBarrelMetrics(b);
-      if (banner) {
-        banner.innerHTML = `
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isClosed ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"}">
-                  ${isClosed ? "OOT Window Closed" : "Active OOT Drop Intake"}
-                </span>
-                <span class="text-xs font-mono text-amber-400">${escapeHTML(b.code)}</span>
-              </div>
-              <h1 class="text-xl sm:text-2xl font-display font-bold text-stone-100">${escapeHTML(b.name)}</h1>${stickerMarkup(b)}
-              <p class="text-xs text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • Host Partner: <strong>${escapeHTML(b.primaryRetailer)}</strong></p>
-            </div>
-            <div class="p-3.5 rounded-xl bg-oak-950/90 border border-amber-500/30 text-right shrink-0">
-              <div class="text-[10px] uppercase tracking-wider text-stone-400">Bottle Price (Tax Incl.)</div>
-              <div class="text-2xl font-mono font-bold text-amber-400">$${m.taxedPrice.toFixed(2)}</div>
-              <div class="text-[10px] text-stone-400">+$25 1st btl S&amp;H, +$5 ea. add'l</div>
-            </div>
-          </div>
-        `;
-      }
-
-      if (isClosed) {
-        if (closedBanner) closedBanner.classList.remove("hidden");
-        if (form) form.classList.add("hidden");
-        const titleEl = document.getElementById("closed-banner-title");
-        const descEl = document.getElementById("closed-banner-desc");
-        if (titleEl) {
-          titleEl.textContent = isBeforeOpen
-            ? `OOT Intake Opens ${openDt.toLocaleString()}`
-            : `OOT Intake Closed (${closeDt.toLocaleString()})`;
-        }
-        if (descEl) {
-          descEl.textContent = isBeforeOpen
-            ? "Submissions for this Single Barrel pick have not opened yet. Please return at the scheduled drop time."
-            : "The submission window for this Single Barrel drop has ended.";
-        }
-      } else {
-        if (closedBanner) closedBanner.classList.add("hidden");
-        if (form) form.classList.remove("hidden");
-      }
+    function openMemberReleases(){const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
+    function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
+    function renderMemberActiveBarrelBanner(){
+      const releases=openMemberReleases(), banner=document.getElementById("member-active-barrel-banner"), list=document.getElementById("mem-releases");
+      const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
+      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p></div>`).join(""):"No OOT release currently open. Check back soon.";
+      list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (max ${b.maxBottles||1})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" max="${b.maxBottles||1}" step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
+      document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
 
     async function refreshMemberPriorPicks() {
@@ -3608,7 +3543,7 @@
       if (!b || !totalEl || !breakdownEl) return;
 
       const m = computeBarrelMetrics(b);
-      const qty = Math.max(1, Number(document.getElementById("mem-qty")?.value) || 1);
+      const selections=memberSelections(); const qty=selections.reduce((n,x)=>n+x.quantity,0);
       const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
       const selectedPriors = checkedPriors.map(input => ({
         input,
@@ -3632,9 +3567,9 @@
       const totalBottles = qty + priorBottles;
       const method = document.getElementById("mem-fulfillment")?.value || "Ship";
 
-      const currentSubtotal = qty * m.taxedPrice;
-      const firstShipFee = Number(b.shipFirstFee ?? 25);
-      const additionalShipFee = Number(b.shipAddlFee ?? 5);
+      const currentSubtotal = selections.reduce((n,x)=>n+x.quantity*computeBarrelMetrics(barrelsStore.find(b=>b.id===x.barrel_id)).taxedPrice,0);
+      const firstShipFee = 25;
+      const additionalShipFee = 5;
       const shipCost = method === "Ship"
         ? firstShipFee + Math.max(0, totalBottles - 1) * additionalShipFee
         : 0;
@@ -3652,7 +3587,7 @@
       const priorLabel = priorBottles
         ? ` • Prior picks: ${priorBottles} bottle(s) $${priorSubtotal.toFixed(2)}`
         : "";
-      breakdownEl.textContent = `Current pick: ${qty} × $${m.taxedPrice.toFixed(2)}${priorLabel} • ${method === "Ship" ? `S&H $${shipCost.toFixed(2)}` : "Proxy pickup $0.00"}`;
+      breakdownEl.textContent = `Current releases: ${qty} bottle(s) $${currentSubtotal.toFixed(2)}${priorLabel} • ${method === "Ship" ? `S&H $${shipCost.toFixed(2)}` : "Proxy pickup $0.00"}`;
     }
 
     async function handleMemberFormSubmit(e) {
@@ -3669,18 +3604,9 @@
         return;
       }
 
-      const now = new Date();
-      if ((b.ootWindowOpen && now < new Date(b.ootWindowOpen)) || (b.ootWindowClose && now > new Date(b.ootWindowClose))) {
-        showToast("The OOT submission window for this barrel is currently closed.", "warning");
-        renderMemberActiveBarrelBanner();
-        return;
-      }
-
-      const qtyRequested = Number(document.getElementById("mem-qty").value);
-      if (!Number.isInteger(qtyRequested) || qtyRequested < 1 || qtyRequested > 6) {
-        showToast("Bottle quantity must be between 1 and 6 bottles.", "warning");
-        return;
-      }
+      const releases=memberSelections(), open=openMemberReleases();
+      if(!releases.length||releases.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!open.some(b=>b.id===x.barrel_id&&x.quantity<=(b.maxBottles||1)))){showToast("Select at least one release within its bottle limit.","warning");return;}
+      const qtyRequested=releases.reduce((n,x)=>n+x.quantity,0);
 
       const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
       if (checkedPriors.length > 6) {
@@ -3760,27 +3686,8 @@
       const submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
       try {
-        const payload = {
-            p_barrel_id: b.id,
-            p_agreed_to_terms: agreedToTerms,
-            p_fb_full_name: newOrder.fbName,
-            p_email: newOrder.email,
-            p_phone: newOrder.phone,
-            p_ship_first_name: newOrder.shipFirst,
-            p_ship_last_name: newOrder.shipLast,
-            p_mailing_street: newOrder.street,
-            p_mailing_unit: newOrder.unit || null,
-            p_mailing_city: newOrder.city,
-            p_mailing_state: newOrder.state,
-            p_mailing_zip: newOrder.zip,
-            p_bottles_requested: newOrder.qty,
-            p_fulfillment_method: newOrder.method,
-            p_payment_platform: newOrder.platform,
-            p_prior_pick_quantities: priorPickQuantities,
-            p_prior_pick_notes: combinedPriorNotes || null,
-            p_handoff_notes: handoffNotes || null
-        };
-        const {data:q,error} = await memberAuth.rpc("review_verified_oot_order",{p_barrel_id:b.id,p_quantity:newOrder.qty,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone});
+        const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
+        const {data:q,error}=await memberAuth.rpc("review_combined_oot_order",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone});
         if(error) throw error;
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
@@ -3789,7 +3696,7 @@
         if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
-        document.getElementById("mem-confirm-wrap").classList.toggle("hidden",!q.shipping.consolidated);
+        document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
         document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
         document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
@@ -3805,7 +3712,7 @@
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_accepted_quote.shipping.consolidated&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_verified_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details. Order ID: "+data);try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details. Order ID: "+data);try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -3993,7 +3900,7 @@
 
       document.addEventListener("input", (e) => {
         const el = e.target;
-        if (el.id === "mem-qty" || el.classList.contains("mem-prior-quantity")) {
+        if (el.classList.contains("mem-release-qty") || el.classList.contains("mem-prior-quantity")) {
           updateMemberFormEstimate();
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
