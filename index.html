@@ -294,7 +294,7 @@
             Review Order
           </button>
         </div>
-      </fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
+      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
     </section>
 
@@ -2749,6 +2749,21 @@
       if (badge) badge.textContent = opsOrders().length;
     }
     function coordinatorName(o) { return o.method !== "Ship" ? "N/A" : (barrelsStore.find(b => b.id === o.barrelId)?.coordinators?.shipping || "Unassigned"); }
+    function combinedMembers(o) { return allOOTOrders().filter(x => x.combinedOrderId === o.combinedOrderId); }
+    async function updateCombinedOOT(o, field, value) {
+      if (userRole !== "admin" || !supabaseSession || bulkOOTBusy) return;
+      const group = combinedMembers(o);
+      const expected = Object.fromEntries(group.map(x => [x.id, field === "paid_status" ? x.paidStatus : x.shipmentStatus]));
+      if (!confirm(`Set all ${group.length} release records to ${value}?`)) { renderOOTPortalTable(); return; }
+      bulkOOTBusy = true;
+      try {
+        const {data,error} = await supabaseClient.rpc("admin_update_combined_oot", {p_id:o.combinedOrderId,p_field:field,p_value:value,p_expected:expected});
+        if (error || data !== group.length) throw new Error(error?.message || "Update not confirmed");
+        await syncAllFromSupabase();
+        showToast("Combined order updated.","success");
+      } catch(err) { showToast(err.message || "Refresh and retry.","warning"); }
+      finally { bulkOOTBusy=false; renderOOTPortalTable(); }
+    }
     function shipmentControl(o) {
       if (o.method !== "Ship") return "N/A";
       return `<select aria-label="Shipment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${["Pending","Held","Shipped"].map(v => `<option ${v === o.shipmentStatus ? "selected" : ""}>${v}</option>`).join("")}</select>`;
@@ -2760,6 +2775,7 @@
       if (!id || userRole !== "admin" || !supabaseSession) return;
       const order = allOOTOrders().find(o => o.id === id);
       if (!order || order.method !== "Ship") return;
+      if (order.combinedOrderId) { await updateCombinedOOT(order,"shipment_status",el.value); return; }
       const field = "shipment_status";
       const value = el.value || null;
       const old = order.shipmentStatus;
@@ -2782,7 +2798,7 @@
     let bulkOOTBusy = false;
     function bulkOOTEligible(o) {
       const status = document.getElementById("oot-bulk-status")?.value;
-      return userRole === "admin" && !!supabaseSession && o.method === "Ship" && o.paidStatus !== "Forfeited" && o.shipmentStatus !== status && (status !== "Shipped" || o.paidStatus === "Paid");
+      return !o.combinedOrderId && userRole === "admin" && !!supabaseSession && o.method === "Ship" && o.paidStatus !== "Forfeited" && o.shipmentStatus !== status && (status !== "Shipped" || o.paidStatus === "Paid");
     }
     function refreshBulkOOTControls() {
       const eligible = opsOrders().filter(bulkOOTEligible);
@@ -2883,6 +2899,9 @@
         const savedTotal = o.orderTotal == null || !Number.isFinite(Number(o.orderTotal))
           ? null
           : Number(o.orderTotal);
+        const group = o.combinedOrderId ? combinedMembers(o) : [];
+        const groupTotal = group.length && group.every(x=>x.orderTotal != null && Number.isFinite(x.orderTotal)) ? group.reduce((n,x)=>n+Math.round(x.orderTotal*100),0)/100 : null;
+        const groupLabel = group.length ? `<div class="text-xs text-amber-300">Combined ${escapeHTML(o.combinedOrderId.slice(0,8))} • ${escapeHTML(group.map(x=>x.barrelCode).join(", "))} • ${savedMoney(groupTotal)} total (not additional)</div><div class="text-xs">${group.filter(x=>x.paidStatus === "Paid").length}/${group.length} releases paid</div>` : "";
         const safeOrderId = escapeHTML(o.id);
         const fullStreet = `${o.street || ""}${o.unit ? " " + o.unit : ""}, ${o.city || ""}, ${o.state || ""} ${o.zip || ""}`;
 
@@ -2896,12 +2915,12 @@
                     ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                     : "bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25"
                 }">
-                ${o.paid ? "✓ Paid" : "Unpaid"}
+                ${group.length ? (group.every(x=>x.paidStatus === "Paid") ? "✓ Group paid" : "Verify group payment") : (o.paid ? "✓ Paid" : "Unpaid")}
               </button>
             </td>
             <td class="py-3 px-3">
               <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)} <span class="text-amber-300">${escapeHTML(o.barrelCode)}</span></div>
-              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div>
+              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div>${groupLabel}
             </td>
             <td class="py-3 px-3 text-stone-300">
               <div>${escapeHTML(o.shipFirst)} ${escapeHTML(o.shipLast)}</div>
@@ -2919,7 +2938,7 @@
                 ${
                   armedOOTDeleteId === o.id
                     ? `<div class="max-w-xs text-left text-[10px] leading-snug text-rose-200" role="alert">
-                        Delete this OOT request? Regular barrel bottles will return to the available allocation, and bundled prior picks will return to their original retailer's inventory.
+                        ${o.combinedOrderId ? "Delete the entire combined order and all associated releases?" : "Delete this OOT request?"} Regular barrel bottles will return to the available allocation, and bundled prior picks will return to their original retailer's inventory.
                       </div>
                       <button type="button" data-action="execute-delete-oot" data-order-id="${safeOrderId}"
                         class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow cursor-pointer transition">
@@ -2931,7 +2950,7 @@
                       </button>`
                     : `<button type="button" data-action="arm-oot-delete" data-order-id="${safeOrderId}" title="Remove OOT request (non-payment / backed out)"
                         class="px-2 py-1 rounded-lg bg-oak-900 hover:bg-rose-950/80 text-stone-400 hover:text-rose-300 border border-oak-700 hover:border-rose-500/40 text-[11px] font-medium cursor-pointer transition">
-                        Delete
+                        ${o.combinedOrderId ? "Delete Combined Order" : "Delete"}
                       </button>`
                 }
               </div>
@@ -2962,6 +2981,20 @@
       const b = barrelsStore.find(b => (b.ootRequests || []).some(o => o.id === orderId));
       if (!b) return;
       const target = (b.ootRequests || []).find(o => o.id === orderId);
+      if (target?.combinedOrderId) {
+        if (userRole !== "admin" || !supabaseSession || bulkOOTBusy) return;
+        bulkOOTBusy = true;
+        armedOOTDeleteId = null;
+        if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
+        try {
+          const {data,error} = await supabaseClient.rpc("delete_combined_oot", {p_id:target.combinedOrderId});
+          if (error || !Number.isInteger(data) || data < 1) throw new Error(error?.message || "Deletion not confirmed");
+          await syncAllFromSupabase();
+          showToast(`Combined order deleted (${data} releases). Inventory refreshed.`, "success");
+        } catch(err) { showToast(err.message || "Refresh before retrying.", "warning"); }
+        finally { bulkOOTBusy=false; renderOOTPortalTable(); }
+        return;
+      }
       const memberName = target?.fbName || "OOT member";
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
@@ -2992,6 +3025,7 @@
       if (!b) return;
       const order = (b.ootRequests || []).find(o => o.id === orderId);
       if (!order) return;
+      if (order.combinedOrderId) { await updateCombinedOOT(order,"paid_status",combinedMembers(order).every(x=>x.paidStatus === "Paid") ? "Unpaid" : "Paid"); return; }
       const nextPaid = !order.paid;
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
@@ -3683,6 +3717,7 @@
       };
 
       if (!memberAuth || !memberVerifiedEmail || newOrder.email !== memberVerifiedEmail) { memberStatus("Verify your email first."); return; }
+      document.getElementById("mem-review-error").classList.add("hidden");
       const submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
       try {
@@ -3700,7 +3735,7 @@
         document.getElementById("mem-confirm-address").checked=false;
         document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
         document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
-      } catch(err){memberStatus(err.message||"Review failed.");} finally {submitBtn.disabled=false;}
+      } catch(err){const msg=err.message||"Review failed.";memberStatus(msg);const notice=document.getElementById("mem-review-error");notice.textContent=msg;notice.classList.remove("hidden");} finally {submitBtn.disabled=false;}
     }
     let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
     function memberStatus(t){document.getElementById("mem-status").textContent=t;}
