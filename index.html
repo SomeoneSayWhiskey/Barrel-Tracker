@@ -75,6 +75,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-amber-500,html[data-ssw
 html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-800,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-700,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-700\/80,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-600{border-color:color-mix(in srgb,var(--season-accent) 23%,var(--season-card))!important}
 html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px solid var(--season-secondary)!important}
 </style>
+
+<style id="barrel-modal-viewport-fix">
+#new-barrel-modal, #edit-barrel-modal { padding: clamp(8px, 2vw, 16px); overflow: hidden; }
+#new-barrel-modal > .glass-card, #edit-barrel-modal > .glass-card { display: flex; flex-direction: column; max-height: 100%; min-height: 0; margin: 0; overflow: hidden; padding: clamp(12px, 3vw, 24px); }
+#new-barrel-modal > .glass-card > div:first-child, #edit-barrel-modal > .glass-card > div:first-child { flex-shrink: 0; }
+#new-barrel-form, #edit-barrel-form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+#new-barrel-form > div:last-child, #edit-barrel-form > div:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--season-card, #1e1916); padding: 10px 4px; flex-wrap: wrap; }
+</style>
 </head>
 <body class="bg-oak-950 text-stone-100 font-sans antialiased min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
 
@@ -2601,6 +2609,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       resetEditModalDeleteZone();
 
       document.getElementById("edit-barrel-modal").classList.remove("hidden");
+      document.getElementById("edit-barrel-form").scrollTop = 0;
       safeRefreshIcons();
     }
 
@@ -2741,7 +2750,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("nb-splits").innerHTML=RETAILERS.map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
       document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
       form.oninput=updateNewBarrelAllocation; updateNewBarrelAllocation();
-      document.getElementById("new-barrel-modal").classList.remove("hidden"); safeRefreshIcons();
+      document.getElementById("new-barrel-modal").classList.remove("hidden");
+      document.getElementById("new-barrel-form").scrollTop = 0; safeRefreshIcons();
     }
     function updateNewBarrelAllocation(){
       const el=k=>document.getElementById("nb-"+k), num=k=>Number(el(k).value); let remaining=num("btls")-num("store")-num("artists")-num("gifts");
