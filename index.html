@@ -56,6 +56,25 @@
       opacity: 1;
     }
   </style>
+
+<style id="seasonal-theme-css">
+html[data-ssw-theme="christmas"]{--season-bg:#10251c;--season-panel:#152f23;--season-card:#193a29;--season-accent:#e6c46c;--season-secondary:#c63838;}
+html[data-ssw-theme="newyear"]{--season-bg:#10101c;--season-panel:#191929;--season-card:#232337;--season-accent:#e8cb83;--season-secondary:#a6a7c8;}
+html[data-ssw-theme="valentine"]{--season-bg:#2b101c;--season-panel:#371525;--season-card:#481d30;--season-accent:#ff91b1;--season-secondary:#d44c79;}
+html[data-ssw-theme="stpatrick"]{--season-bg:#092319;--season-panel:#103324;--season-card:#16432d;--season-accent:#91d77d;--season-secondary:#d6b85d;}
+html[data-ssw-theme="spring"]{--season-bg:#242334;--season-panel:#2e2c40;--season-card:#38354b;--season-accent:#e2b8f5;--season-secondary:#9adac4;}
+html[data-ssw-theme="fourth"]{--season-bg:#101d38;--season-panel:#162541;--season-card:#1d2d4d;--season-accent:#f5f5f4;--season-secondary:#d74949;}
+html[data-ssw-theme="halloween"]{--season-bg:#18101e;--season-panel:#24172e;--season-card:#30203c;--season-accent:#ff9a37;--season-secondary:#a878df;}
+html[data-ssw-theme="thanksgiving"]{--season-bg:#281b12;--season-panel:#342318;--season-card:#402b1c;--season-accent:#e6b46d;--season-secondary:#bd6638;}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) body,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-950,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-950\/90{background-color:var(--season-bg)!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-900,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-900\/90,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-900\/95,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-900\/60{background-color:var(--season-panel)!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-850,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-oak-800,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .hover\:bg-oak-800:hover,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .hover\:bg-oak-700:hover{background-color:var(--season-card)!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .glass-card{background:linear-gradient(145deg,var(--season-card),var(--season-panel));border-color:color-mix(in srgb,var(--season-accent) 25%,transparent)}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .text-amber-400,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .text-amber-300,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .text-amber-500,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .text-amber-200,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .text-amber-100{color:var(--season-accent)!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-amber-500,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-amber-400,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .bg-amber-600,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .hover\:bg-amber-400:hover{background-color:var(--season-accent)!important;color:#171717!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-800,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-700,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-700\/80,html[data-ssw-theme]:not([data-ssw-theme="classic"]) .border-oak-600{border-color:color-mix(in srgb,var(--season-accent) 23%,var(--season-card))!important}
+html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px solid var(--season-secondary)!important}
+</style>
 </head>
 <body class="bg-oak-950 text-stone-100 font-sans antialiased min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
 
@@ -82,6 +101,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="font-display font-bold tracking-wider text-base sm:text-lg text-amber-400">SOMEONE SAY WHISKEY?</span>
+              <span id="seasonal-header-accent" class="shrink-0 text-xl sm:text-2xl leading-none" aria-hidden="true">🥃</span>
               <span id="role-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
                 Public Drop Intake
               </span>
@@ -129,7 +149,8 @@
             </button>
           </nav>
 
-          <!-- Signed-In Admin Selector -->
+          <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
+<!-- Signed-In Admin Selector -->
           <div id="active-admin-wrapper" class="hidden flex items-center gap-1.5 bg-oak-900 border border-oak-700 rounded-xl px-2.5 py-1.5">
             <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
             <span id="active-admin-label" class="text-[11px] font-semibold text-stone-200">Admin</span>
@@ -151,7 +172,8 @@
     </div>
   </header>
 
-  <!-- Main Workspace -->
+  <dialog id="appearance-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-6 w-full max-w-md" aria-labelledby="appearance-title"><h2 id="appearance-title" class="font-display text-xl text-amber-400 mb-3">Website Appearance</h2><p class="text-sm mb-3">Preview locally, then apply to all portals. Classic SSW restores the original appearance.</p><label for="appearance-select" class="text-sm">Theme</label><select id="appearance-select" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2"><option value="classic">Classic SSW</option><option value="christmas">Christmas</option><option value="newyear">New Year's</option><option value="valentine">Valentine’s Day</option><option value="stpatrick">St. Patrick’s Day</option><option value="spring">Easter / Spring</option><option value="fourth">Fourth of July</option><option value="halloween">Halloween</option><option value="thanksgiving">Thanksgiving</option></select><p id="appearance-status" role="status" class="text-sm my-3"></p><div class="flex flex-wrap gap-2"><button id="appearance-save" class="bg-amber-500 text-stone-950 rounded-lg px-3 py-2">Apply Theme</button><button id="appearance-reset" class="bg-oak-800 rounded-lg px-3 py-2">Preview Classic</button><button id="appearance-close" class="bg-oak-800 rounded-lg px-3 py-2">Close</button></div></dialog>
+<!-- Main Workspace -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
     <!-- ===================================================================== -->
@@ -1407,6 +1429,7 @@
     async function syncAllFromSupabase({ preserveView = false, requireOrderId = null, requireSales = null } = {}) {
       if (!supabaseClient) return;
 
+      await loadWebsiteAppearance();
       // Check session
       const { data: sessData } = await supabaseClient.auth.getSession();
       supabaseSession = sessData?.session || null;
@@ -3806,6 +3829,48 @@
       return true;
     }
 
+
+    const allowedThemes = new Set(["classic", "christmas", "newyear", "valentine", "stpatrick", "spring", "fourth", "halloween", "thanksgiving"]);
+    let publishedTheme = "classic", appearanceSaving = false;
+    const seasonalHeaderIcons = Object.freeze({classic:"🥃",christmas:"🎄",newyear:"🥂",valentine:"❤️",stpatrick:"☘️",spring:"🌷",fourth:"🇺🇸",halloween:"🎃",thanksgiving:"🍂"});
+    function paintTheme(theme) {
+      const selected = allowedThemes.has(theme) ? theme : "classic";
+      document.documentElement.dataset.sswTheme = selected;
+      const accent = document.getElementById("seasonal-header-accent");
+      if (accent) accent.textContent = seasonalHeaderIcons[selected];
+    }
+    async function loadWebsiteAppearance() {
+      if (!supabaseClient) return;
+      try {
+        const {data,error} = await supabaseClient.from("website_appearance").select("theme").eq("id",1).single();
+        if(error) throw error;
+        publishedTheme = allowedThemes.has(data.theme) ? data.theme : "classic";
+        if (!document.getElementById("appearance-dialog").open) paintTheme(publishedTheme);
+      } catch(e) { console.warn("Appearance unavailable",e.message); }
+    }
+    function setupAppearance() {
+      const dialog=document.getElementById("appearance-dialog"), select=document.getElementById("appearance-select"), status=document.getElementById("appearance-status"), save=document.getElementById("appearance-save");
+      document.getElementById("appearance-open").onclick=async()=>{
+        if(userRole!=="admin") return;
+        await loadWebsiteAppearance(); select.value=publishedTheme; status.textContent="Preview changes are visible only in this browser until applied."; dialog.showModal();
+      };
+      select.onchange=()=>paintTheme(select.value);
+      document.getElementById("appearance-reset").onclick=()=>{select.value="classic";paintTheme("classic");};
+      document.getElementById("appearance-close").onclick=()=>{if(!appearanceSaving)dialog.close();};
+      dialog.addEventListener("cancel",e=>{if(appearanceSaving)e.preventDefault();});
+      dialog.addEventListener("close",()=>paintTheme(publishedTheme));
+      save.onclick=async()=>{
+        if(userRole!=="admin"||appearanceSaving||!allowedThemes.has(select.value))return;
+        const choice=select.value; appearanceSaving=true; save.disabled=true; select.disabled=true; document.getElementById("appearance-reset").disabled=true;
+        try {
+          const {data,error}=await supabaseClient.from("website_appearance").update({theme:choice}).eq("id",1).select("theme").single();
+          if(error||data?.theme!==choice)throw error||new Error("Theme was not saved");
+          publishedTheme=choice;paintTheme(choice);status.textContent="Theme published. Other visitors will see it on refresh.";
+        }catch(e){status.textContent="Unable to publish: "+(e.message||"Unknown error");}
+        finally{appearanceSaving=false;save.disabled=false;select.disabled=false;document.getElementById("appearance-reset").disabled=false;}
+      };
+    }
+
     // BOOTSTRAP ON LOAD
     // -------------------------------------------------------------------------
     // CENTRALIZED EVENT DELEGATION & CSP HASH COMPUTATION
@@ -4029,6 +4094,7 @@
     // -------------------------------------------------------------------------
     window.addEventListener("DOMContentLoaded", async () => {
       setupDelegatedEventListeners();
+      setupAppearance();
       applyRoleVisibility();
       renderMemberActiveBarrelBanner();
       renderMemberPriorPicks();
