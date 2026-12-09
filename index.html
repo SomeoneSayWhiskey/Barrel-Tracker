@@ -769,7 +769,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <div class="glass-card rounded-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="font-display font-bold text-base text-stone-100">Club Admin Team Directory (Read-Only)</h3>
-          <select id="admin-status-filter" aria-label="Filter administrator status" class="bg-oak-950 border border-oak-700 rounded p-2 text-xs" onchange="renderAdminProfilesPortal()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><span id="admin-directory-count" class="text-xs font-mono text-stone-400">0 Live Profiles</span>
+          <select id="admin-status-filter" aria-label="Filter administrator status" class="bg-oak-950 border border-oak-700 rounded p-2 text-xs"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><span id="admin-directory-count" class="text-xs font-mono text-stone-400">0 Live Profiles</span>
         </div>
         <div id="admin-profiles-directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
@@ -4673,6 +4673,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         loadPaymentAssets(myProfile);
       }
 
+      renderAdminDirectory();
+    }
+
+    function renderAdminDirectory() {
+      const uid = supabaseSession?.user?.id || null;
       const allProfiles = Object.values(adminPaymentProfiles);
       const countEl = document.getElementById("admin-directory-count");
       if (countEl) countEl.textContent = `${allProfiles.filter(p=>p.isActive).length} Active / ${allProfiles.filter(p=>!p.isActive).length} Inactive`;
@@ -4686,7 +4691,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
 
       const filter=document.getElementById("admin-status-filter").value;
-      grid.innerHTML = allProfiles.filter(p=>filter==="all" || p.isActive===(filter==="active")).map(p => {
+      const visibleProfiles = allProfiles.filter(p=>filter==="all" || p.isActive===(filter==="active"));
+      if (!visibleProfiles.length) { grid.innerHTML = `<div class="col-span-full text-xs text-stone-400 p-4 text-center">No ${filter === "inactive" ? "inactive" : "active"} administrator profiles.</div>`; return; }
+      grid.innerHTML = visibleProfiles.map(p => {
         const isMe = uid && p.authUserId === uid;
         return `
           <div class="p-4 rounded-2xl bg-oak-950 border ${isMe ? "border-sky-500/50" : "border-oak-700"} space-y-2.5">
@@ -4711,6 +4718,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }).join("");
       grid.querySelectorAll("[data-admin-status-id]").forEach(btn=>btn.onclick=()=>changeAdminStatus(btn.dataset.adminStatusId,btn));
     }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("admin-status-filter").addEventListener("change", renderAdminDirectory);
+    });
 
     async function changeAdminStatus(id,button) {
       const p=Object.values(adminPaymentProfiles).find(x=>x.id===id);
