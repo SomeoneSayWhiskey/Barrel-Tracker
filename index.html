@@ -832,7 +832,7 @@
   <!-- MODAL 2: NEW SINGLE BARREL PICK                                         -->
   <!-- ======================================================================= -->
   <div id="new-barrel-modal" class="overflow-y-auto hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card rounded-2xl max-w-lg w-full p-6 space-y-4 border border-amber-500/30">
+    <div class="glass-card rounded-2xl max-w-3xl max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 border border-amber-500/30">
       <div class="flex items-center justify-between border-b border-oak-700 pb-3">
         <h3 class="font-display font-bold text-base text-amber-400">Create New Single Barrel Release</h3>
         <button type="button" data-action="close-new-barrel-modal" class="text-stone-400 hover:text-white cursor-pointer">
@@ -893,7 +893,7 @@
             <input id="nb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
         </div>
-        <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
+        <label>Barrel Status<select id="nb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option></select></label><div class="grid grid-cols-2 gap-3"><label>Producer Yield<input required id="nb-producer" type="number" min="0" step="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Sales Tax %<input required id="nb-tax" type="number" min="0" step="0.01" value="8.25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>First Bottle Shipping<input required id="nb-first" type="number" min="0" step="0.01" value="25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Additional Bottle Shipping<input required id="nb-additional" type="number" min="0" step="0.01" value="5" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Store Holdback<input required id="nb-store" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Artist Holdback<input required id="nb-artists" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Gift Holdback<input required id="nb-gifts" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Retailer Allocations</legend><div id="nb-splits"></div><p id="nb-remaining"></p></fieldset><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Coordinator Assignments</legend><div id="nb-coordinators"></div></fieldset><fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
 <label><input type="checkbox" id="nb-sticker"> Tater sticker available</label>
 <input type="file" id="nb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs">
 <img id="nb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
@@ -901,7 +901,7 @@
 <p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" data-action="close-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Launch Barrel Pick</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Create Barrel</button>
         </div>
       </form>
     </div>
@@ -2704,98 +2704,38 @@
     // -------------------------------------------------------------------------
     // NEW BARREL MODAL
     // -------------------------------------------------------------------------
+    let creatingBarrel=false;
     function openNewBarrelModal() {
-      resetSticker("nb");
-      document.getElementById("new-barrel-modal").classList.remove("hidden");
-      safeRefreshIcons();
+      const form=document.getElementById("new-barrel-form"); form.reset(); resetSticker("nb");
+      document.getElementById("nb-splits").innerHTML=RETAILERS.map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
+      document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
+      form.oninput=updateNewBarrelAllocation; updateNewBarrelAllocation();
+      document.getElementById("new-barrel-modal").classList.remove("hidden"); safeRefreshIcons();
     }
-
-    function closeNewBarrelModal() {
-      document.getElementById("new-barrel-modal").classList.add("hidden");
+    function updateNewBarrelAllocation(){
+      const el=k=>document.getElementById("nb-"+k), num=k=>Number(el(k).value); let remaining=num("btls")-num("store")-num("artists")-num("gifts");
+      RETAILERS.forEach((r,i)=>{const f=el("split-"+i); f.disabled=r===el("retailer").value; if(!f.disabled) remaining-=Number(f.value);});
+      RETAILERS.forEach((r,i)=>{if(r===el("retailer").value)el("split-"+i).value=remaining;});
+      el("remaining").textContent="Primary retailer allocation: "+remaining; return remaining;
     }
-
-    async function handleCreateNewBarrel(e) {
-      e.preventDefault();
-      const code = document.getElementById("nb-code").value.trim();
-      const name = document.getElementById("nb-name").value.trim();
-      const distillery = document.getElementById("nb-distillery").value.trim();
-      const specs = document.getElementById("nb-specs").value.trim();
-      const primaryRetailer = document.getElementById("nb-retailer").value;
-      const dropDate = document.getElementById("nb-date").value;
-      const btls = Number(document.getElementById("nb-btls").value) || 150;
-      const price = Number(document.getElementById("nb-price").value) || 0;
-      const ootOpen = document.getElementById("nb-oot-open").value;
-      const ootClose = document.getElementById("nb-oot-close").value;
-
-      let art; try { art=await stickerPayload("nb"); } catch(err) { showToast(err.message,"warning"); return; }
-      // Mark previous active barrels completed so only the newest barrel is active
-      barrelsStore.forEach(b => {
-        if (b.status === "active") b.status = "completed";
-      });
-
-      let newId = crypto.randomUUID ? crypto.randomUUID() : `barrel-${Date.now()}`;
-
-      if (supabaseClient && supabaseSession) {
-        await supabaseClient.from("barrels").update({ status: "completed" }).eq("status", "active");
-        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", primaryRetailer).single();
-        const { data: inserted, error } = await supabaseClient.from("barrels").insert({
-          ...art,
-          code,
-          name,
-          distillery,
-          specs,
-          drop_date: dropDate || null,
-          primary_retailer_id: rRow.id,
-          retail_cost: price,
-          tax_rate_pct: 8.25,
-          shipping_fee_first_bottle: 25,
-          shipping_fee_additional_bottle: 5,
-          bottles_per_producer: btls,
-          bottles_per_retailer: btls,
-          oot_window_open: ootOpen ? new Date(ootOpen).toISOString() : null,
-          oot_window_close: ootClose ? new Date(ootClose).toISOString() : null,
-          status: "active"
-        }).select("id").single();
-
-        if (error) {
-          showToast(`Create barrel error: ${error.message}`, "warning");
-          return;
-        }
-        newId = inserted.id;
-      }
-
-      const newBarrel = {
-        id: newId,
-        hasSticker:art.has_sticker, stickerImageUrl:art.sticker_image_url,
-        code,
-        name,
-        distillery,
-        specs,
-        dropDate,
-        status: "active",
-        primaryRetailer,
-        retailCost: price,
-        taxRate: 8.25,
-        shipFirstFee: 25,
-        shipAddlFee: 5,
-        producerBottles: btls,
-        retailerBottles: btls,
-        holdbacks: { store: 0, artists: 0, gifts: 0 },
-        ootWindowOpen: ootOpen,
-        ootWindowClose: ootClose,
-        splits: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 },
-        coordinators: {},
-        adminRequests: ADMIN_ROSTER.map(n => ({ name: n, qty: 0 })),
-        pickerRequests: [],
-        ootRequests: []
-      };
-
-      barrelsStore.unshift(newBarrel);
-      activeBarrelId = newBarrel.id;
-      ootRequests = [];
-      closeNewBarrelModal();
-      loadBarrelIntoUI();
-      showToast(`Launched new active barrel: ${name}!`, "success");
+    function closeNewBarrelModal(){if(!creatingBarrel)document.getElementById("new-barrel-modal").classList.add("hidden");}
+    async function handleCreateNewBarrel(e){
+      e.preventDefault(); if(creatingBarrel)return;
+      const el=k=>document.getElementById("nb-"+k), val=k=>el(k).value.trim(), num=k=>Number(val(k));
+      if(userRole!=="admin"||!supabaseClient||!supabaseSession){showToast("Administrator login required","warning");return;}
+      if(updateNewBarrelAllocation()<0||num("producer")<num("btls")){showToast("Check yield and allocations","warning");return;}
+      if(val("status")==="active"&&barrelsStore.some(b=>b.status==="active")){showToast("Complete the existing active barrel first","warning");return;}
+      creatingBarrel=true; const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true; let saved=false;
+      try{
+        const {data:rows,error:re}=await supabaseClient.from("retailers").select("id,name");if(re)throw re;
+        const primary=rows.find(r=>r.name===val("retailer"));if(!primary)throw new Error("Primary retailer missing");
+        const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
+        COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
+        const art=await stickerPayload("nb");
+        const p={...art,code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const {data:id,error}=await supabaseClient.rpc("create_configured_barrel",{p,splits,coordinators});if(error)throw error;saved=true;
+        document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
+      }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
     }
 
     // -------------------------------------------------------------------------
