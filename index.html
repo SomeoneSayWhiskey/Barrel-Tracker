@@ -578,7 +578,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <thead>
               <tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
                 <th class="py-2.5 px-3">Code &amp; Pick Name</th>
-                <th class="py-2.5 px-3">Distillery &amp; Specs</th>
+                <th class="py-2.5 px-3">Producer / Product / Age &amp; Proof</th>
                 <th class="py-2.5 px-3">Drop &amp; Host</th>
                 <th class="py-2.5 px-3 text-right">Pricing</th>
                 <th class="py-2.5 px-3">Store Inventory (G&amp;G / Lib / Beth / Apo)</th>
@@ -892,12 +892,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-stone-400 mb-1">Distillery *</label>
+            <label class="block text-stone-400 mb-1">Producer / Distillery *</label>
             <input id="nb-distillery" type="text" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
-            <label class="block text-stone-400 mb-1">Age / Proof Specs *</label>
-            <input id="nb-specs" type="text" required placeholder="9 Years • 110 Proof" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <label class="block text-stone-400">Product Name<input id="nb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="nb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="nb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="nb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="nb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="nb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-3">
@@ -964,12 +963,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-stone-400 mb-1">Distillery *</label>
+            <label class="block text-stone-400 mb-1">Producer / Distillery *</label>
             <input id="eb-distillery" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
-            <label class="block text-stone-400 mb-1">Age / Proof Specs *</label>
-            <input id="eb-specs" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <label class="block text-stone-400">Product Name<input id="eb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="eb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="eb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="eb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="eb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="eb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Release Status</label>
@@ -1705,6 +1703,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             name: b.name,
             distillery: b.distillery,
             specs: b.specs,
+            product_name:b.product_name||"", proof:b.proof??null, age_statement:b.age_statement||"unknown", age_years:b.age_years??null, age_months:b.age_months??null,
             hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
             dropDate: b.drop_date || "",
             status: b.status || "active",
@@ -1891,7 +1890,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const artwork = stickerMarkup(b);
         artworkPanel.innerHTML = `<div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Tater Sticker</div>${artwork || '<p class="text-xs text-stone-400 mt-2">No artwork uploaded</p>'}<button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${escapeHTML(b.id)}" class="block mx-auto mt-2 px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-xs cursor-pointer">${artwork ? 'Manage Tater Sticker' : 'Upload Tater Sticker'}</button>`;
       }
-      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${b.specs} • Host: ${b.primaryRetailer}`;
+      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${barrelDetails(b)} • Host: ${b.primaryRetailer}`;
       document.getElementById("inp-primary-retailer").value = b.primaryRetailer;
       document.getElementById("inp-drop-date").value = b.dropDate || "";
       document.getElementById("inp-producer-btls").value = b.producerBottles;
@@ -1953,7 +1952,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const b = getActiveBarrel();
       if (!b) return;
       b.primaryRetailer = storeName;
-      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${b.specs} • Host: ${b.primaryRetailer}`;
+      document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${barrelDetails(b)} • Host: ${b.primaryRetailer}`;
       recalculateAll();
     }
 
@@ -2351,7 +2350,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </td>
             <td class="py-3 px-3">
               <div class="text-stone-200">${escapeHTML(b.distillery)}</div>
-              <div class="text-[11px] text-stone-400">${escapeHTML(b.specs)}</div>
+              <div class="text-[11px] text-stone-400">${escapeHTML(barrelDetails(b))}</div>
             </td>
             <td class="py-3 px-3">
               <div class="text-stone-200">${escapeHTML(b.dropDate || "TBD")}</div>
@@ -2577,6 +2576,20 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
       return {has_sticker:document.getElementById(prefix+"-sticker").checked || !!file,sticker_image_url:url};
     }
+    function structuredBarrelFields(prefix) {
+      const val=k=>document.getElementById(prefix+"-"+k).value.trim();
+      const num=k=>val(k)===""?null:Number(val(k));
+      const age_statement=val("age-statement"), age_years=num("age-years"), age_months=num("age-months"), proof=num("proof");
+      if(proof!==null&&(!Number.isFinite(proof)||proof<=0||proof>200)) throw new Error("Proof must be greater than 0 and no more than 200.");
+      if(age_statement==="stated" ? ((age_years===null&&age_months===null)||(age_years!==null&&(!Number.isInteger(age_years)||age_years<0||age_years>2147483647))||(age_months!==null&&(!Number.isInteger(age_months)||age_months<0||age_months>11))) : (age_years!==null||age_months!==null)) throw new Error("Enter a valid stated age, or clear years and months for Unknown/NAS.");
+      return {product_name:val("product"),proof,age_statement,age_years,age_months};
+    }
+    function barrelDetails(b) {
+      const age=b.age_statement==="nas"?"NAS":b.age_statement==="stated"?[b.age_years==null?"":`${b.age_years} yr`,b.age_months==null?"":`${b.age_months} mo`].filter(Boolean).join(" "):"";
+      const parts=[b.product_name,age,b.proof==null?"":`${b.proof} proof`].filter(Boolean);
+      if(b.specs && (b.age_statement==="unknown" || b.proof==null)) parts.push(b.specs);
+      return parts.join(" • ") || "Specifications not provided";
+    }
     function openEditBarrelModal(barrelId) {
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
@@ -2585,7 +2598,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-code").value = b.code;
       document.getElementById("eb-name").value = b.name;
       document.getElementById("eb-distillery").value = b.distillery;
-      document.getElementById("eb-specs").value = b.specs;
+      document.getElementById("eb-specs").value = b.specs||"";
+      for(const [field,key] of Object.entries({product:"product_name",proof:"proof","age-statement":"age_statement","age-years":"age_years","age-months":"age_months"})) document.getElementById("eb-"+field).value=b[key]??(field==="age-statement"?"unknown":"");
       document.getElementById("eb-tasting-notes").value=b.tastingNotes||"";
       document.getElementById("eb-other-notes").value=b.otherNotes||"";
       document.getElementById("eb-status").value = b.status;
@@ -2635,6 +2649,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
 
+      let structured; try { structured=structuredBarrelFields("eb"); } catch(err) { showToast(err.message,"warning"); return; }
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
       const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
@@ -2644,6 +2659,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       b.name = document.getElementById("eb-name").value.trim();
       b.distillery = document.getElementById("eb-distillery").value.trim();
       b.specs = document.getElementById("eb-specs").value.trim();
+      Object.assign(b,structured);
       b.status = newStatus;
       b.dropDate = document.getElementById("eb-drop-date").value;
       b.primaryRetailer = document.getElementById("eb-primary-retailer").value;
@@ -2669,7 +2685,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
         const { error } = await supabaseClient.from("barrels").update({
-          ...art, ...notes,
+          ...art, ...notes, ...structured,
           code: b.code,
           name: b.name,
           distillery: b.distillery,
@@ -2723,12 +2739,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No barrels to export.", "warning");
         return;
       }
-      const headers = ["Code", "Name", "Distillery", "Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis"];
+      const headers = ["Code", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis"];
       const rows = barrelsStore.map(b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
         return [
-          b.code, b.name, b.distillery, b.specs, b.status, b.dropDate, b.primaryRetailer,
+          b.code, b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.specs, b.status, b.dropDate, b.primaryRetailer,
           Number(b.retailCost).toFixed(2), m.taxedPrice.toFixed(2), b.retailerBottles,
           ...RETAILERS.map(r => inv.stock?.[r] ?? ""), inv.total ?? "", inv.label
         ].map(v => sanitizeCSVCell(v)).join(",");
@@ -2774,8 +2790,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const primary=rows.find(r=>r.name===val("retailer"));if(!primary)throw new Error("Primary retailer missing");
         const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
         COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
+        const structured=structuredBarrelFields("nb");
         const art=await stickerPayload("nb");
-        const p={...art,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const p={...art,...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
         const {data:id,error}=await supabaseClient.rpc("create_configured_barrel",{p,splits,coordinators});if(error)throw error;saved=true;
         document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
@@ -3451,7 +3468,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                   <div>
                     <div class="font-mono text-[10px] text-amber-400">${escapeHTML(b.code)} • ${escapeHTML((b.status || "").toUpperCase())}</div>
                     <div class="font-bold text-sm text-stone-100">${escapeHTML(b.name)}</div>${stickerMarkup(b)}
-                    <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)}</div>
+                    <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))}</div>
                   </div>
                   <div class="sm:text-right">
                     <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Allocation</div>
@@ -3554,14 +3571,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const b=barrelsStore.find(x=>x.id===id); if(!b|| (edit&&userRole!=="admin"))return;
       const d=document.getElementById("release-info-dialog"), body=document.getElementById("release-info-body");
       document.getElementById("release-info-title").textContent=b.name+" ("+b.code+")";
-      body.innerHTML=`<p class="text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.status)} • ${escapeHTML(b.primaryRetailer)}</p>`+(edit?`<form id="release-notes-only-form" class="space-y-3"><p class="text-xs text-stone-400">Both fields are member-facing.</p><label class="block">Tasting Notes<textarea id="rn-tasting" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><label class="block">Other Notes<textarea id="rn-other" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><button type="submit" class="bg-amber-500 text-oak-950 rounded px-4 py-2 font-bold">Save Notes</button></form>`:releaseNotesMarkup(b)||'<p class="text-stone-400">No release notes entered.</p>');
+      body.innerHTML=`<p class="text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))} • ${escapeHTML(b.status)} • ${escapeHTML(b.primaryRetailer)}</p>`+(edit?`<form id="release-notes-only-form" class="space-y-3"><p class="text-xs text-stone-400">Both fields are member-facing.</p><label class="block">Tasting Notes<textarea id="rn-tasting" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><label class="block">Other Notes<textarea id="rn-other" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><button type="submit" class="bg-amber-500 text-oak-950 rounded px-4 py-2 font-bold">Save Notes</button></form>`:releaseNotesMarkup(b)||'<p class="text-stone-400">No release notes entered.</p>');
       if(edit){document.getElementById("rn-tasting").value=b.tastingNotes||"";document.getElementById("rn-other").value=b.otherNotes||"";document.getElementById("release-notes-only-form").onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const notes={tasting_notes:document.getElementById("rn-tasting").value.trim(),other_notes:document.getElementById("rn-other").value.trim()};const {data,error}=await supabaseClient.from("barrels").update(notes).eq("id",id).select("id,tasting_notes,other_notes").single();if(error||!data)throw error||new Error("Save not confirmed");b.tastingNotes=data.tasting_notes;b.otherNotes=data.other_notes;d.close();loadBarrelIntoUI();showToast("Release notes saved","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}};}
       d.showModal();
     }
     function renderMemberActiveBarrelBanner(){
       const releases=openMemberReleases(), banner=document.getElementById("member-active-barrel-banner"), list=document.getElementById("mem-releases");
       const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
-      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${adminPreview?` <span class="text-xs text-amber-400">${escapeHTML(b.status)}</span>`:""}${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
+      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${adminPreview?` <span class="text-xs text-amber-400">${escapeHTML(b.status)}</span>`:""}${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
       list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (max ${b.maxBottles||1})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" max="${b.maxBottles||1}" step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
       document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
