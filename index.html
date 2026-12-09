@@ -1043,6 +1043,19 @@
   <!-- ======================================================================= -->
   <!-- APPLICATION JAVASCRIPT (NO INLINE HANDLERS; CSP HASH ENFORCED)          -->
   <!-- ======================================================================= -->
+  <div id="password-link-modal" hidden style="position:fixed;inset:0;z-index:9999;background:#0c0a09;color:#f5f5f4;overflow:auto;padding:24px" role="dialog" aria-modal="true" aria-labelledby="password-link-title">
+    <div class="glass-card rounded-2xl max-w-md mx-auto mt-12 p-6 space-y-4 border border-amber-500/30">
+      <p class="font-display text-amber-400 font-bold">SOMEONE SAY WHISKEY?</p>
+      <h2 id="password-link-title" class="text-xl font-bold">Create or reset password</h2>
+      <p id="password-link-status" role="status" class="text-sm text-stone-300">Validating your email link…</p>
+      <form id="password-link-form" hidden class="space-y-4">
+        <label class="block text-sm">New password (at least 12 characters)<input id="password-new" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
+        <label class="block text-sm">Confirm password<input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
+        <button type="submit" class="w-full rounded-xl bg-amber-500 text-black font-bold p-3">Save password</button>
+      </form>
+      <button id="password-link-exit" type="button" class="text-amber-400 text-sm">Return to sign in</button>
+    </div>
+  </div>
   <script id="app-main-script">
     if (window.tailwind) {
       window.tailwind.config = {
@@ -3797,6 +3810,59 @@
     }
 
     // -------------------------------------------------------------------------
+    // Dedicated, non-persistent client for email invitation/recovery links.
+    async function handlePasswordEmailLink() {
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      const type = hash.get("type") || query.get("type");
+      if (!(["invite", "recovery"].includes(type) || hash.has("access_token") || hash.has("error") || query.has("error") || query.has("token_hash"))) return false;
+      const modal = document.getElementById("password-link-modal");
+      const status = document.getElementById("password-link-status");
+      const form = document.getElementById("password-link-form");
+      modal.hidden = false;
+      history.replaceState(null, "", location.pathname);
+      let client;
+      let busy = false;
+      document.getElementById("password-link-exit").onclick = async () => {
+        if (busy) return;
+        if (client) await client.auth.signOut({scope:"local"});
+        modal.hidden = true;
+        initSupabaseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        await syncAllFromSupabase();
+        openSupabaseAuthModal();
+      };
+      try {
+        if (hash.has("error") || query.has("error") || !["invite", "recovery"].includes(type)) throw Error("Invalid or expired link. Request a new email.");
+        client = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_password_link"}});
+        const result = query.has("token_hash")
+          ? await client.auth.verifyOtp({token_hash:query.get("token_hash"),type})
+          : await client.auth.setSession({access_token:hash.get("access_token") || "",refresh_token:hash.get("refresh_token") || ""});
+        if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
+        const verified = await client.auth.getUser();
+        if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
+        status.textContent = "Account: " + verified.data.user.email;
+        form.hidden = false;
+        form.onsubmit = async e => {
+          e.preventDefault();
+          if (busy) return;
+          const password = document.getElementById("password-new").value;
+          if (password.length < 12 || password !== document.getElementById("password-confirm").value) { status.textContent = "Use at least 12 characters and matching passwords."; return; }
+          busy = true;
+          form.querySelector("button").disabled = true;
+          try {
+            const {error} = await client.auth.updateUser({password});
+            if (error) throw error;
+            form.reset(); form.hidden = true;
+            await client.auth.signOut({scope:"local"});
+            status.textContent = "Password saved. Return to sign in using your new password.";
+          } catch (error) { status.textContent = error.message || "Password could not be saved."; }
+          finally { busy = false; form.querySelector("button").disabled = false; }
+        };
+      } catch (error) { status.textContent = error.message || "Unable to validate link."; }
+      return true;
+    }
+
     // BOOTSTRAP ON LOAD
     // -------------------------------------------------------------------------
     // CENTRALIZED EVENT DELEGATION & CSP HASH COMPUTATION
@@ -3957,6 +4023,59 @@
     }
 
     // -------------------------------------------------------------------------
+    // Dedicated, non-persistent client for email invitation/recovery links.
+    async function handlePasswordEmailLink() {
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      const type = hash.get("type") || query.get("type");
+      if (!(["invite", "recovery"].includes(type) || hash.has("access_token") || hash.has("error") || query.has("error") || query.has("token_hash"))) return false;
+      const modal = document.getElementById("password-link-modal");
+      const status = document.getElementById("password-link-status");
+      const form = document.getElementById("password-link-form");
+      modal.hidden = false;
+      history.replaceState(null, "", location.pathname);
+      let client;
+      let busy = false;
+      document.getElementById("password-link-exit").onclick = async () => {
+        if (busy) return;
+        if (client) await client.auth.signOut({scope:"local"});
+        modal.hidden = true;
+        initSupabaseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        await syncAllFromSupabase();
+        openSupabaseAuthModal();
+      };
+      try {
+        if (hash.has("error") || query.has("error") || !["invite", "recovery"].includes(type)) throw Error("Invalid or expired link. Request a new email.");
+        client = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_password_link"}});
+        const result = query.has("token_hash")
+          ? await client.auth.verifyOtp({token_hash:query.get("token_hash"),type})
+          : await client.auth.setSession({access_token:hash.get("access_token") || "",refresh_token:hash.get("refresh_token") || ""});
+        if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
+        const verified = await client.auth.getUser();
+        if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
+        status.textContent = "Account: " + verified.data.user.email;
+        form.hidden = false;
+        form.onsubmit = async e => {
+          e.preventDefault();
+          if (busy) return;
+          const password = document.getElementById("password-new").value;
+          if (password.length < 12 || password !== document.getElementById("password-confirm").value) { status.textContent = "Use at least 12 characters and matching passwords."; return; }
+          busy = true;
+          form.querySelector("button").disabled = true;
+          try {
+            const {error} = await client.auth.updateUser({password});
+            if (error) throw error;
+            form.reset(); form.hidden = true;
+            await client.auth.signOut({scope:"local"});
+            status.textContent = "Password saved. Return to sign in using your new password.";
+          } catch (error) { status.textContent = error.message || "Password could not be saved."; }
+          finally { busy = false; form.querySelector("button").disabled = false; }
+        };
+      } catch (error) { status.textContent = error.message || "Unable to validate link."; }
+      return true;
+    }
+
     // BOOTSTRAP ON LOAD
     // -------------------------------------------------------------------------
     window.addEventListener("DOMContentLoaded", async () => {
@@ -3967,6 +4086,7 @@
       updateMemberFormEstimate();
       safeRefreshIcons();
 
+      if (await handlePasswordEmailLink()) return;
       const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
       const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
       if (savedUrl && savedKey) {
