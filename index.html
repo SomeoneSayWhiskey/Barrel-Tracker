@@ -157,6 +157,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </button>
           </nav>
 
+          <button id="distillery-open" type="button" onclick="openDistilleryDirectory()" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
           <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
 <!-- Signed-In Admin Selector -->
           <div id="active-admin-wrapper" class="hidden flex items-center gap-1.5 bg-oak-900 border border-oak-700 rounded-xl px-2.5 py-1.5">
@@ -873,8 +874,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 <fieldset class="space-y-2 border border-oak-700 rounded-xl p-3"><legend class="text-amber-400 font-bold">Release information (member-facing)</legend><label class="block text-stone-400" for="nb-tasting-notes">Tasting Notes (optional)</label><textarea id="nb-tasting-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea><label class="block text-stone-400" for="nb-other-notes">Other Notes (optional)</label><textarea id="nb-other-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea></fieldset>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-stone-400 mb-1">Barrel Code *</label>
-            <input id="nb-code" type="text" required placeholder="e.g. RR-2026-A" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 font-mono">
+            <label class="block text-stone-400 mb-1">SSW Barrel Code (automatic)</label>
+            <input id="nb-code" type="text" readonly placeholder="Assigned on save" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 font-mono">
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Primary Host Store *</label>
@@ -893,7 +894,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-stone-400 mb-1">Producer / Distillery *</label>
-            <input id="nb-distillery" type="text" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <input id="nb-distillery" type="text" list="nb-distillery-list" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><datalist id="nb-distillery-list"></datalist><label class="block text-stone-400 mt-2 mb-1">Original Distillery Barrel Number (optional)</label><input id="nb-original-number" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400">Product Name<input id="nb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="nb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="nb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="nb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="nb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="nb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
@@ -902,7 +903,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="grid grid-cols-3 gap-3">
           <div>
             <label class="block text-stone-400 mb-1">Drop Date</label>
-            <input id="nb-date" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <input id="nb-date" type="date" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Retailer Yield (Btls)</label>
@@ -953,8 +954,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <input id="eb-id" type="hidden">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-stone-400 mb-1">Barrel Code *</label>
-            <input id="eb-code" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+            <label class="block text-stone-400 mb-1">SSW Barrel Code (automatic)</label>
+            <input id="eb-code" type="text" readonly class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
           </div>
           <div class="sm:col-span-2">
             <label class="block text-stone-400 mb-1">Pick Name *</label>
@@ -964,7 +965,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-stone-400 mb-1">Producer / Distillery *</label>
-            <input id="eb-distillery" type="text" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <input id="eb-distillery" type="text" list="eb-distillery-list" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><datalist id="eb-distillery-list"></datalist><label class="block text-stone-400 mt-2 mb-1">Original Distillery Barrel Number (optional)</label><input id="eb-original-number" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400">Product Name<input id="eb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="eb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="eb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="eb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="eb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="eb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
@@ -1702,6 +1703,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             code: b.code,
             name: b.name,
             distillery: b.distillery,
+            distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
             specs: b.specs,
             product_name:b.product_name||"", proof:b.proof??null, age_statement:b.age_statement||"unknown", age_years:b.age_years??null, age_months:b.age_months??null,
             hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
@@ -2590,14 +2592,16 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if(b.specs && (b.age_statement==="unknown" || b.proof==null)) parts.push(b.specs);
       return parts.join(" • ") || "Specifications not provided";
     }
-    function openEditBarrelModal(barrelId) {
+    async function openEditBarrelModal(barrelId) {
+      try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
       resetSticker("eb",b);
       document.getElementById("eb-id").value = b.id;
       document.getElementById("eb-code").value = b.code;
       document.getElementById("eb-name").value = b.name;
-      document.getElementById("eb-distillery").value = b.distillery;
+      document.getElementById("eb-distillery").value = distilleryDirectory.find(d=>d.id===b.distilleryId)?.name||b.distillery;
+      document.getElementById("eb-original-number").value=b.originalBarrelNumber||"";
       document.getElementById("eb-specs").value = b.specs||"";
       for(const [field,key] of Object.entries({product:"product_name",proof:"proof","age-statement":"age_statement","age-years":"age_years","age-months":"age_months"})) document.getElementById("eb-"+field).value=b[key]??(field==="age-statement"?"unknown":"");
       document.getElementById("eb-tasting-notes").value=b.tastingNotes||"";
@@ -2649,7 +2653,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
 
-      let structured; try { structured=structuredBarrelFields("eb"); } catch(err) { showToast(err.message,"warning"); return; }
+      let structured; try { structured=structuredBarrelFields("eb"); const d=resolveDistillery(document.getElementById("eb-distillery").value); structured.distillery_id=d.id; structured.original_barrel_number=document.getElementById("eb-original-number").value.trim(); } catch(err) { showToast(err.message,"warning"); return; }
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
       const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
@@ -2657,7 +2661,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
       b.code = document.getElementById("eb-code").value.trim();
       b.name = document.getElementById("eb-name").value.trim();
-      b.distillery = document.getElementById("eb-distillery").value.trim();
+      b.distillery = resolveDistillery(document.getElementById("eb-distillery").value).name;
+      b.distilleryId=structured.distillery_id; b.originalBarrelNumber=structured.original_barrel_number;
       b.specs = document.getElementById("eb-specs").value.trim();
       Object.assign(b,structured);
       b.status = newStatus;
@@ -2739,12 +2744,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No barrels to export.", "warning");
         return;
       }
-      const headers = ["Code", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis"];
+      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis"];
       const rows = barrelsStore.map(b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
         return [
-          b.code, b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.specs, b.status, b.dropDate, b.primaryRetailer,
+          b.code, b.originalBarrelNumber||"", b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.specs, b.status, b.dropDate, b.primaryRetailer,
           Number(b.retailCost).toFixed(2), m.taxedPrice.toFixed(2), b.retailerBottles,
           ...RETAILERS.map(r => inv.stock?.[r] ?? ""), inv.total ?? "", inv.label
         ].map(v => sanitizeCSVCell(v)).join(",");
@@ -2763,7 +2768,26 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // NEW BARREL MODAL
     // -------------------------------------------------------------------------
     let creatingBarrel=false;
-    function openNewBarrelModal() {
+    let distilleryDirectory=[];
+    async function loadDistilleryDirectory(){
+      if(userRole!=="admin"||!supabaseSession) throw new Error("Administrator login required");
+      const {data,error}=await supabaseClient.from("distilleries").select("id,name,abbreviation").order("name"); if(error)throw error;
+      distilleryDirectory=data||[];
+      for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-distillery-list").innerHTML=distilleryDirectory.map(d=>`<option value="${escapeHTML(d.name)}">${escapeHTML(d.abbreviation)}</option>`).join("");
+    }
+    function resolveDistillery(name){const d=distilleryDirectory.find(d=>d.name.toLowerCase()===name.trim().toLowerCase());if(!d)throw new Error("Select a registered distillery from the list");return d;}
+    async function openDistilleryDirectory(){
+      try{await loadDistilleryDirectory();}catch(err){showToast(err.message,"warning");return;}
+      let dialog=document.getElementById("distillery-directory-dialog");
+      if(!dialog){dialog=document.createElement("dialog");dialog.id="distillery-directory-dialog";dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-lg max-h-[85vh] overflow-auto";document.body.append(dialog);}
+      dialog.innerHTML=`<div class="flex justify-between items-center"><h2 class="text-lg font-bold text-amber-400">Manage Distilleries</h2><button type="button" id="distillery-close">Close</button></div><p class="text-xs text-stone-400 my-2">Abbreviations are permanent. Existing barrel codes are not changed.</p><form id="distillery-add" class="space-y-2"><input name="name" required placeholder="Distillery name" class="w-full bg-oak-950 border border-oak-700 rounded p-2"><input name="abbreviation" required minlength="2" maxlength="5" pattern="[A-Za-z0-9]{2,5}" placeholder="Code (2–5 characters)" class="w-full bg-oak-950 border border-oak-700 rounded p-2"><button class="bg-amber-500 text-black rounded p-2" type="submit">Add Distillery</button></form><div class="mt-4 space-y-2">${distilleryDirectory.map(d=>`<form class="distillery-rename flex gap-2 items-center" data-id="${escapeHTML(d.id)}"><span class="font-mono w-16">${escapeHTML(d.abbreviation)}</span><input name="name" required value="${escapeHTML(d.name)}" class="min-w-0 flex-1 bg-oak-950 border border-oak-700 rounded p-2"><button type="submit" class="text-amber-400">Save</button></form>`).join("")}</div>`;
+      dialog.querySelector("#distillery-close").onclick=()=>dialog.close();
+      dialog.querySelector("#distillery-add").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,btn=f.querySelector("button");btn.disabled=true;try{const {error}=await supabaseClient.from("distilleries").insert({name:f.elements.name.value.trim(),abbreviation:f.elements.abbreviation.value.trim().toUpperCase()});if(error)throw error;await openDistilleryDirectory();showToast("Distillery added","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}};
+      dialog.querySelectorAll(".distillery-rename").forEach(f=>f.onsubmit=async e=>{e.preventDefault();const btn=f.querySelector("button");btn.disabled=true;try{const {error}=await supabaseClient.from("distilleries").update({name:f.elements.name.value.trim()}).eq("id",f.dataset.id).select("id").single();if(error)throw error;await openDistilleryDirectory();showToast("Distillery updated","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}});
+      if(!dialog.open)dialog.showModal();
+    }
+    async function openNewBarrelModal() {
+      try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
       const form=document.getElementById("new-barrel-form"); form.reset(); resetSticker("nb");
       document.getElementById("nb-splits").innerHTML=RETAILERS.map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
       document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
@@ -2791,8 +2815,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
         COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
         const structured=structuredBarrelFields("nb");
+        const d=resolveDistillery(val("distillery")); structured.distillery_id=d.id; structured.original_barrel_number=val("original-number");
         const art=await stickerPayload("nb");
-        const p={...art,...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const p={...art,...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:num("limit"),code:"",name:val("name"),distillery:d.name,specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
         const {data:id,error}=await supabaseClient.rpc("create_configured_barrel",{p,splits,coordinators});if(error)throw error;saved=true;
         document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
