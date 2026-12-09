@@ -740,15 +740,23 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Venmo Handle</label>
+            <label class="block text-xs mb-1"><input type="checkbox" id="prof-venmo-enabled"> Accept Venmo</label>
             <input id="prof-venmo" type="text" placeholder="@handle" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400 mb-1">PayPal Handle / Email</label>
+            <label class="block text-xs mb-1"><input type="checkbox" id="prof-paypal-enabled"> Accept PayPal</label>
             <input id="prof-paypal" type="text" placeholder="@paypal" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Zelle Phone / Email</label>
+            <label class="block text-xs mb-1"><input type="checkbox" id="prof-zelle-enabled"> Accept Zelle</label>
             <input id="prof-zelle" type="text" placeholder="phone or email" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+          </div>
+          <div>
+            <label class="block text-stone-400 mb-1">Cash App $Cashtag</label>
+            <label class="block text-xs mb-1"><input type="checkbox" id="prof-cash-app-enabled"> Accept Cash App</label>
+            <input id="prof-cash-app" type="text" placeholder="$Cashtag" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
           </div>
         </div>
         <div class="flex justify-end">
@@ -1508,9 +1516,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             authUserId: p.auth_user_id,
             fullName: p.full_name,
             email: p.email || "",
+            venmoEnabled: p.venmo_enabled === true,
             venmo: p.venmo_handle || "",
+            paypalEnabled: p.paypal_enabled === true,
             paypal: p.paypal_handle || "",
+            zelleEnabled: p.zelle_enabled === true,
             zelle: p.zelle_contact || "",
+            cashApp: p.cash_app_handle || "",
+            cashAppEnabled: p.cash_app_enabled === true,
             updatedAt: p.updated_at ? new Date(p.updated_at).toLocaleDateString() : "—"
           };
         });
@@ -3358,8 +3371,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         document.getElementById("prof-full-name").value = myProfile.fullName || "";
         document.getElementById("prof-email").value = myProfile.email || "";
         document.getElementById("prof-venmo").value = myProfile.venmo || "";
+        document.getElementById("prof-venmo-enabled").checked = myProfile.venmoEnabled;
         document.getElementById("prof-paypal").value = myProfile.paypal || "";
+        document.getElementById("prof-paypal-enabled").checked = myProfile.paypalEnabled;
         document.getElementById("prof-zelle").value = myProfile.zelle || "";
+        document.getElementById("prof-zelle-enabled").checked = myProfile.zelleEnabled;
+        document.getElementById("prof-cash-app").value = myProfile.cashApp || "";
+        document.getElementById("prof-cash-app-enabled").checked = myProfile.cashAppEnabled;
       }
 
       const allProfiles = Object.values(adminPaymentProfiles);
@@ -3387,9 +3405,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </div>
             <div class="p-3 rounded-xl bg-oak-900/90 border border-oak-800 space-y-1 text-xs font-mono">
               <div class="flex justify-between gap-2"><span class="text-stone-400">Email:</span><span class="text-sky-300 truncate">${escapeHTML(p.email || "—")}</span></div>
-              <div class="flex justify-between gap-2"><span class="text-stone-400">Venmo:</span><span class="text-amber-300 truncate">${escapeHTML(p.venmo || "—")}</span></div>
-              <div class="flex justify-between gap-2"><span class="text-stone-400">PayPal:</span><span class="text-stone-200 truncate">${escapeHTML(p.paypal || "—")}</span></div>
-              <div class="flex justify-between gap-2"><span class="text-stone-400">Zelle:</span><span class="text-stone-200 truncate">${escapeHTML(p.zelle || "—")}</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">Venmo:</span><span class="text-amber-300 truncate">${escapeHTML(p.venmo || "—")} (${p.venmoEnabled ? "Enabled" : "Disabled"})</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">PayPal:</span><span class="text-stone-200 truncate">${escapeHTML(p.paypal || "—")} (${p.paypalEnabled ? "Enabled" : "Disabled"})</span></div>
+              <div class="flex justify-between gap-2"><span class="text-stone-400">Zelle:</span><span class="text-stone-200 truncate">${escapeHTML(p.zelle || "—")} (${p.zelleEnabled ? "Enabled" : "Disabled"})</span></div>
+              <div class="flex justify-between gap-2"><span>Cash App:</span><span>${escapeHTML(p.cashApp || "—")} (${p.cashAppEnabled ? "Enabled" : "Disabled"})</span></div>
             </div>
           </div>
         `;
@@ -3408,6 +3427,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const paypal = document.getElementById("prof-paypal").value.trim();
       const zelle = document.getElementById("prof-zelle").value.trim();
 
+      if (["venmo","paypal","zelle","cash-app"].some(k => document.getElementById("prof-"+k+"-enabled").checked && !document.getElementById("prof-"+k).value.trim())) { showToast("Enter payment details for each enabled method.", "warning"); return; }
       if (!fullName || !email) {
         showToast("Display Name and Email are required.", "warning");
         return;
@@ -3419,8 +3439,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           full_name: fullName,
           email,
           venmo_handle: venmo,
+          venmo_enabled: document.getElementById("prof-venmo-enabled").checked,
           paypal_handle: paypal,
+          paypal_enabled: document.getElementById("prof-paypal-enabled").checked,
           zelle_contact: zelle,
+          cash_app_handle: document.getElementById("prof-cash-app").value.trim(),
+          cash_app_enabled: document.getElementById("prof-cash-app-enabled").checked,
+          zelle_enabled: document.getElementById("prof-zelle-enabled").checked,
           updated_at: new Date().toISOString()
         })
         .eq("auth_user_id", uid);
