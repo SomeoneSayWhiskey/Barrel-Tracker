@@ -617,6 +617,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </button>
         </div>
 
+        <label class="block text-xs text-stone-300">Search order reference<input id="oot-reference-search" type="search" placeholder="SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
         <div class="flex flex-wrap items-center gap-3 bg-oak-900 rounded-xl p-3 text-xs">
           <span id="oot-bulk-count" aria-live="polite">0 selected</span>
           <label for="oot-bulk-status">Bulk shipment status</label>
@@ -682,7 +683,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <input id="hist-search-input" type="text" placeholder="Search Email, FB Name, Phone, Barrel..."
+          <input id="hist-search-input" type="text" placeholder="Search Order Reference, Email, FB Name, Phone, Barrel..."
             class="bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           <div class="flex items-center gap-2">
             <span class="text-stone-400 shrink-0">From:</span>
@@ -1666,6 +1667,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               ootByBarrel[o.barrel_id].push({
                 id: o.id,
                 combinedOrderId:o.combined_order_id,
+                orderReference:o.order_reference || "",
                 fbName: o.fb_full_name,
                 email: o.email,
                 phone: o.phone,
@@ -2987,9 +2989,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("oot-coord-paypal").textContent = shipProf?.paypal || "—";
       document.getElementById("oot-coord-zelle").textContent = shipProf?.zelle || "—";
 
-      const orders = opsOrders();
+      const search = document.getElementById("oot-reference-search");
+      search.oninput = renderOOTPortalTable;
+      const query = search.value.trim().toLowerCase();
+      const orders = opsOrders().filter(o=>!query || o.orderReference.toLowerCase().includes(query));
       if (!orders.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-stone-400">No outstanding OOT requests.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-stone-400">No outstanding OOT requests match the search.</td></tr>`;
         refreshBulkOOTControls();
         return;
       }
@@ -3001,7 +3006,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           : Number(o.orderTotal);
         const group = o.combinedOrderId ? combinedMembers(o) : [];
         const groupTotal = group.length && group.every(x=>x.orderTotal != null && Number.isFinite(x.orderTotal)) ? group.reduce((n,x)=>n+Math.round(x.orderTotal*100),0)/100 : null;
-        const groupLabel = group.length ? `<div class="text-xs text-amber-300">Combined ${escapeHTML(o.combinedOrderId.slice(0,8))} • ${escapeHTML(group.map(x=>x.barrelCode).join(", "))} • ${savedMoney(groupTotal)} total (not additional)</div><div class="text-xs">${group.filter(x=>x.paidStatus === "Paid").length}/${group.length} releases paid</div>` : "";
+        const groupLabel = group.length ? `<div class="text-xs text-amber-300">Combined ${escapeHTML(o.orderReference || o.combinedOrderId.slice(0,8))} • ${escapeHTML(group.map(x=>x.barrelCode).join(", "))} • ${savedMoney(groupTotal)} total (not additional)</div><div class="text-xs">${group.filter(x=>x.paidStatus === "Paid").length}/${group.length} releases paid</div>` : "";
         const safeOrderId = escapeHTML(o.id);
         const fullStreet = `${o.street || ""}${o.unit ? " " + o.unit : ""}, ${o.city || ""}, ${o.state || ""} ${o.zip || ""}`;
 
@@ -3020,7 +3025,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </td>
             <td class="py-3 px-3">
               <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)} <span class="text-amber-300">${escapeHTML(o.barrelCode)}</span></div>
-              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div>${groupLabel}
+              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div><div class="font-mono text-amber-300">${escapeHTML(o.orderReference || "Reference unavailable")}</div>${groupLabel}
             </td>
             <td class="py-3 px-3 text-stone-300">
               <div>${escapeHTML(o.shipFirst)} ${escapeHTML(o.shipLast)}</div>
@@ -3176,9 +3181,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No OOT orders to export.", "warning");
         return;
       }
-      const headers = ["Barrel", "Payment & Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
+      const headers = ["Order Reference", "Barrel", "Payment & Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
       const rows = orders.map(o => [
-        o.barrelCode, coordinatorName(o), o.paidStatus, o.method !== "Ship" && o.shipmentStatus === "Shipped" ? "Delivered" : o.shipmentStatus, o.fbName, o.email, o.phone,
+        o.orderReference, o.barrelCode, coordinatorName(o), o.paidStatus, o.method !== "Ship" && o.shipmentStatus === "Shipped" ? "Delivered" : o.shipmentStatus, o.fbName, o.email, o.phone,
         `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
         o.qty, o.method, o.platform, o.priorPicksList, savedMoney(o.currentBottleUnitPrice), savedMoney(savedPricing(o).current), savedPricing(o).lines, savedMoney(savedPricing(o).prior), savedMoney(o.shippingTotal), savedMoney(o.orderTotal)
       ].map(v => sanitizeCSVCell(v)).join(","));
@@ -3273,6 +3278,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           mem.fbName.toLowerCase().includes(query) ||
           mem.phone.toLowerCase().includes(query) ||
           mem.purchases.some(p =>
+            (p.order.orderReference || "").toLowerCase().includes(query) ||
             p.barrelName.toLowerCase().includes(query) ||
             p.barrelCode.toLowerCase().includes(query)
           )
@@ -3321,7 +3327,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
                   <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
-                  <div class="mt-1 text-stone-200">Payment & Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
+                  <div class="mt-1 text-stone-200">Payment & Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div class="font-mono text-amber-300">${escapeHTML(p.order.orderReference || "Reference unavailable")}</div><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
                 </div>
               `).join("")}
             </div>
@@ -3336,14 +3342,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("No OOT member history rows to export.", "warning");
         return;
       }
-      const headers = ["Member FB Name", "Email (Common Key)", "Phone", "Location", "Total Drops", "Total Bottles", "Cumulative Spend", "Barrels Purchased Breakdown"];
+      const headers = ["Member FB Name", "Email (Common Key)", "Phone", "Location", "Total Drops", "Total Bottles", "Cumulative Spend", "Order References", "Barrels Purchased Breakdown"];
       const rows = members.map(m => {
         const breakdown = m.purchases
           .map(p => `${p.qty}x ${p.barrelName} [${p.barrelCode}] on ${p.submittedDate} (${savedPricingText(p.order)} - ${p.paid ? "Paid" : "Unpaid"})`)
           .join(" | ");
         return [
           m.fbName, m.email, m.phone, m.location,
-          m.totalDrops, m.totalBottles, m.missingPricing ? `${savedMoney(m.totalSpend)} (known totals only)` : m.totalSpend.toFixed(2), breakdown
+          m.totalDrops, m.totalBottles, m.missingPricing ? `${savedMoney(m.totalSpend)} (known totals only)` : m.totalSpend.toFixed(2), [...new Set(m.purchases.map(p=>p.order.orderReference).filter(Boolean))].join(" | "), breakdown
         ].map(v => sanitizeCSVCell(v)).join(",");
       });
       const csv = [headers.join(","), ...rows].join("\n");
@@ -3889,7 +3895,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details. Order ID: "+data);try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
