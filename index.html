@@ -359,6 +359,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="admin-barrel-sticker" class="shrink-0 lg:max-w-[240px] text-center"></div>
         </div>
 
+        <div id="admin-release-notes" class="glass-card rounded-xl p-4 space-y-2"></div>
         <!-- Bottle Allocation Waterfall KPIs -->
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
           <div class="glass-card rounded-xl p-3">
@@ -861,6 +862,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </button>
       </div>
       <form id="new-barrel-form" class="space-y-3 text-xs">
+<fieldset class="space-y-2 border border-oak-700 rounded-xl p-3"><legend class="text-amber-400 font-bold">Release information (member-facing)</legend><label class="block text-stone-400" for="nb-tasting-notes">Tasting Notes (optional)</label><textarea id="nb-tasting-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea><label class="block text-stone-400" for="nb-other-notes">Other Notes (optional)</label><textarea id="nb-other-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea></fieldset>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-stone-400 mb-1">Barrel Code *</label>
@@ -940,6 +942,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </button>
       </div>
       <form id="edit-barrel-form" class="space-y-4 text-xs">
+<fieldset class="space-y-2 border border-oak-700 rounded-xl p-3"><legend class="text-amber-400 font-bold">Release information (member-facing)</legend><label class="block text-stone-400" for="eb-tasting-notes">Tasting Notes (optional)</label><textarea id="eb-tasting-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea><label class="block text-stone-400" for="eb-other-notes">Other Notes (optional)</label><textarea id="eb-other-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea></fieldset>
         <input id="eb-id" type="hidden">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -1692,7 +1695,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             name: b.name,
             distillery: b.distillery,
             specs: b.specs,
-            hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url,
+            hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
             dropDate: b.drop_date || "",
             status: b.status || "active",
             primaryRetailer: primaryName,
@@ -1871,6 +1874,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const b = getActiveBarrel();
       if (!b) return;
 
+      document.getElementById("admin-release-notes").innerHTML=releaseNotesMarkup(b)||'<p class="text-stone-400 text-xs">No release notes entered.</p>';
+      document.getElementById("admin-release-notes").insertAdjacentHTML("beforeend",`<button type="button" data-action="edit-release-notes" data-barrel-id="${escapeHTML(b.id)}" class="text-amber-300 border border-oak-700 rounded-lg px-3 py-2 text-xs">Edit Notes</button>`);
       const artworkPanel = document.getElementById("admin-barrel-sticker");
       if (artworkPanel) {
         const artwork = stickerMarkup(b);
@@ -2365,6 +2370,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </td>
             <td class="py-3 px-3 text-right">
               <div class="inline-flex items-center justify-end gap-1.5">
+                <button type="button" data-action="barrel-more-info" data-barrel-id="${safeId}" class="px-2 py-1 rounded-lg border border-oak-700 text-amber-300">More Info</button>
                 <button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer">
                   Edit All
                 </button>
@@ -2570,6 +2576,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-name").value = b.name;
       document.getElementById("eb-distillery").value = b.distillery;
       document.getElementById("eb-specs").value = b.specs;
+      document.getElementById("eb-tasting-notes").value=b.tastingNotes||"";
+      document.getElementById("eb-other-notes").value=b.otherNotes||"";
       document.getElementById("eb-status").value = b.status;
       document.getElementById("eb-drop-date").value = b.dropDate || "";
       document.getElementById("eb-primary-retailer").value = b.primaryRetailer;
@@ -2618,6 +2626,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
       let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
+      const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
 
 
       b.code = document.getElementById("eb-code").value.trim();
@@ -2649,7 +2658,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
         const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
         const { error } = await supabaseClient.from("barrels").update({
-          ...art,
+          ...art, ...notes,
           code: b.code,
           name: b.name,
           distillery: b.distillery,
@@ -2691,7 +2700,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         if (await syncCompletedBarrelToPriorPicks(b) === false) return;
       }
 
-      b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url;
+      b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url; b.tastingNotes=notes.tasting_notes; b.otherNotes=notes.other_notes;
       closeEditBarrelModal();
       renderAllBarrelsReport();
       loadBarrelIntoUI();
@@ -2754,7 +2763,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
         COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
         const art=await stickerPayload("nb");
-        const p={...art,max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const p={...art,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:num("limit"),code:val("code"),name:val("name"),distillery:val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
         const {data:id,error}=await supabaseClient.rpc("create_configured_barrel",{p,splits,coordinators});if(error)throw error;saved=true;
         document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
@@ -3438,6 +3447,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                     ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">No allocation record assigned</div>' : ""}
                   </div>
                 </div>
+                ${releaseNotesMarkup(b)}
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-oak-800 pt-3">
                   ${metricControl("sold_online", "Sold online", soldOnline)}
                   ${metricControl("picked_up_in_store", "Picked up in store", pickedUp)}
@@ -3525,10 +3535,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // -------------------------------------------------------------------------
     function openMemberReleases(){const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
+    function releaseNotesMarkup(b){
+      return [["Tasting Notes",b.tastingNotes],["Other Notes",b.otherNotes]].filter(([,v])=>String(v||"").trim()).map(([label,v])=>`<section class="mt-2 p-3 rounded-lg border border-oak-700 bg-oak-950"><h4 class="text-amber-400 font-bold text-xs mb-1">${label}</h4><p class="text-stone-200 text-sm whitespace-pre-wrap break-words">${escapeHTML(v)}</p></section>`).join("");
+    }
+    function openReleaseInfo(id,edit=false){
+      const b=barrelsStore.find(x=>x.id===id); if(!b|| (edit&&userRole!=="admin"))return;
+      const d=document.getElementById("release-info-dialog"), body=document.getElementById("release-info-body");
+      document.getElementById("release-info-title").textContent=b.name+" ("+b.code+")";
+      body.innerHTML=`<p class="text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.status)} • ${escapeHTML(b.primaryRetailer)}</p>`+(edit?`<form id="release-notes-only-form" class="space-y-3"><p class="text-xs text-stone-400">Both fields are member-facing.</p><label class="block">Tasting Notes<textarea id="rn-tasting" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><label class="block">Other Notes<textarea id="rn-other" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><button type="submit" class="bg-amber-500 text-oak-950 rounded px-4 py-2 font-bold">Save Notes</button></form>`:releaseNotesMarkup(b)||'<p class="text-stone-400">No release notes entered.</p>');
+      if(edit){document.getElementById("rn-tasting").value=b.tastingNotes||"";document.getElementById("rn-other").value=b.otherNotes||"";document.getElementById("release-notes-only-form").onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const notes={tasting_notes:document.getElementById("rn-tasting").value.trim(),other_notes:document.getElementById("rn-other").value.trim()};const {data,error}=await supabaseClient.from("barrels").update(notes).eq("id",id).select("id,tasting_notes,other_notes").single();if(error||!data)throw error||new Error("Save not confirmed");b.tastingNotes=data.tasting_notes;b.otherNotes=data.other_notes;d.close();loadBarrelIntoUI();showToast("Release notes saved","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}};}
+      d.showModal();
+    }
     function renderMemberActiveBarrelBanner(){
       const releases=openMemberReleases(), banner=document.getElementById("member-active-barrel-banner"), list=document.getElementById("mem-releases");
       const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
-      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p></div>`).join(""):"No OOT release currently open. Check back soon.";
+      banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(b.specs)} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
       list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (max ${b.maxBottles||1})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" max="${b.maxBottles||1}" step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
       document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
@@ -3924,6 +3945,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           case "filter-barrels":
             setAllBarrelsStatusFilter(btn.dataset.filter);
             break;
+          case "barrel-more-info":
+            openReleaseInfo(btn.dataset.barrelId); break;
+          case "edit-release-notes":
+            openReleaseInfo(btn.dataset.barrelId,true); break;
           case "open-edit-barrel-modal":
             openEditBarrelModal(btn.dataset.barrelId);
             break;
@@ -4110,5 +4135,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
     });
   </script>
+<dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
 </body>
 </html>
