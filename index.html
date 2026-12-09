@@ -769,7 +769,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <div class="glass-card rounded-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="font-display font-bold text-base text-stone-100">Club Admin Team Directory (Read-Only)</h3>
-          <span id="admin-directory-count" class="text-xs font-mono text-stone-400">0 Live Profiles</span>
+          <select id="admin-status-filter" aria-label="Filter administrator status" class="bg-oak-950 border border-oak-700 rounded p-2 text-xs" onchange="renderAdminProfilesPortal()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><span id="admin-directory-count" class="text-xs font-mono text-stone-400">0 Live Profiles</span>
         </div>
         <div id="admin-profiles-directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
@@ -1511,7 +1511,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         adminPaymentProfiles = {};
         ADMIN_ROSTER = [];
         (profilesData || []).forEach(p => {
-          ADMIN_ROSTER.push(p.full_name);
+          if (p.is_active === true) ADMIN_ROSTER.push(p.full_name);
           adminPaymentProfiles[p.full_name] = {
             id: p.id,
             authUserId: p.auth_user_id,
@@ -2015,7 +2015,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       container.innerHTML = COORDINATOR_ROLES.map(role => {
         const currentAssigned = b.coordinators[role.key] || "";
         const options = [`<option value="">— Unassigned —</option>`]
-          .concat(ADMIN_ROSTER.map(name => `<option value="${escapeHTML(name)}" ${name === currentAssigned ? "selected" : ""}>${escapeHTML(name)}</option>`))
+          .concat([...new Set([...ADMIN_ROSTER,...(currentAssigned?[currentAssigned]:[])])].map(name => `<option value="${escapeHTML(name)}" ${name === currentAssigned ? "selected" : ""}>${escapeHTML(name)}</option>`))
           .join("");
         return `
           <div class="flex items-center justify-between gap-2 bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5">
@@ -2621,7 +2621,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     function refreshEditShipping(){
       const el=document.getElementById('eb-role-shipping');if(!el)return;
       const active=document.getElementById('eb-status').value==='active',date=document.getElementById('eb-drop-date').value,id=document.getElementById('eb-id').value,names=dropShippingNames(date,id),prev=el.value;
-      const options=ADMIN_ROSTER.filter(n=>!active||eligibleShipping(n));
+      const options=[...new Set([...ADMIN_ROSTER.filter(n=>!active||eligibleShipping(n)),...(!active&&prev?[prev]:[])])];
       el.innerHTML='<option value="">Unassigned</option>'+options.map(n=>`<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('');
       el.value=active&&names.length===1?names[0]:prev;el.disabled=active&&names.length===1;el.required=active;
       document.getElementById('eb-coordinator-hint').textContent=active&&names.length===1?'Coordinator matches the existing drop. Use Reassign entire drop to change it.':active?'An eligible Payment & Shipping Coordinator is required.':'Coordinator assignment is optional.';
@@ -4675,7 +4675,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
       const allProfiles = Object.values(adminPaymentProfiles);
       const countEl = document.getElementById("admin-directory-count");
-      if (countEl) countEl.textContent = `${allProfiles.length} Live Profiles`;
+      if (countEl) countEl.textContent = `${allProfiles.filter(p=>p.isActive).length} Active / ${allProfiles.filter(p=>!p.isActive).length} Inactive`;
 
       const grid = document.getElementById("admin-profiles-directory-grid");
       if (!grid) return;
@@ -4685,7 +4685,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         return;
       }
 
-      grid.innerHTML = allProfiles.map(p => {
+      const filter=document.getElementById("admin-status-filter").value;
+      grid.innerHTML = allProfiles.filter(p=>filter==="all" || p.isActive===(filter==="active")).map(p => {
         const isMe = uid && p.authUserId === uid;
         return `
           <div class="p-4 rounded-2xl bg-oak-950 border ${isMe ? "border-sky-500/50" : "border-oak-700"} space-y-2.5">
@@ -4693,6 +4694,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
               <div class="flex items-center gap-2">
                 <span class="font-bold text-sm text-stone-100">${escapeHTML(p.fullName)}</span>
                 ${isMe ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">You</span>' : ""}
+                <span class="text-xs ${p.isActive?'text-green-400':'text-stone-400'}">${p.isActive?'Active':'Inactive'}</span>
               </div>
               <span class="text-[10px] text-stone-500 font-mono">Updated: ${escapeHTML(p.updatedAt)}</span>
             </div>
@@ -4703,11 +4705,23 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
               <div class="flex justify-between gap-2"><span class="text-stone-400">Zelle:</span><span class="text-stone-200 truncate">${escapeHTML(p.zelle || "—")} (${p.zelleEnabled ? "Enabled" : "Disabled"})</span></div>
               <div class="flex justify-between gap-2"><span>Cash App:</span><span>${escapeHTML(p.cashApp || "—")} (${p.cashAppEnabled ? "Enabled" : "Disabled"})</span></div>
             </div>
+            <button type="button" data-admin-status-id="${escapeHTML(p.id)}" ${isMe?'disabled':''} class="text-xs border border-oak-700 rounded p-2 disabled:opacity-40 ${p.isActive?'text-red-300':'text-green-300'}">${p.isActive?'Deactivate':'Reactivate'}</button>
           </div>
         `;
       }).join("");
+      grid.querySelectorAll("[data-admin-status-id]").forEach(btn=>btn.onclick=()=>changeAdminStatus(btn.dataset.adminStatusId,btn));
     }
 
+    async function changeAdminStatus(id,button) {
+      const p=Object.values(adminPaymentProfiles).find(x=>x.id===id);
+      if(userRole!=="admin"||!p||p.authUserId===supabaseSession?.user?.id)return;
+      const assignments=barrelsStore.filter(b=>b.status==="active").flatMap(b=>COORDINATOR_ROLES.filter(r=>b.coordinators?.[r.key]===p.fullName).map(r=>({b,r})));
+      if(p.isActive&&assignments.some(x=>x.r.key==="shipping")){showToast("Reassign active Payment & Shipping Coordinator duties before deactivation.","warning");return;}
+      const warning=p.isActive&&assignments.length?"\nActive assignments: "+assignments.map(x=>x.b.code+" — "+x.r.title).join("; "):"";
+      if(!confirm((p.isActive?"Deactivate ":"Reactivate ")+p.fullName+"?"+warning+"\nHistorical records and payment settings will be retained."))return;
+      button.disabled=true;
+      try {const {error}=await supabaseClient.rpc("set_admin_account_status",{p_admin_id:id,p_active:!p.isActive});if(error)throw error;await syncAllFromSupabase({preserveView:true});renderAdminProfilesPortal();showToast("Administrator status saved.","success");}catch(e){showToast(e.message,"warning");}finally{button.disabled=false;}
+    }
     async function saveActiveAdminProfile() {
       if (!supabaseClient || !supabaseSession || !supabaseSession.user) {
         showToast("Sign in first to update your admin profile.", "warning");
