@@ -1131,9 +1131,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <p class="font-display text-amber-400 font-bold">SOMEONE SAY WHISKEY?</p>
       <h2 id="password-link-title" class="text-xl font-bold">Create or reset password</h2>
       <p id="password-link-status" role="status" class="text-sm text-stone-300">Validating your email link…</p>
-      <form id="password-link-form" hidden class="space-y-4">
+      <form id="password-link-form" hidden novalidate class="space-y-4">
         <label class="block text-sm">New password (at least 12 characters)<input id="password-new" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
-        <label class="block text-sm">Confirm password<input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
+        <label class="block text-sm">Confirm password<input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-match-error" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
+        <p id="password-match-error" role="alert" aria-live="assertive" hidden style="color:#fca5a5;font-size:14px;font-weight:600;padding:8px 10px;border:1px solid #b91c1c;border-radius:8px;background:#450a0a">Passwords do not match.</p>
         <button type="submit" class="w-full rounded-xl bg-amber-500 text-black font-bold p-3">Save password</button>
       </form>
       <button id="password-link-exit" type="button" class="text-amber-400 text-sm">Return to sign in</button>
@@ -5824,11 +5825,26 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
+        const newField = document.getElementById("password-new");
+        const confirmField = document.getElementById("password-confirm");
+        const mismatch = document.getElementById("password-match-error");
+        const showPasswordError = message => {
+          mismatch.textContent = message;
+          mismatch.hidden = !message;
+          confirmField.setAttribute("aria-invalid", message ? "true" : "false");
+        };
+        showPasswordError("");
+        // Show a visible inline mismatch message instead of relying only on
+        // generic status text or the browser's native validity popup.
+        confirmField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
+        newField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
         form.onsubmit = async e => {
           e.preventDefault();
           if (busy) return;
-          const password = document.getElementById("password-new").value;
-          if (password.length < 12 || password !== document.getElementById("password-confirm").value) { status.textContent = "Use at least 12 characters and matching passwords."; return; }
+          const password = newField.value;
+          if (password.length < 12) { showPasswordError("Password must contain at least 12 characters."); return; }
+          if (password !== confirmField.value) { showPasswordError("Passwords do not match."); return; }
+          showPasswordError("");
           busy = true;
           form.querySelector("button").disabled = true;
           try {
@@ -6099,11 +6115,26 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
+        const newField = document.getElementById("password-new");
+        const confirmField = document.getElementById("password-confirm");
+        const mismatch = document.getElementById("password-match-error");
+        const showPasswordError = message => {
+          mismatch.textContent = message;
+          mismatch.hidden = !message;
+          confirmField.setAttribute("aria-invalid", message ? "true" : "false");
+        };
+        showPasswordError("");
+        // Show a visible inline mismatch message instead of relying only on
+        // generic status text or the browser's native validity popup.
+        confirmField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
+        newField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
         form.onsubmit = async e => {
           e.preventDefault();
           if (busy) return;
-          const password = document.getElementById("password-new").value;
-          if (password.length < 12 || password !== document.getElementById("password-confirm").value) { status.textContent = "Use at least 12 characters and matching passwords."; return; }
+          const password = newField.value;
+          if (password.length < 12) { showPasswordError("Password must contain at least 12 characters."); return; }
+          if (password !== confirmField.value) { showPasswordError("Passwords do not match."); return; }
+          showPasswordError("");
           busy = true;
           form.querySelector("button").disabled = true;
           try {
