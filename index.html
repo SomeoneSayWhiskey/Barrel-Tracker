@@ -936,7 +936,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
         <label>Barrel Status<select id="nb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option></select></label><div class="grid grid-cols-2 gap-3"><label>Producer Yield<input required id="nb-producer" type="number" min="0" step="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Sales Tax %<input required id="nb-tax" type="number" min="0" step="0.01" value="8.25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>First Bottle Shipping<input required id="nb-first" type="number" min="0" step="0.01" value="25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Additional Bottle Shipping<input required id="nb-additional" type="number" min="0" step="0.01" value="5" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Store Holdback<input required id="nb-store" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Artist Holdback<input required id="nb-artists" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Gift Holdback<input required id="nb-gifts" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Retailer Allocations</legend><label class="block text-sm mb-2">Initial distributor-held bottles<input id="nb-distributor-held" type="number" min="0" step="1" required value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"></label><p class="text-xs text-stone-400">Upcoming barrels only. These bottles are excluded from retailer allocations until received. Positive quantities are temporarily blocked by the database during development.</p><div id="nb-splits"></div><p id="nb-remaining" aria-live="polite"></p></fieldset><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Coordinator Assignments</legend><div id="nb-coordinators"></div></fieldset><fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
 <label><input type="checkbox" id="nb-sticker"> Tater sticker available</label>
-<input type="file" id="nb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs">
+<div id="nb-art-zone" tabindex="0" role="group" aria-label="Tater sticker image upload" class="border-2 border-dashed border-oak-700 rounded-xl p-3 space-y-2 focus:outline-none focus:ring-2 focus:ring-amber-400">
+<p class="text-stone-300">Drag and drop an image here, or click here and paste a copied image (Ctrl+V / Cmd+V).</p>
+<label class="block text-stone-300">Browse for image<input type="file" id="nb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs"></label>
+<p id="nb-art-status" role="status" aria-live="polite" class="text-stone-400">No new image selected.</p>
+<button type="button" id="nb-art-clear" class="hidden text-amber-300 underline">Clear selected image</button>
+</div>
 <img id="nb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
 <label><input type="checkbox" id="nb-remove"> Remove saved artwork</label>
 <p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
@@ -1080,7 +1085,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
         <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
 <label><input type="checkbox" id="eb-sticker"> Tater sticker available</label>
-<input type="file" id="eb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs">
+<div id="eb-art-zone" tabindex="0" role="group" aria-label="Tater sticker image upload" class="border-2 border-dashed border-oak-700 rounded-xl p-3 space-y-2 focus:outline-none focus:ring-2 focus:ring-amber-400">
+<p class="text-stone-300">Drag and drop an image here, or click here and paste a copied image (Ctrl+V / Cmd+V).</p>
+<label class="block text-stone-300">Browse for image<input type="file" id="eb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs"></label>
+<p id="eb-art-status" role="status" aria-live="polite" class="text-stone-400">No new image selected.</p>
+<button type="button" id="eb-art-clear" class="hidden text-amber-300 underline">Clear selected image</button>
+</div>
 <img id="eb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
 <label><input type="checkbox" id="eb-remove"> Remove saved artwork</label>
 <p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
@@ -2622,23 +2632,55 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const url = stickerURL(b.stickerImageUrl);
       return b.hasSticker && url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img src="${escapeHTML(url)}" alt="Tater sticker artwork (open full size)" class="max-h-32 max-w-full rounded-lg border border-oak-700" loading="lazy"></a>` : "";
     }
+    const stickerSelections = new Map();
+    function stickerFileError(file) {
+      return !file || !["image/png","image/jpeg","image/webp"].includes(file.type) || !file.size || file.size>5242880 ? "Choose a PNG, JPEG or WebP up to 5 MB." : "";
+    }
+    function renderStickerSelection(prefix) {
+      const state=stickerSelections.get(prefix), img=document.getElementById(prefix+"-preview");
+      if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+      const url=state.file?URL.createObjectURL(state.file):state.savedURL;
+      if(url) img.src=url; else img.removeAttribute("src");
+      img.classList.toggle("hidden",!url);
+      document.getElementById(prefix+"-art-status").textContent=state.file?`${state.file.name || "Pasted image"} — ready to save`:"No new image selected.";
+      document.getElementById(prefix+"-art-clear").classList.toggle("hidden",!state.file);
+    }
     function resetSticker(prefix,b={}) {
+      stickerSelections.set(prefix,{file:null,savedURL:stickerURL(b.stickerImageUrl)});
       document.getElementById(prefix+"-sticker").checked=!!b.hasSticker;
       document.getElementById(prefix+"-art").value="";
       document.getElementById(prefix+"-remove").checked=false;
-      const img=document.getElementById(prefix+"-preview");
-      if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
-      const url=stickerURL(b.stickerImageUrl); img.src=url||""; img.classList.toggle("hidden",!url);
+      renderStickerSelection(prefix);
+    }
+    function selectStickerFiles(prefix,files) {
+      const state=stickerSelections.get(prefix);
+      if(!state || userRole!=="admin") return;
+      const error=files.length!==1?"Select exactly one sticker image.":stickerFileError(files[0]);
+      if(error){showToast(error,"warning");document.getElementById(prefix+"-art-status").textContent=error+(state.file?" Previous selection retained.":"");return;}
+      state.file=files[0];
+      document.getElementById(prefix+"-sticker").checked=true;
+      document.getElementById(prefix+"-remove").checked=false;
+      renderStickerSelection(prefix);
+    }
+    function bindStickerUpload(prefix) {
+      const input=document.getElementById(prefix+"-art"), zone=document.getElementById(prefix+"-art-zone");
+      input.addEventListener("change",()=>{const files=Array.from(input.files);input.value="";if(files.length)selectStickerFiles(prefix,files);});
+      zone.addEventListener("click",e=>{if(e.target===zone || e.target.tagName==="P")zone.focus();});
+      zone.addEventListener("dragover",e=>{e.preventDefault();zone.classList.add("border-amber-400");});
+      zone.addEventListener("dragleave",e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove("border-amber-400");});
+      zone.addEventListener("drop",e=>{e.preventDefault();zone.classList.remove("border-amber-400");selectStickerFiles(prefix,Array.from(e.dataTransfer.files));});
+      zone.addEventListener("paste",e=>{e.preventDefault();const files=Array.from(e.clipboardData?.files||[]);selectStickerFiles(prefix,files.length?files:Array.from(e.clipboardData?.items||[]).filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean));});
+      document.getElementById(prefix+"-art-clear").addEventListener("click",()=>{const state=stickerSelections.get(prefix);if(state){state.file=null;input.value="";renderStickerSelection(prefix);}});
     }
     async function stickerPayload(prefix,b={}) {
       if(userRole!=="admin" || !supabaseClient || !supabaseSession) throw new Error("Administrator login required");
-      const file=document.getElementById(prefix+"-art").files[0];
+      const file=stickerSelections.get(prefix)?.file;
       const remove=document.getElementById(prefix+"-remove").checked;
       if(file && remove) throw new Error("Choose replacement or removal, not both.");
       let url=remove ? null : b.stickerImageUrl||null;
       if(file) {
         const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file.type];
-        if(!ext || file.size>5242880 || !file.size) throw new Error("Choose a PNG, JPEG or WebP up to 5 MB.");
+        if(stickerFileError(file)) throw new Error(stickerFileError(file));
         const path=crypto.randomUUID()+"."+ext;
         const bucket=supabaseClient.storage.from("tater-stickers");
         const {error}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
@@ -5735,12 +5777,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
-      for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-art").addEventListener("change",()=>{
-        const f=document.getElementById(prefix+"-art").files[0]; const img=document.getElementById(prefix+"-preview");
-        if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
-        if(f && ["image/png","image/jpeg","image/webp"].includes(f.type) && f.size<=5242880){img.src=URL.createObjectURL(f);img.classList.remove("hidden");document.getElementById(prefix+"-sticker").checked=true;}
-        else {img.removeAttribute("src");img.classList.add("hidden");}
-      });
+      for(const prefix of ["nb","eb"]) bindStickerUpload(prefix);
       document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
       document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
     }
