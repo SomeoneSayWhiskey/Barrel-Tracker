@@ -55,6 +55,16 @@
     input[type="number"]::-webkit-outer-spin-button {
       opacity: 1;
     }
+    @media print {
+      body * { visibility: hidden !important; }
+      #view-oot-pull, #view-oot-pull * { visibility: visible !important; }
+      #view-oot-pull { display: block !important; position: absolute; left: 0; top: 0; width: 100%; color: black !important; }
+      #oot-pull-refresh, #oot-pull-print, #oot-pull-retailer { display: none !important; }
+      #view-oot-pull .glass-card { background: white !important; border: none !important; box-shadow: none !important; }
+      #oot-pull-table { width: 100%; border-collapse: collapse; }
+      #oot-pull-table th, #oot-pull-table td { border: 1px solid #999; color: black !important; }
+      #oot-pull-table thead, #oot-pull-table tfoot { background: white !important; }
+    }
   </style>
 
 <style id="seasonal-theme-css">
@@ -160,6 +170,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button id="tab-retailer" type="button" data-action="switch-view" data-view="retailer" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="store" class="w-3.5 h-3.5"></i>
               <span>Retailer Portal</span>
+            </button>
+            <button id="tab-oot-pull" type="button" data-action="switch-view" data-view="oot-pull" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i><span>OOT Pull Sheet</span>
             </button>
           </nav>
 
@@ -799,6 +812,37 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       </div>
     </section>
 
+    <!-- FEATURE 020: Aggregated OOT Pull Sheet (no member details) -->
+    <section id="view-oot-pull" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-display font-bold text-sky-400">OOT Bottle Pull Sheet</h2>
+            <p class="text-xs text-stone-400 mt-1">Bottle names, responsible stores and Shipping Coordinators. All submitted, unfulfilled OOT reservations are counted, paid or unpaid. No member information is displayed.</p>
+          </div>
+          <div class="flex items-end gap-2">
+            <button type="button" id="oot-pull-refresh" class="px-3 py-2 rounded-lg bg-oak-900 border border-oak-700 text-xs text-amber-400">Refresh</button>
+            <button type="button" id="oot-pull-print" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Pull Sheet</button>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-end">
+          <label class="text-xs text-stone-300">Retailer
+            <select id="oot-pull-retailer" class="mt-1 block bg-oak-950 border border-oak-700 rounded-lg px-3 py-2 text-stone-100 min-w-48"><option value="">All permitted retailers</option></select>
+          </label>
+          <div class="text-xs text-stone-400">Read-only report • Updates when orders are reserved or released</div>
+        </div>
+        <div id="oot-pull-status" role="status" aria-live="polite" class="text-xs text-stone-400">Open this page to load the latest reservations.</div>
+        <div class="rounded-xl border border-oak-700 overflow-x-auto">
+          <table class="w-full text-left text-xs" id="oot-pull-table">
+            <thead class="bg-oak-950 text-amber-400"><tr><th class="p-3">Bottle / Barrel</th><th class="p-3">Responsible Retailer</th><th class="p-3">Shipping Coordinator</th><th class="p-3 text-right">Bottles to Pull</th></tr></thead>
+            <tbody id="oot-pull-body" class="divide-y divide-oak-800"><tr><td colspan="4" class="p-4 text-stone-400">No data loaded.</td></tr></tbody>
+            <tfoot class="bg-oak-950"><tr><th colspan="3" class="p-3 text-stone-200 text-right">Total Bottles to Pull</th><th id="oot-pull-total" class="p-3 text-right text-amber-400 font-mono">0</th></tr></tfoot>
+          </table>
+        </div>
+        <p class="text-xs text-stone-400">Physical set-aside and paid-only pickup confirmations will be added in subsequent steps. This report does not authorize purchases or change inventory.</p>
+      </div>
+    </section>
+
     <!-- ===================================================================== -->
     <!-- VIEW 5: PARTNER RETAILER PORTAL (SCOPED BY STORE LOGIN OR ADMIN)      -->
     <!-- ===================================================================== -->
@@ -1313,14 +1357,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         openSupabaseAuthModal();
         return;
       }
-      if (view === "retailer" && userRole !== "retailer" && userRole !== "admin") {
+      if ((view === "retailer" || view === "oot-pull") && userRole !== "retailer" && userRole !== "admin") {
         openSupabaseAuthModal();
         return;
       }
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       currentView = view;
       updateOOTQueueBadge();
-      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview"].forEach(v => {
+      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
@@ -1353,6 +1397,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         renderStoreInventoryOverview();
       } else if (view === "retailer") {
         renderRetailerPortal();
+      } else if (view === "oot-pull") {
+        loadOOTPullSheet();
       }
       safeRefreshIcons();
     }
@@ -5264,6 +5310,61 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       showToast("Your admin payment profile has been updated in Supabase!", "success");
     }
 
+    // FEATURE 020 - read-only, server-authorized, aggregated bottle pull sheet.
+    // Always source report data from the restricted database RPC; never from member orders.
+    let ootPullRows = [];
+    let ootPullLoadToken = 0;
+    async function loadOOTPullSheet() {
+      const status = document.getElementById("oot-pull-status");
+      const tbody = document.getElementById("oot-pull-body");
+      const filter = document.getElementById("oot-pull-retailer");
+      if (!status || !tbody || !filter) return;
+      const token = ++ootPullLoadToken;
+      ootPullRows = [];
+      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-stone-400">Loading…</td></tr>';
+      document.getElementById("oot-pull-total").textContent = "0";
+      status.textContent = "Loading the latest retailer pull quantities…";
+      if (!supabaseClient || !supabaseSession || !["admin", "retailer"].includes(userRole)) {
+        status.textContent = "Sign in with an authorized SSW administrator or retailer account.";
+        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-stone-400">Access unavailable.</td></tr>';
+        return;
+      }
+      const initialSessionUid = supabaseSession.user.id;
+      try {
+        const {data,error} = await supabaseClient.rpc("oot_pull_sheet_rows");
+        if (error) throw error;
+        if (token !== ootPullLoadToken || !supabaseSession || supabaseSession.user.id !== initialSessionUid || !["admin", "retailer"].includes(userRole)) return;
+        ootPullRows = Array.isArray(data) ? data : [];
+        const previous = filter.value;
+        const stores = [...new Set(ootPullRows.map(r => r.retailer_name))].sort();
+        filter.innerHTML = '<option value="">All permitted retailers</option>' + stores.map(store => `<option value="${escapeHTML(store)}">${escapeHTML(store)}</option>`).join("");
+        filter.value = stores.includes(previous) ? previous : "";
+        renderOOTPullSheetRows();
+      } catch (error) {
+        status.textContent = `Unable to load OOT pull sheet: ${error?.message || "Unknown error"}`;
+        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-rose-300">Pull sheet unavailable. Do not rely on cached quantities.</td></tr>';
+      }
+    }
+    function renderOOTPullSheetRows() {
+      const filter = document.getElementById("oot-pull-retailer").value;
+      const rows = ootPullRows.filter(row => !filter || row.retailer_name === filter);
+      const total = rows.reduce((sum, row) => sum + Number(row.bottles_to_pull || 0), 0);
+      const body = document.getElementById("oot-pull-body");
+      body.innerHTML = rows.length ? rows.map(row => `<tr>
+        <td class="p-3"><div class="font-semibold text-stone-100">${escapeHTML(row.bottle_name || "Unnamed bottle")}</div><div class="text-stone-400">${escapeHTML(row.bottle_code || "")} • ${escapeHTML(row.bottle_type || "")}</div></td>
+        <td class="p-3 text-stone-200">${escapeHTML(row.retailer_name || "Unassigned")}</td>
+        <td class="p-3"><div class="text-stone-200">${escapeHTML(row.shipping_coordinator_name || "Coordinator not assigned")}</div>${row.shipping_coordinator_email ? `<div class="text-stone-400">${escapeHTML(row.shipping_coordinator_email)}</div>` : ""}</td>
+        <td class="p-3 font-mono font-bold text-amber-400 text-right">${Number(row.bottles_to_pull || 0)}</td>
+      </tr>`).join("") : '<tr><td colspan="4" class="p-4 text-stone-400">No outstanding OOT bottles for the selected retailer.</td></tr>';
+      document.getElementById("oot-pull-total").textContent = String(total);
+      document.getElementById("oot-pull-status").textContent = `${rows.length} bottle line(s) • ${total} bottle(s) to pull • Current report`;
+    }
+    function printOOTPullSheet() {
+      const view = document.getElementById("view-oot-pull");
+      if (currentView !== "oot-pull" || !view || !supabaseSession || !["admin", "retailer"].includes(userRole)) return;
+      window.print();
+    }
+
     // -------------------------------------------------------------------------
     // PARTNER RETAILER PORTAL
     // -------------------------------------------------------------------------
@@ -6073,6 +6174,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         }
       });
 
+      document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
+      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
+      document.getElementById("oot-pull-print")?.addEventListener("click", printOOTPullSheet);
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
