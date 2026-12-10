@@ -176,6 +176,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </button>
           </nav>
 
+          <button id="retailer-account-open" type="button" class="admin-only hidden bg-oak-900 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Accounts</button>
           <button id="retailer-manage-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Retailers</button>
           <button id="distributor-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distributors</button>
           <button id="distillery-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
@@ -1640,6 +1641,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           if (adminLabel) adminLabel.textContent = adminRow.full_name;
           updateConnectionBadge(true, `Admin: ${adminRow.full_name}`);
         } else {
+          // Feature 020: a previously approved manager links only after their
+          // Supabase Auth email is verified. This RPC cannot create an account,
+          // grant permissions, or elevate a user to a club administrator.
+          // Never send an invitation or change Auth credentials from this page.
+          const {error: retailerLinkError} = await supabaseClient.rpc("link_current_retail_partner");
+          if (retailerLinkError) console.warn("Retailer account link check failed:", retailerLinkError.message);
           const { data: storeUserRow } = await supabaseClient
             .from("retailer_users")
             .select("retailer_id")
@@ -3289,6 +3296,159 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         finally{retailerSaveBusy=false;btn.disabled=false;}
       });
       if(!dialog.open)dialog.showModal();
+    }
+
+
+    // Feature 020: administrator-only Retailer Account Management.
+    // Retailer manager records are NOT Supabase Auth users. Auth invitations
+    // must be issued separately through a trusted administrator workflow.
+    let retailerAccountBusy=false;
+    const retailerAccountOption=(r,selected)=>`<option value="${escapeHTML(r.id)}" ${r.id===selected?"selected":""}>${escapeHTML(r.name)}</option>`;
+    function retailerAccountDateValue(date){
+      if(!date)return "";
+      const d=new Date(date);
+      if(Number.isNaN(d.getTime()))return "";
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    }
+    function retailerAccountExpiration(field){
+      if(!field.value)return null;
+      const date=new Date(field.value);
+      if(Number.isNaN(date.getTime())||date.getTime()<=Date.now()) throw new Error("Expiration must be a future date/time.");
+      return date.toISOString();
+    }
+    function retailerAccountStatus(p, locations){
+      const home=locations.find(r=>r.id===p.home_retailer_id);
+      if(!p.is_active)return "Inactive";
+      if(!p.portal_enabled)return "Portal suspended / not enabled";
+      if(!home?.is_active)return "HOME location inactive";
+      return p.auth_user_id?"Linked, portal enabled":"Approved, awaiting verified login";
+    }
+    async function openRetailerAccountManagement({openPartner=null}={}){
+      if(userRole!=="admin"||!supabaseSession){showToast("Administrator login required","warning");return;}
+      if(retailerAccountBusy)return;
+      const dlg=document.getElementById("retailer-accounts-dialog");
+      if(!dlg)return;
+      let result;
+      try{
+        const [partners,permissions,notifications,retailers,audits]=await Promise.all([
+          supabaseClient.from("retail_partners").select("id,full_name,phone,email,home_retailer_id,auth_user_id,portal_enabled,is_active,receive_day4_pull_sheet,created_at,linked_at").order("full_name"),
+          supabaseClient.from("retail_partner_location_permissions").select("partner_id,retailer_id,granted_at,expires_at,revoked_at").order("retailer_id"),
+          supabaseClient.from("retail_partner_notification_locations").select("partner_id,retailer_id,expires_at"),
+          supabaseClient.from("retailers").select("id,name,is_active").order("name"),
+          supabaseClient.from("retailer_location_access_audit").select("id,occurred_at,event_type,partner_id,retailer_id,actor_type").order("occurred_at",{ascending:false}).limit(50)
+        ]);
+        const error=[partners,permissions,notifications,retailers,audits].find(r=>r.error)?.error;
+        if(error)throw error;
+        result={partners:partners.data||[],permissions:permissions.data||[],notifications:notifications.data||[],retailers:retailers.data||[],audits:audits.data||[]};
+      }catch(err){showToast(`Retailer accounts could not load: ${err.message||err}`,"warning");return;}
+      const {partners,permissions,notifications,retailers,audits}=result;
+      const active=retailers.filter(r=>r.is_active);
+      const locationName=id=>retailers.find(r=>r.id===id)?.name||"Unknown location";
+      const homeOpts=selected=>`<option value="">Select HOME store</option>${active.map(r=>retailerAccountOption(r,selected)).join("")}`;
+      const accountForm=(p)=>`<form class="retailer-account-edit grid gap-3 p-3 border border-oak-700 rounded-lg" data-id="${escapeHTML(p.id)}">
+        <div class="grid sm:grid-cols-2 gap-3">
+          <label class="text-xs">Manager name<input name="full_name" required maxlength="150" class="block w-full bg-oak-950 border border-oak-700 p-2 rounded" value="${escapeHTML(p.full_name)}"></label>
+          <label class="text-xs">Phone<input name="phone" required maxlength="60" class="block w-full bg-oak-950 border border-oak-700 p-2 rounded" value="${escapeHTML(p.phone)}"></label>
+          <label class="text-xs">Email<input name="email" type="email" required maxlength="254" class="block w-full bg-oak-950 border border-oak-700 p-2 rounded" value="${escapeHTML(p.email)}"></label>
+          <label class="text-xs">HOME location<select name="home" required class="block w-full bg-oak-950 border border-oak-700 p-2 rounded">${homeOpts(p.home_retailer_id)}</select></label>
+        </div>
+        <p class="text-xs text-stone-400">${p.auth_user_id?"Linked to a verified login. Email changes require controlled account review.":"Not linked. The manager must sign in with a separately created, email-verified Auth account using the exact email above."}</p>
+        <div class="flex flex-wrap gap-2"><button type="submit" class="bg-amber-500 text-stone-950 font-semibold text-xs rounded px-3 py-2">Save manager</button>
+          <button type="button" data-account-action="portal" data-id="${escapeHTML(p.id)}" data-enable="${!p.portal_enabled}" class="bg-oak-800 border border-oak-700 text-xs rounded px-3 py-2">${p.portal_enabled?"Suspend portal":"Enable portal"}</button></div>
+      </form>`;
+      const permissionsMarkup=p=>{
+        const extras=permissions.filter(g=>g.partner_id===p.id);
+        return `<section class="space-y-2 border border-oak-700 rounded-lg p-3"><h4 class="font-bold text-sm">Additional store permissions</h4>
+          <p class="text-xs text-stone-400">HOME is always included while the linked portal is active. Extra stores require an explicit grant. Expired or revoked grants do not allow access.</p>
+          ${extras.length?`<div class="space-y-2">${extras.map(g=>{
+            const expired=g.expires_at&&new Date(g.expires_at)<=new Date();
+            const current=!g.revoked_at&&!expired;
+            return `<div class="flex flex-wrap gap-2 items-center justify-between bg-oak-950/60 border border-oak-700 rounded p-2 text-xs"><span>${escapeHTML(locationName(g.retailer_id))} · ${g.revoked_at?"Revoked":expired?"Expired":g.expires_at?`Until ${escapeHTML(new Date(g.expires_at).toLocaleString())}`:"No expiry"}</span><div class="flex flex-wrap gap-2">${current?`<button type="button" data-account-action="expiration" data-id="${escapeHTML(p.id)}" data-location="${escapeHTML(g.retailer_id)}" class="text-amber-400">Change expiry</button><button type="button" data-account-action="revoke" data-id="${escapeHTML(p.id)}" data-location="${escapeHTML(g.retailer_id)}" class="text-rose-300">Revoke</button>`:""}</div></div>`;
+          }).join("")}</div>`:"<p class='text-xs text-stone-400'>No additional permissions.</p>"}
+          <form class="retailer-account-grant flex flex-wrap gap-2 items-end" data-id="${escapeHTML(p.id)}">
+            <label class="text-xs flex-1 min-w-[150px]">Add / regrant store<select name="retailer_id" required class="block w-full bg-oak-950 border border-oak-700 rounded p-2"><option value="">Choose store</option>${active.filter(r=>r.id!==p.home_retailer_id&&!extras.some(g=>g.retailer_id===r.id&&!g.revoked_at&&(!g.expires_at||new Date(g.expires_at)>new Date()))).map(r=>retailerAccountOption(r)).join("")}</select></label>
+            <label class="text-xs">Expires (optional)<input name="expiry" type="datetime-local" class="block bg-oak-950 border border-oak-700 rounded p-2"></label>
+            <button type="submit" class="bg-oak-800 border border-amber-500/40 text-amber-400 text-xs rounded px-3 py-2">Grant access</button>
+          </form></section>`;
+      };
+      const notificationMarkup=p=>{
+        const selected=notifications.filter(g=>g.partner_id===p.id).map(g=>g.retailer_id);
+        return `<form class="retailer-account-notify space-y-2 border border-oak-700 rounded-lg p-3" data-id="${escapeHTML(p.id)}"><h4 class="font-bold text-sm">Day-4 Pull Sheet notifications</h4>
+          <label class="text-xs flex items-center gap-2"><input name="enabled" type="checkbox" ${p.receive_day4_pull_sheet?"checked":""}> Receive Day-4 Pull Sheet</label>
+          <div class="flex flex-wrap gap-3">${active.map(r=>`<label class="text-xs flex items-center gap-1"><input type="checkbox" name="notify_location" value="${escapeHTML(r.id)}" ${selected.includes(r.id)?"checked":""}>${escapeHTML(r.name)}</label>`).join("")}</div>
+          <p class="text-xs text-stone-400">Notification preferences are separate from portal location permissions.</p><button class="text-xs bg-oak-800 border border-oak-700 rounded px-3 py-2">Save notifications</button></form>`;
+      };
+      const accountEntry=p=>`<details class="retailer-account-entry border border-oak-700 rounded-lg p-3 space-y-3" data-search="${escapeHTML((p.full_name+" "+p.email+" "+locationName(p.home_retailer_id)).toLowerCase())}" ${p.id===openPartner?"open":""}>
+        <summary class="cursor-pointer font-semibold text-sm">${escapeHTML(p.full_name)} · ${escapeHTML(locationName(p.home_retailer_id))} · <span class="text-amber-400">${escapeHTML(retailerAccountStatus(p,retailers))}</span></summary>
+        <div class="mt-3 space-y-3">${accountForm(p)}${permissionsMarkup(p)}${notificationMarkup(p)}</div></details>`;
+      dlg.innerHTML=`<div class="flex flex-wrap gap-3 items-center justify-between"><h2 class="font-display text-xl font-bold text-amber-400">Retailer Account Management</h2><button type="button" id="retailer-accounts-close" class="border border-oak-700 rounded px-3 py-2 text-sm">Close</button></div>
+        <p class="text-xs text-stone-400 mt-2">Administrator-only. Register and approve manager records here, then create/invite verified Supabase Auth logins separately. First sign-in links the approved email automatically. No passwords or secret keys are stored here.</p>
+        <p class="text-xs text-stone-400 mt-1">${partners.length} manager records · ${partners.filter(p=>p.portal_enabled).length} portal-enabled · ${partners.filter(p=>p.auth_user_id).length} linked to logins.</p>
+        <details class="mt-4 mb-4 border border-amber-500/40 rounded-lg p-3"><summary class="cursor-pointer text-amber-400 font-semibold">+ Add Retailer Manager</summary>
+          <form id="retailer-account-add" class="grid gap-3 mt-3"><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs">Full name<input name="full_name" required maxlength="150" class="block w-full p-2 rounded bg-oak-950 border border-oak-700"></label>
+          <label class="text-xs">Phone<input name="phone" required maxlength="60" class="block w-full p-2 rounded bg-oak-950 border border-oak-700"></label>
+          <label class="text-xs">Email<input name="email" type="email" required maxlength="254" class="block w-full p-2 rounded bg-oak-950 border border-oak-700"></label>
+          <label class="text-xs">HOME store<select name="home" required class="block w-full p-2 rounded bg-oak-950 border border-oak-700">${homeOpts(null)}</select></label></div>
+          <p class="text-xs text-stone-400">New managers begin with portal access disabled. You can enable it after reviewing their details. An Auth login still must be created separately.</p>
+          <button class="justify-self-start bg-amber-500 text-oak-950 rounded px-4 py-2 text-xs font-bold">Register manager</button></form></details>
+        <label class="text-xs">Filter managers<input id="retailer-account-filter" type="search" placeholder="Manager, email or HOME location" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mb-3"></label>
+        <div class="space-y-3">${partners.length?partners.map(accountEntry).join(""):"<p class='text-stone-400 text-sm'>No manager records yet. Register your first manager above.</p>"}</div>
+        <details class="mt-5 border border-oak-700 rounded-lg p-3"><summary class="font-semibold cursor-pointer text-sm">Recent account permission audit · ${audits.length} events</summary>
+          <div class="mt-2 space-y-1 max-h-64 overflow-auto">${audits.map(e=>`<div class="text-xs border-b border-oak-700/60 py-1">${escapeHTML(new Date(e.occurred_at).toLocaleString())} · ${escapeHTML(e.event_type)} · ${escapeHTML(partners.find(p=>p.id===e.partner_id)?.full_name||"System/other")} · ${escapeHTML(locationName(e.retailer_id))} · ${escapeHTML(e.actor_type)}</div>`).join("")||"<p class='text-xs'>No events yet.</p>"}</div></details>`;
+      dlg.querySelector("#retailer-accounts-close").onclick=()=>{if(!retailerAccountBusy)dlg.close();};
+      dlg.querySelector("#retailer-account-filter").oninput=e=>{const v=e.target.value.trim().toLowerCase();dlg.querySelectorAll(".retailer-account-entry").forEach(el=>el.hidden=!el.dataset.search.includes(v));};
+      const runChange=async(btn,callback)=>{
+        if(retailerAccountBusy)return;
+        if(userRole!=="admin"||!supabaseSession){showToast("Administrator login required","warning");return;}
+        retailerAccountBusy=true;btn.disabled=true;
+        let saved=false;
+        try{const selected=await callback();if(selected===false)return;saved=true;await openAccountRefresh(selected);showToast("Retailer account saved","success");}
+        catch(err){showToast(saved?"Saved, but refresh failed. Reload before retrying.":err.message||String(err),"warning");}
+        finally{retailerAccountBusy=false;btn.disabled=false;}
+      };
+      const openAccountRefresh=async(selected)=>{retailerAccountBusy=false;try{await openRetailerAccountManagement({openPartner:typeof selected==="string"?selected:null});}finally{retailerAccountBusy=true;}};
+      const rpc=async(name,payload)=>{const {data,error}=await supabaseClient.rpc(name,payload);if(error)throw error;return data;};
+      dlg.querySelector("#retailer-account-add").onsubmit=e=>{e.preventDefault();const f=e.currentTarget;runChange(f.querySelector("button"),async()=>{
+        const d=new FormData(f);const id=await rpc("register_retail_partner",{p_name:String(d.get("full_name")||"").trim(),p_phone:String(d.get("phone")||"").trim(),p_email:String(d.get("email")||"").trim().toLowerCase(),p_home:String(d.get("home"))});return id;
+      });};
+      dlg.querySelectorAll(".retailer-account-edit").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+        const d=new FormData(f),id=f.dataset.id,p=partners.find(x=>x.id===id),home=String(d.get("home"));
+        const name=String(d.get("full_name")||"").trim(),phone=String(d.get("phone")||"").trim(),email=String(d.get("email")||"").trim().toLowerCase();
+        if(home!==p.home_retailer_id&&!confirm(`Change HOME for ${p.full_name} to ${locationName(home)}? This immediately changes their primary store and may revoke overlapping grants.`))return false;
+        if(name!==p.full_name||phone!==p.phone||email!==p.email)await rpc("edit_retail_partner",{p_id:id,p_name:name,p_phone:phone,p_email:email});
+        if(home!==p.home_retailer_id)await rpc("set_retail_partner_home",{p_id:id,p_home:home});
+        return id;
+      });});
+      dlg.querySelectorAll("[data-account-action]").forEach(btn=>btn.onclick=()=>runChange(btn,async()=>{
+        const id=btn.dataset.id,p=partners.find(x=>x.id===id),action=btn.dataset.accountAction;
+        if(action==="portal"){
+          const enabled=btn.dataset.enable==="true";
+          if(!confirm(`${enabled?"Enable":"Suspend"} portal access for ${p.full_name}?${enabled?" A separate verified Auth login is still required.":" Access will be revoked immediately."}`))return false;
+          await rpc("set_retail_partner_portal",{p_id:id,p_enabled:enabled});
+        }else if(action==="revoke"){
+          if(!confirm(`Revoke ${locationName(btn.dataset.location)} access for ${p.full_name}?`))return false;
+          await rpc("revoke_retail_partner_location",{p_id:id,p_location:btn.dataset.location});
+        }else if(action==="expiration"){
+          const g=permissions.find(g=>g.partner_id===id&&g.retailer_id===btn.dataset.location);
+          const input=prompt(`New expiration for ${locationName(btn.dataset.location)}. Enter ISO date/time with timezone (example 2027-01-31T18:00:00-06:00), or leave blank for no expiry.`,g.expires_at||"");
+          if(input===null)return false;
+          const when=input.trim()?new Date(input.trim()):null;
+          if(when&&(Number.isNaN(when.getTime())||when.getTime()<=Date.now()))throw new Error("Use a valid future date/time with timezone.");
+          await rpc("change_retail_partner_location_expiration",{p_id:id,p_location:btn.dataset.location,p_expiry:when?when.toISOString():null});
+        }
+        return id;
+      }));
+      dlg.querySelectorAll(".retailer-account-grant").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+        const d=new FormData(f),loc=String(d.get("retailer_id")||"");if(!loc)throw new Error("Select a store.");
+        await rpc("grant_retail_partner_location",{p_id:f.dataset.id,p_location:loc,p_expiry:retailerAccountExpiration(f.elements.expiry)});return f.dataset.id;
+      });});
+      dlg.querySelectorAll(".retailer-account-notify").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+        const enabled=f.elements.enabled.checked;
+        const locations=[...f.querySelectorAll('input[name="notify_location"]:checked')].map(x=>({retailer_id:x.value,expires_at:null}));
+        if(enabled&&!locations.length)throw new Error("Select at least one notification store.");
+        await rpc("set_retail_partner_notifications",{p_id:f.dataset.id,p_enabled:enabled,p_locations:locations});return f.dataset.id;
+      });});
+      if(!dlg.open)dlg.showModal();
     }
 
     async function renderStoreInventoryOverview(){
@@ -6331,6 +6491,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       setupDelegatedEventListeners();
       setupPasswordResetRequest();
       setupAppearance();
+      document.getElementById("retailer-account-open").addEventListener("click",openRetailerAccountManagement);
       document.getElementById("retailer-manage-open").addEventListener("click",openRetailerDirectory);
       document.getElementById("store-overview-refresh").addEventListener("click",async()=>{try{await syncAllFromSupabase({preserveView:true});}catch(err){showToast(err.message||String(err),"warning");}});
       document.getElementById("distributor-open").addEventListener("click",openDistributorDirectory);
@@ -6350,6 +6511,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
     });
   </script>
+  <dialog id="retailer-accounts-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80" aria-label="Retailer Account Management"></dialog>
   <dialog id="retailer-management-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80"></dialog>
   <dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
 </body>
