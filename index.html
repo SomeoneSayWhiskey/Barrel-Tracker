@@ -857,8 +857,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p class="text-xs text-stone-400">View your store's net bottle allocation and update remaining prior pick stock levels.</p>
           </div>
           <div id="admin-retailer-switcher" class="hidden flex items-center gap-2 bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5">
-            <span class="text-[11px] text-stone-400">Viewing Store:</span>
-            <select id="admin-retailer-select" class="bg-transparent text-xs font-bold text-sky-300 focus:outline-none">
+            <label for="admin-retailer-select" class="text-[11px] text-stone-400">Viewing Store:</label>
+            <select id="admin-retailer-select" aria-label="Select authorized retailer location" class="bg-transparent text-xs font-bold text-sky-300 focus:outline-none">
               <option value="G&G">G&amp;G</option>
               <option value="Liberty">Liberty</option>
               <option value="Bethany">Bethany</option>
@@ -1244,6 +1244,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let supabaseSession = null;
     let userRole = "public"; // "public" | "admin" | "retailer"
     let assignedStoreName = null;
+    // Feature 020: server-authorized retailer location; never use an unchecked store name for a write.
+    let retailerPortalLocationId = null;
+    let authorizedRetailerLocations = [];
+    let retailerLocationSwitchBusy = false;
     let currentView = "member";
 
     let ADMIN_ROSTER = [];
@@ -1470,6 +1474,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           userRole = "public";
           if(adminPreview){resetAdminPreview(); document.getElementById("oot-member-form").classList.add("hidden"); document.getElementById("member-active-barrel-banner").textContent="Sign in again or refresh to view public releases.";}
           assignedStoreName = null;
+          retailerPortalLocationId = null;
+          authorizedRetailerLocations = [];
           if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
           updateConnectionBadge(true, "Admin / Store Sign In");
           applyRoleVisibility();
@@ -1573,6 +1579,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       supabaseSession = null;
       userRole = "public";
       assignedStoreName = null;
+      retailerPortalLocationId = null;
+      authorizedRetailerLocations = [];
       updateConnectionBadge(false);
       applyRoleVisibility();
       closeSupabaseAuthModal();
@@ -1626,6 +1634,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
         if (adminRow) {
           userRole = "admin";
+          retailerPortalLocationId = null;
+          authorizedRetailerLocations = [];
           const adminLabel = document.getElementById("active-admin-label");
           if (adminLabel) adminLabel.textContent = adminRow.full_name;
           updateConnectionBadge(true, `Admin: ${adminRow.full_name}`);
@@ -1637,17 +1647,38 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             .maybeSingle();
           if (storeUserRow && retailerIdToName[storeUserRow.retailer_id]) {
             userRole = "retailer";
-            assignedStoreName = retailerIdToName[storeUserRow.retailer_id];
+            // Revalidate every selected location on every refresh: revoked, expired and
+            // suspended permissions must immediately revoke browser access as well.
+            const {data: locations, error: locationsError} = await supabaseClient.rpc("my_authorized_retailer_locations");
+            if (locationsError) throw locationsError;
+            authorizedRetailerLocations = (locations || []).filter(r => retailerIdToName[r.retailer_id]);
+            const selected = authorizedRetailerLocations.find(r => r.retailer_id === retailerPortalLocationId)
+              || authorizedRetailerLocations.find(r => r.is_home)
+              || null;
+            retailerPortalLocationId = selected?.retailer_id || null;
+            assignedStoreName = selected ? retailerIdToName[selected.retailer_id] : null;
+            if (!retailerPortalLocationId) {
+              barrelsStore = []; priorPicks = []; allBarrelsPriorInventoryLoaded = false;
+              applyRoleVisibility();
+              if (currentView === "retailer") renderRetailerPortal();
+              throw new Error("No active, authorized retailer location. Contact a club administrator.");
+            }
             const storeBadge = document.getElementById("active-store-badge-name");
             if (storeBadge) storeBadge.textContent = assignedStoreName;
             updateConnectionBadge(true, `Store: ${assignedStoreName}`);
           } else {
             userRole = "public";
+            assignedStoreName = null;
+            retailerPortalLocationId = null;
+            authorizedRetailerLocations = [];
             updateConnectionBadge(true, supabaseSession.user.email);
           }
         }
       } else {
         userRole = "public";
+        assignedStoreName = null;
+        retailerPortalLocationId = null;
+        authorizedRetailerLocations = [];
         updateConnectionBadge(true, "Admin / Store Sign In");
       }
       if (userRole === "admin") {
@@ -1693,20 +1724,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
       // Load barrels from the least-privileged source appropriate to the caller.
       // Public visitors receive only the restricted active-barrel view.
+      // The legacy v_retailer_barrels view always uses HOME. For Feature 020,
+      // query the explicitly selected, server-authorized location instead.
       const barrelQuery = userRole === "public"
-        ? supabaseClient
-            .from("v_public_barrels")
-            .select("*")
-            .order("drop_date", { ascending: false })
+        ? supabaseClient.from("v_public_barrels").select("*").order("drop_date", { ascending: false })
         : userRole === "retailer"
-          ? supabaseClient
-              .from("v_retailer_barrels")
-              .select("*")
-              .order("created_at", { ascending: false })
-          : supabaseClient
-              .from("barrels")
-              .select("*")
-              .order("created_at", { ascending: false });
+          ? supabaseClient.rpc("retailer_barrels_for_location", {p_retailer_id: retailerPortalLocationId})
+          : supabaseClient.from("barrels").select("*").order("created_at", { ascending: false });
 
       const { data: barrelsData, error: barrelsLoadError } = await barrelQuery;
       if (barrelsLoadError) {
@@ -3166,17 +3190,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let distributorInventoryBusy=false;
     async function openDistributorMovementHistory(){
       if(!supabaseSession || !["admin","retailer"].includes(userRole))return;
-      const role=userRole, sessionId=supabaseSession.user?.id;
+      const role=userRole, sessionId=supabaseSession.user?.id, selectedLocationId=retailerPortalLocationId;
       if(document.getElementById("movement-history-dialog"))return;
       const d=document.createElement("dialog");d.id="movement-history-dialog";d.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-5xl max-h-[85vh] overflow-auto";
       d.innerHTML=`<div class="flex justify-between"><h2 class="font-bold text-amber-400">Distributor Movement History</h2><button type="button" id="mh-close">Close</button></div><p class="text-xs my-2">Read-only ledger. Balances refer to distributor stock, not store stock.</p><form class="grid grid-cols-2 gap-2 my-3"><label>Barrel<select name="barrel" class="w-full bg-oak-950 rounded p-2"><option value="">All barrels</option></select></label><label>Retailer<select name="retailer" class="w-full bg-oak-950 rounded p-2"><option value="">All authorized retailers</option></select></label><label>Type<select name="type" class="w-full bg-oak-950 rounded p-2"><option value="">All visible types</option><option value="release">Receipt</option><option value="correction">Correction</option></select></label><label>From transaction date<input name="start" type="date" class="w-full bg-oak-950 rounded p-2"></label><label>Through transaction date<input name="end" type="date" class="w-full bg-oak-950 rounded p-2"></label><button type="submit" class="bg-amber-600 rounded p-2">Apply filters</button></form><div id="mh-results" role="status">Loading…</div><button id="mh-more" type="button" hidden>Load more</button>`;
       document.body.append(d);d.addEventListener("close",()=>d.remove());d.querySelector("#mh-close").onclick=()=>d.close();d.showModal();
       const f=d.querySelector("form"), out=d.querySelector("#mh-results"), more=d.querySelector("#mh-more");let offset=0,busy=false,bs=[],rs=[];
-      const valid=()=>d.isConnected&&userRole===role&&supabaseSession?.user?.id===sessionId;
+      const valid=()=>d.isConnected&&userRole===role&&supabaseSession?.user?.id===sessionId&&(role!=="retailer"||retailerPortalLocationId===selectedLocationId);
       try{
-        const [br,rr]=await Promise.all([supabaseClient.from("barrels").select("id,code,name").order("code"),supabaseClient.from("retailers").select("id,name").order("name")]);
+        const [br,rr]=await Promise.all([role==="retailer" ? Promise.resolve({data:barrelsStore.map(b=>({id:b.id,code:b.code,name:b.name})),error:null}) : supabaseClient.from("barrels").select("id,code,name").order("code"),supabaseClient.from("retailers").select("id,name").order("name")]);
         if(br.error||rr.error)throw br.error||rr.error;if(!valid())return d.close();bs=br.data||[];rs=rr.data||[];
-        if(role==="retailer"){const r=await supabaseClient.rpc("my_retailer_id");if(r.error||!r.data)throw r.error||new Error("Retailer identity unavailable");rs=rs.filter(x=>x.id===r.data);f.elements.retailer.disabled=true;}
+        if(role==="retailer"){rs=rs.filter(x=>x.id===selectedLocationId);f.elements.retailer.disabled=true;}
         for(const b of bs)f.elements.barrel.add(new Option(b.code+" — "+b.name,b.id));for(const r of rs)f.elements.retailer.add(new Option(r.name,r.id));if(role==="retailer")f.elements.retailer.value=rs[0]?.id||"";
         async function load(reset){if(busy||!valid())return;busy=true;more.hidden=true;if(reset){offset=0;out.textContent="Loading…";}try{let q=supabaseClient.from("distributor_inventory_movements").select("id,barrel_id,retailer_id,movement_type,quantity,previous_balance,resulting_balance,actor_user_id,receipt_date,created_at,notes,reverses_movement_id");const e=f.elements;if(e.start.value&&e.end.value&&e.start.value>e.end.value)throw new Error("Invalid date range");if(e.barrel.value)q=q.eq("barrel_id",e.barrel.value);if(e.retailer.value)q=q.eq("retailer_id",e.retailer.value);if(e.type.value)q=q.eq("movement_type",e.type.value);if(e.start.value)q=q.gte("created_at",new Date(e.start.value+"T00:00:00").toISOString());if(e.end.value){const end=new Date(e.end.value+"T00:00:00");end.setDate(end.getDate()+1);q=q.lt("created_at",end.toISOString());}const {data,error}=await q.order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+49);if(error)throw error;if(!valid())return d.close();const names=new Map();let nameLookupFailed=false;if(data?.length){const result=await supabaseClient.rpc("distributor_movement_actor_names",{p_ids:data.map(m=>m.id)});if(result.error){nameLookupFailed=true;}else{for(const item of result.data||[])names.set(item.movement_id,item.actor_name);}}if(!valid())return d.close();if(reset)out.textContent="";for(const m of data||[]){const b=bs.find(x=>x.id===m.barrel_id),r=rs.find(x=>x.id===m.retailer_id),el=document.createElement("div");el.className="border border-oak-700 rounded p-3 my-2";el.innerHTML=`<p class="font-bold">${escapeHTML(b?b.code+" — "+b.name:m.barrel_id)} · ${escapeHTML(r?.name||m.retailer_id||"—")}</p><p>${escapeHTML(m.movement_type)} · ${m.quantity} bottles · Distributor balance ${m.previous_balance} → ${m.resulting_balance}</p><p class="text-xs">Recorded: ${escapeHTML(new Date(m.created_at).toLocaleString())} · Receipt date: ${escapeHTML(m.receipt_date||"—")}</p><p class="text-xs break-all">Actor: ${escapeHTML(names.get(m.id)||(nameLookupFailed?"Name unavailable":"Unknown user"))}</p><p class="text-xs whitespace-pre-wrap">${escapeHTML(m.notes||"")}</p>`;out.append(el);}offset+=(data||[]).length;if(!offset)out.textContent="No matching movements.";more.hidden=(data||[]).length<50;}catch(err){out.textContent=err.message||String(err);offset=0;}finally{busy=false;}}
         f.onsubmit=e=>{e.preventDefault();load(true);};more.onclick=()=>load(false);await load(true);
@@ -5368,9 +5392,38 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // -------------------------------------------------------------------------
     // PARTNER RETAILER PORTAL
     // -------------------------------------------------------------------------
-    function handleAdminStoreSwitch(storeName) {
-      assignedStoreName = storeName;
-      renderRetailerPortal();
+    async function handleAdminStoreSwitch(storeName) {
+      if (userRole === "admin") {
+        if (!RETAILERS.includes(storeName)) return;
+        assignedStoreName = storeName;
+        renderRetailerPortal();
+        return;
+      }
+      if (userRole !== "retailer" || retailerLocationSwitchBusy || !supabaseClient) return;
+      const choice = authorizedRetailerLocations.find(r => r.retailer_id === storeName);
+      if (!choice || choice.retailer_id === retailerPortalLocationId) return;
+      const previousId = retailerPortalLocationId, previousStore = assignedStoreName;
+      retailerLocationSwitchBusy = true;
+      document.getElementById("movement-history-dialog")?.close();
+      document.getElementById("retailer-receipt-dialog")?.close();
+      const select = document.getElementById("admin-retailer-select");
+      if (select) select.disabled = true;
+      const portalContent = document.getElementById("retailer-portal-content");
+      if (portalContent) portalContent.textContent = "Loading authorized store inventory…";
+      try {
+        retailerPortalLocationId = choice.retailer_id;
+        assignedStoreName = retailerDirectory.find(r=>r.id===choice.retailer_id)?.name || null;
+        if (!assignedStoreName) throw new Error("Location is no longer available.");
+        await syncAllFromSupabase({preserveView:true});
+      } catch (err) {
+        retailerPortalLocationId = previousId;
+        assignedStoreName = previousStore;
+        showToast(`Store switch failed: ${err.message||"Refresh and try again."}`, "warning");
+        try {await syncAllFromSupabase({preserveView:true});} catch (reloadError) {console.error("Location refresh failed",reloadError);}
+      } finally {
+        retailerLocationSwitchBusy = false;
+        renderRetailerPortal();
+      }
     }
 
     function renderRetailerPortal() {
@@ -5381,16 +5434,28 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if (!contentEl) return;
 
       if (adminSwitcher) {
-        adminSwitcher.classList.toggle("hidden", userRole !== "admin");
+        adminSwitcher.classList.toggle("hidden", !["admin", "retailer"].includes(userRole));
+      }
+      if (adminSelect && userRole === "retailer") {
+        adminSelect.innerHTML = authorizedRetailerLocations.map(r => {
+          const name = retailerDirectory.find(x=>x.id===r.retailer_id)?.name || r.retailer_name;
+          return `<option value="${escapeHTML(r.retailer_id)}">${escapeHTML(name)}${r.is_home ? " (HOME)" : ""}</option>`;
+        }).join("");
+        adminSelect.value = retailerPortalLocationId || "";
+        adminSelect.disabled = retailerLocationSwitchBusy || authorizedRetailerLocations.length < 2;
       }
       if (userRole === "admin" && !assignedStoreName) {
         assignedStoreName = RETAILERS[0] || "G&G";
       }
-      if (adminSelect && assignedStoreName) {
+      if (adminSelect && userRole === "admin" && assignedStoreName) {
         adminSelect.value = assignedStoreName;
+        adminSelect.disabled = false;
       }
-
-      const store = assignedStoreName || "G&G";
+      if (userRole === "retailer" && !retailerPortalLocationId) {
+        contentEl.textContent = "Retailer location unavailable; sign in again or contact a club administrator.";
+        return;
+      }
+      const store = assignedStoreName || (userRole === "admin" ? "G&G" : "");
       if (titleEl) titleEl.textContent = `${store} — Store Allocation & Prior Pick Stock`;
 
       const barrelCards = barrelsStore.length
@@ -5447,10 +5512,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           }).join("")
         : `<div class="text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800">No barrel allocations found yet.</div>`;
 
+      const visiblePriorPicks = priorPicks.filter(pp => pp.inventoryRows?.some(i => i.storeName === store));
       const priorPickSection = `
         <div class="pt-4 border-t border-oak-700 space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
-          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : priorPicks.length ? priorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>${editable ? `<div class="grid grid-cols-2 gap-3 border-t border-oak-800 pt-3">${[["online","Sold online",inv.post_completion_sold_online],["store","Picked up in store",inv.post_completion_picked_up]].map(([k,label,v])=>`<label class="text-xs text-stone-400">${label}<input type="number" min="0" step="1" data-prior-field="${k}" data-original="${Number(v)||0}" value="${Number(v)||0}" class="block w-full bg-oak-900 border border-oak-700 rounded-lg p-2 text-right text-stone-100"></label>`).join("")}</div><div class="flex justify-end items-center gap-3"><span class="text-xs text-stone-400">Post-completion sales only; exclude OOT orders already deducted.</span><button data-action="save-prior-sales" data-inventory-id="${escapeHTML(inv.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>${editable ? `<div class="grid grid-cols-2 gap-3 border-t border-oak-800 pt-3">${[["online","Sold online",inv.post_completion_sold_online],["store","Picked up in store",inv.post_completion_picked_up]].map(([k,label,v])=>`<label class="text-xs text-stone-400">${label}<input type="number" min="0" step="1" data-prior-field="${k}" data-original="${Number(v)||0}" value="${Number(v)||0}" class="block w-full bg-oak-900 border border-oak-700 rounded-lg p-2 text-right text-stone-100"></label>`).join("")}</div><div class="flex justify-end items-center gap-3"><span class="text-xs text-stone-400">Post-completion sales only; exclude OOT orders already deducted.</span><button data-action="save-prior-sales" data-inventory-id="${escapeHTML(inv.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
       contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
@@ -5458,9 +5524,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
     function openRetailerDistributorReceipt(barrelId) {
       const b=barrelsStore.find(x=>x.id===barrelId);
-      if(userRole!=="retailer" || !assignedStoreName || !b || b.distributorRemaining<=0 || !supabaseClient) return;
+      if(userRole!=="retailer" || !retailerPortalLocationId || !assignedStoreName || !b || b.distributorRemaining<=0 || !supabaseClient) return;
       if(document.getElementById("retailer-receipt-dialog")) return;
-      const store=assignedStoreName;
+      const store=assignedStoreName, receivingLocationId=retailerPortalLocationId;
       const dialog=document.createElement("dialog"); dialog.id="retailer-receipt-dialog";
       dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-md";
       dialog.innerHTML=`<form class="space-y-3"><h2 class="font-bold text-amber-400">Record Distributor Receipt</h2><p>${escapeHTML(b.code)} — ${escapeHTML(b.name)}</p><p>Receiving retailer: ${escapeHTML(store)}</p><p class="text-xs">Distributor stock: ${b.distributorRemaining} bottles</p><label class="block">Bottles received<input name="quantity" required type="number" min="1" max="${b.distributorRemaining}" step="1" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Physical receipt date<input name="date" required type="date" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Notes<textarea name="notes" class="w-full bg-oak-950 border rounded p-2"></textarea></label><p role="status" class="text-sm"></p><div class="flex gap-3"><button type="button" class="rr-cancel">Cancel</button><button type="submit" class="bg-amber-600 rounded px-4 py-2">Record receipt</button></div></form>`;
@@ -5469,17 +5535,22 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
       form.querySelector(".rr-cancel").onclick=()=>{if(!busy)dialog.close();};
       form.onsubmit=async e=>{e.preventDefault();if(busy)return;const q=Number(form.elements.quantity.value),date=form.elements.date.value,notes=form.elements.notes.value;
-        if(userRole!=="retailer"||assignedStoreName!==store||!Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
+        if(userRole!=="retailer"||assignedStoreName!==store||retailerPortalLocationId!==receivingLocationId||!Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
         if(!confirm(`Confirm physical receipt of ${q} bottles at ${store}?`))return;
         busy=true; const controls=[...form.elements];controls.forEach(x=>x.disabled=true);let committed=false;
-        try {const {data:rid,error:re}=await supabaseClient.rpc("my_retailer_id");if(re||!rid)throw new Error(re?.message||"Retailer account unavailable");
-          const {data,error}=await supabaseClient.rpc("receive_distributor_inventory",{p_barrel_id:b.id,p_retailer_id:rid,p_quantity:q,p_receipt_date:date,p_notes:notes});if(error)throw error;if(!data)throw new Error("Receipt confirmation unavailable; check history before retrying.");committed=true;
+        try {const {data,error}=await supabaseClient.rpc("receive_distributor_inventory",{p_barrel_id:b.id,p_retailer_id:receivingLocationId,p_quantity:q,p_receipt_date:date,p_notes:notes});if(error)throw error;if(!data)throw new Error("Receipt confirmation unavailable; check history before retrying.");committed=true;
           await syncAllFromSupabase({preserveView:true});dialog.close();showToast("Receipt recorded. Verify refreshed allocation.","success");
         }catch(err){status.textContent=committed?"Receipt saved; refresh the portal before recording another receipt.":`Receipt not confirmed: ${err.message||"Unknown error"}. Check history before retrying.`;if(committed){form.querySelector(".rr-cancel").disabled=false;}else{controls.forEach(x=>x.disabled=false);}}finally{busy=false;}
       };dialog.showModal();
     }
 
     async function savePriorSales(button) {
+      if (retailerLocationSwitchBusy || !["admin","retailer"].includes(userRole)) return;
+      const currentStore = assignedStoreName;
+      const record = priorPicks.flatMap(pp => pp.inventoryRows || []).find(i => i.id === button.dataset.inventoryId);
+      if (!record || record.storeName !== currentStore) {
+        showToast("This inventory record is not in the selected store. Refresh and try again.", "warning"); return;
+      }
       const card=button.closest('[data-prior-sales-card]'); const a=card.querySelector('[data-prior-field="online"]'), b=card.querySelector('[data-prior-field="store"]');
       const valid=x=>x.value.trim()!=='' && Number.isSafeInteger(Number(x.value)) && Number(x.value)>=0 && Number(x.value)<=2147483647;
       if(!valid(a)||!valid(b)){showToast('Enter valid whole bottle counts.','warning');return;}
@@ -5491,7 +5562,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const splitId = button.dataset.splitId;
       const store = assignedStoreName;
       const barrel = barrelsStore.find(b => b.retailerSplitRecords?.[store]?.id === splitId);
-      if (!["admin", "retailer"].includes(userRole) || !barrel || !supabaseClient) return;
+      if (retailerLocationSwitchBusy || !["admin", "retailer"].includes(userRole) || !barrel || !supabaseClient) return;
       const inputs = [...(button.closest("[data-sales-card]")?.querySelectorAll("[data-sales-field]") || [])];
       const values = {};
       for (const input of inputs) {
