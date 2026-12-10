@@ -887,6 +887,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
           Connect &amp; Sign In
         </button>
+        <button type="button" id="sb-forgot-password-open" class="w-full text-center text-amber-400 hover:text-amber-300 text-xs underline underline-offset-4 py-1">Forgot password?</button>
+        <div id="sb-password-request" hidden class="border border-oak-700 rounded-xl p-3 space-y-3" aria-label="Request password reset">
+          <p class="text-xs text-stone-300">Enter the email for your SSW administrator or retailer account. If an account is eligible, you will receive a password-reset link.</p>
+          <label for="sb-password-reset-email" class="block text-xs text-stone-300">Account email</label>
+          <input id="sb-password-reset-email" type="email" autocomplete="email" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs text-stone-100" placeholder="you@example.com">
+          <button type="button" id="sb-password-reset-send" class="w-full py-2 rounded-xl bg-amber-500 text-oak-950 font-bold text-xs">Send reset link</button>
+          <p id="sb-password-reset-status" class="text-xs text-stone-300" role="status" aria-live="polite"></p>
+          <button type="button" id="sb-password-reset-cancel" class="text-xs text-amber-400 underline underline-offset-4">Back to sign in</button>
+        </div>
       </form>
     </div>
   </div>
@@ -1423,6 +1432,61 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       });
 
       return supabaseClient;
+    }
+
+    // Feature 011: self-service password recovery. This sends a recovery email only;
+    // an email link is still verified by the existing handlePasswordEmailLink flow.
+    function setupPasswordResetRequest() {
+      const pane = document.getElementById("sb-password-request");
+      const status = document.getElementById("sb-password-reset-status");
+      const emailInput = document.getElementById("sb-password-reset-email");
+      const send = document.getElementById("sb-password-reset-send");
+      let requesting = false;
+      document.getElementById("sb-forgot-password-open").addEventListener("click", () => {
+        pane.hidden = false;
+        status.textContent = "";
+        emailInput.value = document.getElementById("sb-login-email").value.trim();
+        emailInput.focus();
+      });
+      document.getElementById("sb-password-reset-cancel").addEventListener("click", () => {
+        if (requesting) return;
+        pane.hidden = true;
+        status.textContent = "";
+      });
+      send.addEventListener("click", async () => {
+        if (requesting) return;
+        const email = emailInput.value.trim().toLowerCase();
+        if (!email || !emailInput.checkValidity()) {
+          status.textContent = "Enter a valid account email address.";
+          emailInput.focus();
+          return;
+        }
+        // The sandbox client uses this project's configured public credentials,
+        // never a service-role credential or a user-provided endpoint.
+        if (!window.supabase) {
+          status.textContent = "Password recovery is temporarily unavailable. Please try again later.";
+          return;
+        }
+        requesting = true;
+        send.disabled = true;
+        status.textContent = "Sending request…";
+        try {
+          const client = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {
+            auth: {persistSession:false, autoRefreshToken:false, detectSessionInUrl:false, storageKey:"ssw_password_reset_request"}
+          });
+          const redirectTo = location.origin + location.pathname;
+          const {error} = await client.auth.resetPasswordForEmail(email, {redirectTo});
+          if (error) throw error;
+          // Do not disclose whether the address belongs to a registered user.
+          status.textContent = "If this email belongs to an eligible account, a password-reset link will be sent. Check your inbox and spam folder.";
+        } catch (error) {
+          status.textContent = "The reset request could not be processed. Please try again later or contact an administrator.";
+          console.warn("Feature 011 password reset request failed:", error?.message || error);
+        } finally {
+          requesting = false;
+          send.disabled = false;
+        }
+      });
     }
 
     async function handleSupabaseSignIn(e) {
@@ -6059,6 +6123,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // -------------------------------------------------------------------------
     window.addEventListener("DOMContentLoaded", async () => {
       setupDelegatedEventListeners();
+      setupPasswordResetRequest();
       setupAppearance();
       document.getElementById("retailer-manage-open").addEventListener("click",openRetailerDirectory);
       document.getElementById("store-overview-refresh").addEventListener("click",async()=>{try{await syncAllFromSupabase({preserveView:true});}catch(err){showToast(err.message||String(err),"warning");}});
