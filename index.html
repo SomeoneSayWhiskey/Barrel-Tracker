@@ -3149,6 +3149,26 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const p = savedPricing(o);
       return `Current: ${o.qty} × ${savedMoney(o.currentBottleUnitPrice)} = ${savedMoney(p.current)} | Prior picks: ${p.lines} | Prior subtotal: ${savedMoney(p.prior)} | Shipping: ${savedMoney(o.shippingTotal)} | Total: ${savedMoney(o.orderTotal)}`;
     }
+    async function showOOTReservationDetails(orderId) {
+      if (userRole !== "admin" || !supabaseSession || !supabaseClient) return;
+      const uid = supabaseSession.user.id;
+      const dialog = document.createElement("dialog");
+      dialog.className = "bg-oak-900 text-stone-100 border border-oak-600 rounded-xl p-5 w-full max-w-lg";
+      const heading = document.createElement("h2"); heading.className="font-bold text-lg mb-3"; heading.textContent="Retailer reservations";
+      const output = document.createElement("div"); output.setAttribute("role","status"); output.textContent="Loading reservations…";
+      const close = document.createElement("button"); close.type="button"; close.className="mt-4 px-4 py-2 rounded bg-oak-700"; close.textContent="Close"; close.onclick=()=>dialog.close();
+      dialog.append(heading,output,close); document.body.append(dialog); dialog.addEventListener("close",()=>dialog.remove(),{once:true}); dialog.showModal();
+      try {
+        const {data,error}=await supabaseClient.rpc("oot_reservation_details",{p_order_ids:[orderId]});
+        if(!dialog.open || userRole!=="admin" || supabaseSession?.user?.id!==uid){if(dialog.open)dialog.close();return;}
+        if(error)throw error;
+        output.textContent="";
+        if(!data?.length){output.textContent="No reservation records available. Historical orders may require reconciliation.";return;}
+        for(const r of data){const line=document.createElement("div");line.className="border-b border-oak-700 py-2";line.textContent=`${r.retailer_name} — ${r.quantity} bottles — ${r.status}`;output.append(line);}
+        const note=document.createElement("p");note.className="text-xs text-stone-400 mt-3";note.textContent="Released entries are historical and do not count against current inventory.";output.append(note);
+      } catch(err){output.textContent="Reservation details unavailable. Please retry.";}
+    }
+    function reservationDetailsButton(orderId){return `<button type="button" class="text-xs underline text-sky-300 mt-1" data-action="oot-reservation-details" data-order-id="${escapeHTML(orderId)}">Retailer reservations</button>`;}
     function renderOOTPortalTable() {
       const b = getActiveBarrel();
       const tbody = document.getElementById("oot-orders-tbody");
@@ -3205,7 +3225,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <div>${escapeHTML(o.shipFirst)} ${escapeHTML(o.shipLast)}</div>
               <div class="text-[11px] text-stone-400">${escapeHTML(fullStreet)}</div>
             </td>
-            <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}</td>
+            <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}<div>${reservationDetailsButton(o.id)}</div></td>
             <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
             <td class="py-3 px-3">${shipmentControl(o)}</td>
             <td class="py-3 px-3">${coordinatorControl(o)}</td>
@@ -3501,7 +3521,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                   <span class="text-stone-100 font-medium">${escapeHTML(p.barrelName)}</span>
                   <span class="text-stone-400">(${escapeHTML(p.submittedDate)})</span>
                   <span class="ml-1 text-[10px] font-semibold ${p.paid ? "text-emerald-400" : "text-amber-400"}">[${escapeHTML(p.order.paidStatus)}]</span>
-                  <div class="mt-1 text-stone-200">Payment & Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div class="font-mono text-amber-300">${escapeHTML(p.order.orderReference || "Reference unavailable")}</div><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div></details>
+                  <div class="mt-1 text-stone-200">Payment & Shipping Coordinator: ${coordinatorControl(p.order)}</div><details class="mt-1"><summary class="cursor-pointer">Order details</summary><div class="font-mono text-amber-300">${escapeHTML(p.order.orderReference || "Reference unavailable")}</div><div>${escapeHTML(p.barrelCode)} · ${escapeHTML(p.order.method)} · Current: ${p.currentQty} · Prior: ${p.priorPickQty}</div><div>${escapeHTML(p.order.priorPicksList)}</div><div>${escapeHTML(p.order.fbName)} · ${escapeHTML(p.order.email)} · ${escapeHTML(p.order.phone)}</div><div>${escapeHTML([p.order.shipFirst,p.order.shipLast,p.order.street,p.order.unit,p.order.city,p.order.state,p.order.zip].filter(Boolean).join(" "))}</div><div>Payment: ${escapeHTML(p.order.platform)} · ${savedMoney(p.totalSpend)} · ${escapeHTML(p.order.paidVerifiedAt || "")}</div><div>${escapeHTML(savedPricingText(p.order))}</div><div>Handoff: ${escapeHTML(p.order.handoffNotes || "None")} · Medallion: ${p.order.includeMedallion ? "Yes" : "No"}</div><div>Shipment: ${shipmentControl(p.order)}</div>${reservationDetailsButton(p.order.id)}</details>
                 </div>
               `).join("")}
             </div>
@@ -5097,6 +5117,23 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     function readBottleLimit(prefix){return document.getElementById(prefix+"-unlimited").checked ? null : Number(document.getElementById(prefix+"-limit").value);}
     for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-unlimited").addEventListener("change",()=>syncBottleLimit(prefix));
     function openMemberReleases(){if(adminPreview && userRole==="admin" && supabaseSession)return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
+    let sharedReleaseStock=new Map(), sharedStockRequest=0;
+    function effectiveMemberLimit(b){
+      if(adminPreview)return b.maxBottles===null?null:(b.maxBottles??1);
+      const stock=sharedReleaseStock.get(b.id);
+      return stock===undefined?0:Math.min(stock,b.maxBottles===null?stock:(b.maxBottles??1));
+    }
+    async function refreshSharedReleaseStock(){
+      const request=++sharedStockRequest;
+      try{
+        if(!supabaseClient)throw Error("Database unavailable");
+        const {data,error}=await supabaseClient.rpc("oot_open_release_availability");
+        if(error)throw error;
+        if(request!==sharedStockRequest)return;
+        sharedReleaseStock=new Map((data||[]).filter(r=>Number.isSafeInteger(Number(r.available))&&Number(r.available)>=0).map(r=>[r.barrel_id,Number(r.available)]));
+      }catch(e){if(request!==sharedStockRequest)return;sharedReleaseStock=new Map();}
+      if(currentView==="member"){renderMemberActiveBarrelBanner(false);updateMemberFormEstimate();}
+    }
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
     let paymentOptionsRequest=0, paymentOptionsKey="", paymentOptionsPreference="";
     async function refreshMemberPaymentOptions(force=false){
@@ -5129,11 +5166,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if(edit){document.getElementById("rn-tasting").value=b.tastingNotes||"";document.getElementById("rn-other").value=b.otherNotes||"";document.getElementById("release-notes-only-form").onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const notes={tasting_notes:document.getElementById("rn-tasting").value.trim(),other_notes:document.getElementById("rn-other").value.trim()};const {data,error}=await supabaseClient.from("barrels").update(notes).eq("id",id).select("id,tasting_notes,other_notes").single();if(error||!data)throw error||new Error("Save not confirmed");b.tastingNotes=data.tasting_notes;b.otherNotes=data.other_notes;d.close();loadBarrelIntoUI();showToast("Release notes saved","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}};}
       d.showModal();
     }
-    function renderMemberActiveBarrelBanner(){
+    function renderMemberActiveBarrelBanner(refresh=true){
       const releases=openMemberReleases(), banner=document.getElementById("member-active-barrel-banner"), list=document.getElementById("mem-releases");
       const old=new Map(memberSelections().map(x=>[x.barrel_id,x.quantity]));
       banner.innerHTML=releases.length?releases.map(b=>`<div class="p-3 border-b border-oak-700"><strong>${escapeHTML(b.name)} (${escapeHTML(b.code)})</strong>${adminPreview?` <span class="text-xs text-amber-400">${escapeHTML(b.status)}</span>`:""}${stickerMarkup(b)}<p>${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))} • ${escapeHTML(b.primaryRetailer)} • $${computeBarrelMetrics(b).taxedPrice.toFixed(2)}</p>${releaseNotesMarkup(b)}</div>`).join(""):"No OOT release currently open. Check back soon.";
-      list.innerHTML=releases.map(b=>`<label class="block">${escapeHTML(b.name)} (${b.maxBottles===null?"No Limit":"max "+(b.maxBottles??1)})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" ${b.maxBottles===null?"":`max="${b.maxBottles??1}"`} step="1" value="${old.get(b.id)??(releases.length===1?1:0)}"></label>`).join("");
+      list.innerHTML=releases.map(b=>{
+        const limit=effectiveMemberLimit(b), stock=sharedReleaseStock.get(b.id);
+        const label=adminPreview?"Preview — "+(limit===null?"No Limit":"max "+limit):stock===undefined?"Availability unavailable":stock===0?"Sold out":`${stock} available • max ${limit}`;
+        const value=limit===0?0:Math.min(old.get(b.id)??(releases.length===1?1:0),limit??Number.MAX_SAFE_INTEGER);
+        return `<label class="block">${escapeHTML(b.name)} (${label})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" ${limit===null?"":`max="${limit}"`} ${limit===0?"disabled":""} step="1" value="${value}"></label>`;
+      }).join("");
+      if(refresh&&!adminPreview)void refreshSharedReleaseStock();
       void refreshMemberPaymentOptions();
       document.getElementById("member-form-closed-banner").classList.toggle("hidden",!!releases.length);document.getElementById("oot-member-form").classList.toggle("hidden",!releases.length);
     }
@@ -5240,7 +5283,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         : 0;
       const grandTotal = currentSubtotal + priorSubtotal + shipCost;
 
-      if (selections.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!openMemberReleases().some(b=>b.id===x.barrel_id&&(b.maxBottles===null||x.quantity<=(b.maxBottles??1))))) {totalEl.textContent="Unavailable";breakdownEl.textContent="Select quantities within release limits.";return;}
+      if (selections.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!openMemberReleases().some(b=>b.id===x.barrel_id&&(effectiveMemberLimit(b)===null||x.quantity<=effectiveMemberLimit(b))))) {totalEl.textContent="Unavailable";breakdownEl.textContent="Select quantities within shared inventory and member limits.";return;}
       if (hasMissingPriorPrice || hasInvalidPriorQuantity) {
         totalEl.textContent = "Unavailable";
         breakdownEl.textContent = hasMissingPriorPrice
@@ -5272,7 +5315,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
 
       const releases=memberSelections(), open=openMemberReleases();
-      if(!releases.length||releases.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!open.some(b=>b.id===x.barrel_id&&(b.maxBottles===null||x.quantity<=(b.maxBottles??1))))){showToast("Select at least one release within its bottle limit.","warning");return;}
+      if(!releases.length||releases.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!open.some(b=>b.id===x.barrel_id&&(effectiveMemberLimit(b)===null||x.quantity<=effectiveMemberLimit(b))))){showToast("Select at least one release within available inventory and its member limit.","warning");return;}
       const qtyRequested=releases.reduce((n,x)=>n+x.quantity,0);
 
       const checkedPriors = Array.from(document.querySelectorAll(".mem-prior-checkbox:checked"));
@@ -5398,7 +5441,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -5586,6 +5629,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "toggle-oot-paid":
             toggleOOTPaidStatus(btn.dataset.orderId);
+            break;
+          case "oot-reservation-details":
+            showOOTReservationDetails(btn.dataset.orderId);
             break;
           case "arm-oot-delete":
             armOOTDelete(btn.dataset.orderId);
