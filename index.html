@@ -2783,7 +2783,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       el.value=active&&names.length===1?names[0]:prev;el.disabled=active&&names.length===1;el.required=active;
       document.getElementById('eb-coordinator-hint').textContent=active&&names.length===1?'Coordinator matches the existing drop. Use Reassign entire drop to change it.':active?'An eligible Payment & Shipping Coordinator is required.':'Coordinator assignment is optional.';
     }
-    const distributorProtectedEditFields = ["distillery","primary-retailer","retailer-btls","hb-store","hb-artists","hb-gifts","inv-gg","inv-liberty","inv-bethany","inv-apollo"];
+    const distributorProtectedEditFields = ["distillery","primary-retailer","retailer-btls","hb-store","hb-artists","hb-gifts"];
     function renderEditDistributorInventory(b) {
       const managed = b.distributorInitial > 0;
       const d = distributorDirectory.find(x=>x.id===b.distributorId);
@@ -2793,19 +2793,30 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-distributor-lock-hint").textContent = managed ? "Distributor-managed allocations are locked. Use inventory receipt or correction transactions to change allocations." : "Distributor balances are read-only here.";
       for (const field of distributorProtectedEditFields) {
         const el = document.getElementById("eb-"+field);
+        // Feature 015: store bottle inputs are generated dynamically and no longer
+        // have legacy IDs such as eb-inv-gg. Never dereference a missing node.
+        if (!el) continue;
         el.disabled = managed;
         el.classList.toggle("opacity-60", managed);
       }
+      // Keep distributor-managed store allocations locked even for newly added retailers.
+      document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input").forEach(el => {
+        el.disabled = managed;
+        el.classList.toggle("opacity-60", managed);
+      });
     }
     async function openEditBarrelModal(barrelId) {
       if(editingBarrel){showToast("A barrel save is currently in progress", "warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b){showToast("Barrel not found in current data. Refresh inventory and try again.", "warning");return;}
-      // Open first so an asynchronous directory request cannot make Edit All appear unresponsive.
+      // Feature 015 Rev04: Open the editor synchronously. Directory networking must never gate UI visibility.
       const editDialog = document.getElementById("edit-barrel-modal");
       if (!editDialog){showToast("Edit Barrel form was not found. Reload the page.","warning");return;}
+      const infoDialog = document.getElementById("release-info-dialog");
+      if (infoDialog?.open) infoDialog.close();
+      editDialog.classList.remove("hidden");
+      editDialog.setAttribute("aria-busy", "true");
       try {
-        await loadDistilleryDirectory();
       resetSticker("eb",b);
       renderEditDistributorInventory(b);
       document.getElementById("eb-id").value = b.id;
@@ -2841,6 +2852,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         if (inactive) return `<div class="block text-xs text-stone-400">${escapeHTML(r)} — Inactive (historical only)<div class="w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-300">${existing} bottles · read-only</div></div>`;
         return `<label class="block text-xs text-stone-400">${escapeHTML(r)} Bottles<input type="number" min="0" step="1" data-store="${escapeHTML(r)}" value="${existing}" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100"></label>`;
       }).join("");
+      // Dynamic store fields are created after the initial distributor summary render.
+      // Reapply the distributor-managed lock to these actual input elements.
+      renderEditDistributorInventory(b);
       updateEditModalStoreTotal();
 
       document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
@@ -2850,12 +2864,18 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       refreshEditShipping();
       document.getElementById('eb-status').onchange=refreshEditShipping;
       document.getElementById('eb-drop-date').onchange=refreshEditShipping;
-      editDialog.classList.remove("hidden");
       document.getElementById("edit-barrel-form").scrollTop = 0;
       safeRefreshIcons();
+      // Refresh supporting directory lists separately; a stalled request must not block Edit All.
+      loadDistilleryDirectory().catch(err => {
+        console.warn("Edit All directory refresh unavailable:", err);
+        showToast("Editor opened; distillery directory could not refresh: " + (err?.message || String(err)), "warning");
+      });
       } catch (err) {
-        console.error("Edit All failed to open:",err);
-        showToast("Unable to open Edit All: " + (err?.message || String(err)), "warning");
+        console.error("Edit All failed to initialize:",err);
+        showToast("Unable to initialize Edit All: " + (err?.message || String(err)), "warning");
+      } finally {
+        editDialog.removeAttribute("aria-busy");
       }
     }
 
