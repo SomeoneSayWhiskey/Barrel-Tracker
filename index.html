@@ -2798,10 +2798,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
     }
     async function openEditBarrelModal(barrelId) {
-      if(editingBarrel)return;
-      try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
+      if(editingBarrel){showToast("A barrel save is currently in progress", "warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
-      if (!b) return;
+      if (!b){showToast("Barrel not found in current data. Refresh inventory and try again.", "warning");return;}
+      // Open first so an asynchronous directory request cannot make Edit All appear unresponsive.
+      const editDialog = document.getElementById("edit-barrel-modal");
+      if (!editDialog){showToast("Edit Barrel form was not found. Reload the page.","warning");return;}
+      try {
+        await loadDistilleryDirectory();
       resetSticker("eb",b);
       renderEditDistributorInventory(b);
       document.getElementById("eb-id").value = b.id;
@@ -2846,9 +2850,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       refreshEditShipping();
       document.getElementById('eb-status').onchange=refreshEditShipping;
       document.getElementById('eb-drop-date').onchange=refreshEditShipping;
-      document.getElementById("edit-barrel-modal").classList.remove("hidden");
+      editDialog.classList.remove("hidden");
       document.getElementById("edit-barrel-form").scrollTop = 0;
       safeRefreshIcons();
+      } catch (err) {
+        console.error("Edit All failed to open:",err);
+        showToast("Unable to open Edit All: " + (err?.message || String(err)), "warning");
+      }
     }
 
     function closeEditBarrelModal() {
@@ -5858,7 +5866,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           case "edit-release-notes":
             openReleaseInfo(btn.dataset.barrelId,true); break;
           case "open-edit-barrel-modal":
-            openEditBarrelModal(btn.dataset.barrelId);
+            e.preventDefault();
+            if (btn.dataset.opening === "true") break;
+            btn.dataset.opening = "true";
+            btn.setAttribute("aria-busy", "true");
+            Promise.resolve().then(() => openEditBarrelModal(btn.dataset.barrelId))
+              .catch(err => { console.error("Edit All click error:",err); showToast("Edit All could not open: " + (err?.message || String(err)), "warning"); })
+              .finally(() => { delete btn.dataset.opening; btn.removeAttribute("aria-busy"); });
             break;
           case "close-edit-barrel-modal":
             closeEditBarrelModal();
