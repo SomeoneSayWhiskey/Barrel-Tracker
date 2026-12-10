@@ -2638,10 +2638,27 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
     function renderStickerSelection(prefix) {
       const state=stickerSelections.get(prefix), img=document.getElementById(prefix+"-preview");
-      if(img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
-      const url=state.file?URL.createObjectURL(state.file):state.savedURL;
-      if(url) img.src=url; else img.removeAttribute("src");
-      img.classList.toggle("hidden",!url);
+      const file=state.file;
+      img.classList.add("hidden");
+      img.removeAttribute("src");
+      if(file) {
+        const reader=new FileReader();
+        reader.onload=()=>{
+          if(stickerSelections.get(prefix)!==state || state.file!==file) return;
+          img.src=reader.result;
+          img.classList.remove("hidden");
+        };
+        reader.onerror=()=>{
+          if(stickerSelections.get(prefix)!==state || state.file!==file) return;
+          state.file=null;
+          renderStickerSelection(prefix);
+          showToast("Unable to read sticker image. Please select it again.","warning");
+        };
+        reader.readAsDataURL(file);
+      } else if(state.savedURL) {
+        img.src=state.savedURL;
+        img.classList.remove("hidden");
+      }
       document.getElementById(prefix+"-art-status").textContent=state.file?`${state.file.name || "Pasted image"} — ready to save`:"No new image selected.";
       document.getElementById(prefix+"-art-clear").classList.toggle("hidden",!state.file);
     }
