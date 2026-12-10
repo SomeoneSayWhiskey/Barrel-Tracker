@@ -5302,8 +5302,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
     async function handleMemberFormSubmit(e) {
       e.preventDefault();
-      if(adminPreview){memberStatus("Preview only. No order can be submitted.");return;}
-      const b = getPublicDropBarrel();
+      if(adminPreview && (userRole!=="admin" || !supabaseSession)){memberStatus("Administrator session required.");return;}
+      const b = adminPreview ? openMemberReleases()[0] : getPublicDropBarrel();
       if (!b) {
         showToast("No active Single Barrel drop is open right now.", "warning");
         return;
@@ -5395,6 +5395,22 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         submittedAt: new Date().toISOString()
       };
 
+      if(adminPreview){
+        memberPending=null;
+        const money=n=>"$"+Number(n).toFixed(2);
+        const items=[...releases.map(x=>{const barrel=open.find(b=>b.id===x.barrel_id);return {name:barrel.name,quantity:x.quantity,price:computeBarrelMetrics(barrel).taxedPrice};}),...selectedPriors.map(x=>({name:x.checkbox.dataset.priorName,quantity:x.quantity,price:Number(x.checkbox.dataset.priorPrice)}))];
+        const subtotal=items.reduce((n,x)=>n+Math.round(x.price*100)*x.quantity,0)/100;
+        const count=items.reduce((n,x)=>n+x.quantity,0);
+        const shipping=newOrder.method==="Ship"?25+5*(count-1):0;
+        const lines=["SIMULATION ONLY — no order, reservation or email will be created.",...items.map(x=>`${x.name} — ${x.quantity} × ${money(x.price)} = ${money(x.quantity*x.price)}`),"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(subtotal),"Shipping: "+money(shipping),"Estimated total: "+money(subtotal+shipping),"Previously held bottles are excluded from this simulation."];
+        if(newOrder.method==="Ship")lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
+        document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
+        document.getElementById("mem-confirm-address").checked=false;
+        document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
+        document.getElementById("mem-final").disabled=true;
+        document.getElementById("mem-review").classList.remove("hidden");memberStatus("Preview only — simulated review. Submission disabled.");return;
+      }
       if (!memberAuth || !memberVerifiedEmail || newOrder.email !== memberVerifiedEmail) { memberStatus("Verify your email first."); return; }
       document.getElementById("mem-review-error").classList.add("hidden");
       const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -5425,7 +5441,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       el("oot-member-form").reset(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
       el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
-      el("mem-final").disabled=false; el("mem-email").readOnly=false; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden"); memberStatus("");
+      el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden"); memberStatus("");
     }
     function setupMemberVerification(){
       const el=id=>document.getElementById(id);
@@ -5433,10 +5449,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(userRole!=="admin"||!supabaseSession||memberAuth){showToast("Administrator session required; refresh to clear any member session.","warning");return;}
         resetAdminPreview(); adminPreview=true; el("admin-preview-mode").value="live"; el("admin-preview-description").textContent="Currently open releases. Estimates exclude previously held bottles."; switchView("member");
         el("admin-preview-banner").classList.remove("hidden"); el("mem-auth").classList.add("hidden"); memberEdit();
-        el("mem-final").disabled=true; el("oot-member-form").querySelector('button[type="submit"]').classList.add("hidden");
-        memberStatus("Preview only — use the live estimate below. No verification or submission.");
+        el("mem-final").disabled=true; el("mem-final").textContent="Submission disabled in preview"; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden");
+        memberStatus("Preview only — review a simulated order. No verification or submission.");
       });
-      el("admin-preview-mode").addEventListener("change",()=>{if(!adminPreview)return;adminPreviewMode=el("admin-preview-mode").value;sharedReleaseStock=new Map();++sharedStockRequest;el("admin-preview-description").textContent=extendedPreview()?"Includes upcoming, unscheduled and closed-window releases. Inventory reflects current allocations; estimates exclude previously held bottles.":"Currently open releases. Estimates exclude previously held bottles.";renderMemberActiveBarrelBanner();updateMemberFormEstimate();});
+      el("admin-preview-mode").addEventListener("change",()=>{if(!adminPreview)return;memberEdit();adminPreviewMode=el("admin-preview-mode").value;sharedReleaseStock=new Map();++sharedStockRequest;el("admin-preview-description").textContent=extendedPreview()?"Includes upcoming, unscheduled and closed-window releases. Inventory reflects current allocations; estimates exclude previously held bottles.":"Currently open releases. Estimates exclude previously held bottles.";renderMemberActiveBarrelBanner();updateMemberFormEstimate();});
       el("admin-preview-exit").addEventListener("click",()=>switchView("admin"));
       const run=(id,fn)=>el(id).addEventListener("click",async()=>{if(adminPreview)return;el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
       run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
