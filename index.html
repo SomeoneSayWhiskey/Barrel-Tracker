@@ -5116,7 +5116,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
     function readBottleLimit(prefix){return document.getElementById(prefix+"-unlimited").checked ? null : Number(document.getElementById(prefix+"-limit").value);}
     for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-unlimited").addEventListener("change",()=>syncBottleLimit(prefix));
-    function openMemberReleases(){if(adminPreview && userRole==="admin" && supabaseSession)return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&(!b.ootWindowOpen||now>=new Date(b.ootWindowOpen))&&(!b.ootWindowClose||now<=new Date(b.ootWindowClose)));}
+    function openMemberReleases(){if(adminPreview && userRole==="admin" && supabaseSession)return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&!!b.ootWindowOpen&&!!b.ootWindowClose&&now>=new Date(b.ootWindowOpen)&&now<new Date(b.ootWindowClose));}
     let sharedReleaseStock=new Map(), sharedStockRequest=0;
     function effectiveMemberLimit(b){
       if(adminPreview)return b.maxBottles===null?null:(b.maxBottles??1);
