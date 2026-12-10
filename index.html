@@ -2630,7 +2630,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
     function stickerMarkup(b) {
       const url = stickerURL(b.stickerImageUrl);
-      return b.hasSticker && url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img src="${escapeHTML(url)}" alt="Tater sticker artwork (open full size)" class="max-h-32 max-w-full rounded-lg border border-oak-700" loading="lazy"></a>` : "";
+      return url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img src="${escapeHTML(url)}" alt="Tater sticker artwork (open full size)" class="max-h-32 max-w-full rounded-lg border border-oak-700" loading="lazy"></a>` : "";
     }
     const stickerSelections = new Map();
     function stickerFileError(file) {
@@ -2655,7 +2655,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           showToast("Unable to read sticker image. Please select it again.","warning");
         };
         reader.readAsDataURL(file);
-      } else if(state.savedURL) {
+      } else if(state.savedURL && !document.getElementById(prefix+"-remove").checked) {
         img.src=state.savedURL;
         img.classList.remove("hidden");
       }
@@ -2687,7 +2687,25 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       zone.addEventListener("dragleave",e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove("border-amber-400");});
       zone.addEventListener("drop",e=>{e.preventDefault();zone.classList.remove("border-amber-400");selectStickerFiles(prefix,Array.from(e.dataTransfer.files));});
       zone.addEventListener("paste",e=>{e.preventDefault();const files=Array.from(e.clipboardData?.files||[]);selectStickerFiles(prefix,files.length?files:Array.from(e.clipboardData?.items||[]).filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean));});
+      document.getElementById(prefix+"-remove").addEventListener("change",()=>{const state=stickerSelections.get(prefix);if(state){if(document.getElementById(prefix+"-remove").checked)state.file=null;renderStickerSelection(prefix);}});
       document.getElementById(prefix+"-art-clear").addEventListener("click",()=>{const state=stickerSelections.get(prefix);if(state){state.file=null;input.value="";renderStickerSelection(prefix);}});
+    }
+    function stickerObjectPath(value) {
+      const url=stickerURL(value); if(!url)return null;
+      const u=new URL(url), path=u.pathname.slice("/storage/v1/object/public/tater-stickers/".length);
+      return !u.search && !u.hash && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|jpeg|webp)$/i.test(path) ? path : null;
+    }
+    async function cleanupSticker(value) {
+      if(!value)return;
+      const path=stickerObjectPath(value);
+      if(!path){showToast("Artwork cleanup skipped: unrecognized storage path.","warning");return;}
+      try {
+        const {data,error}=await supabaseClient.storage.from("tater-stickers").remove([path]);
+        if(error || !Array.isArray(data) || !data.some(o=>o.name===path)) throw error||new Error("Deletion not confirmed (object may still be referenced).");
+      } catch(err){console.warn("Sticker cleanup not confirmed",err);showToast("Artwork storage cleanup not confirmed; existing references are protected.","warning");}
+    }
+    function stickerSaveRejected(error) {
+      return /^[0-9A-Z]{5}$/.test(error?.code||"") && !/^(08|57|XX)/.test(error.code);
     }
     async function stickerPayload(prefix,b={}) {
       if(userRole!=="admin" || !supabaseClient || !supabaseSession) throw new Error("Administrator login required");
@@ -2695,16 +2713,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const remove=document.getElementById(prefix+"-remove").checked;
       if(file && remove) throw new Error("Choose replacement or removal, not both.");
       let url=remove ? null : b.stickerImageUrl||null;
+      const hasSticker=document.getElementById(prefix+"-sticker").checked || !!file;
       if(file) {
         const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file.type];
         if(stickerFileError(file)) throw new Error(stickerFileError(file));
         const path=crypto.randomUUID()+"."+ext;
         const bucket=supabaseClient.storage.from("tater-stickers");
+        url=bucket.getPublicUrl(path).data.publicUrl;
         const {error}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
         if(error) throw error;
-        url=bucket.getPublicUrl(path).data.publicUrl;
       }
-      return {has_sticker:document.getElementById(prefix+"-sticker").checked || !!file,sticker_image_url:url};
+      return {has_sticker:hasSticker,sticker_image_url:url};
     }
     function structuredBarrelFields(prefix) {
       const val=k=>document.getElementById(prefix+"-"+k).value.trim();
@@ -2743,6 +2762,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
     }
     async function openEditBarrelModal(barrelId) {
+      if(editingBarrel)return;
       try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
@@ -2803,20 +2823,27 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (pill) pill.textContent = `Total: ${total} btls`;
     }
 
+    let editingBarrel=false;
     async function handleSaveEditedBarrel(e) {
+      e.preventDefault(); if(editingBarrel)return;
+      editingBarrel=true; const btn=e.target.querySelector('button[type="submit"]'); if(btn)btn.disabled=true;
+      try { await saveEditedBarrel(e); } catch(err){showToast("Save could not be confirmed; refresh before retrying. "+(err.message||""),"warning");} finally {editingBarrel=false;if(btn)btn.disabled=false;}
+    }
+    async function saveEditedBarrel(e) {
       e.preventDefault();
       const barrelId = document.getElementById("eb-id").value;
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b) return;
+      if(userRole!=="admin"||!supabaseClient||!supabaseSession||!/^[0-9a-f-]{36}$/i.test(barrelId)){showToast("Administrator login and saved barrel required","warning");return;}
 
       const distributorManaged = b.distributorInitial > 0;
       let structured; try { structured=structuredBarrelFields("eb"); structured.distillery_id=distributorManaged ? b.distilleryId : resolveDistillery(document.getElementById("eb-distillery").value).id; structured.original_barrel_number=document.getElementById("eb-original-number").value.trim(); } catch(err) { showToast(err.message,"warning"); return; }
-      let art; try { art=await stickerPayload("eb",b); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
       const selectedRoles=Object.fromEntries(COORDINATOR_ROLES.map(r=>[r.key,document.getElementById('eb-role-'+r.key).value]));
       const roleIds={};for(const r of COORDINATOR_ROLES){const n=selectedRoles[r.key];if(n===(b.coordinators?.[r.key]||''))continue;if(n&&!adminPaymentProfiles[n]?.id){showToast('Select an active coordinator','warning');return;}roleIds[r.key]=n?adminPaymentProfiles[n].id:null;}
       if(newStatus==='active'){const name=selectedRoles.shipping,date=document.getElementById('eb-drop-date').value;if(!date||!eligibleShipping(name)||dropShippingNames(date,b.id).some(n=>n!==name)){showToast('Select an eligible matching Payment & Shipping Coordinator and drop date.','warning');return;}}
       const previousBarrel=structuredClone(b);
+      let art;
       const notes={tasting_notes:document.getElementById("eb-tasting-notes").value.trim(),other_notes:document.getElementById("eb-other-notes").value.trim()};
 
 
@@ -2852,9 +2879,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
 
-        const { data: rRow } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
-        const { error } = await supabaseClient.rpc("edit_barrel_with_coordinators",{p_id:barrelId,p_roles:roleIds,p_barrel:{
-          ...art, ...notes, ...structured,
+        let payload;
+        try {
+        const { data: rRow,error:retailerError } = await supabaseClient.from("retailers").select("id").eq("name", b.primaryRetailer).single();
+        if(retailerError||!rRow)throw retailerError||new Error("Primary retailer missing");
+        payload={
+          ...notes, ...structured,
           code: b.code,
           name: b.name,
           distillery: b.distillery,
@@ -2873,14 +2903,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           oot_window_open: b.ootWindowOpen ? new Date(b.ootWindowOpen).toISOString() : null,
           oot_window_close: b.ootWindowClose ? new Date(b.ootWindowClose).toISOString() : null,
           updated_at: new Date().toISOString()
-        }});
+        };
+        art=await stickerPayload("eb",previousBarrel);
+        } catch(err){Object.assign(b,previousBarrel);throw err;}
+        let error;
+        try { ({error}=await supabaseClient.rpc("edit_barrel_with_coordinators",{p_id:barrelId,p_roles:roleIds,p_barrel:{...payload,...art}})); } catch(err){Object.assign(b,previousBarrel);throw err;}
 
         if (error) {
+          if(stickerSaveRejected(error)&&art.sticker_image_url!==previousBarrel.stickerImageUrl)await cleanupSticker(art.sticker_image_url);
           Object.assign(b,previousBarrel);
           showToast(`DB save error: ${error.message}`, "warning");
           return;
         }
 
+        b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url;
+        if(previousBarrel.stickerImageUrl!==art.sticker_image_url)await cleanupSticker(previousBarrel.stickerImageUrl);
         if (!distributorManaged) {
         const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
         const nameToId = {};
@@ -3063,9 +3100,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const d=distilleryDirectory.find(x=>x.name.toLowerCase()===val("distillery").toLowerCase()); structured.distillery_id=d?.id||null; structured.original_barrel_number=val("original-number");
         const directory={distillery_name:val("distillery"),distillery_abbreviation:val("distillery-abbreviation").toUpperCase(),distributor_bottles_initial:num("distributor-held")};
         if(!d?.distributor_id){if(!val("distributor"))throw new Error("Select a distributor");if(val("distributor")==="new"){directory.new_distributor=Object.fromEntries(["name","abbreviation"].map(k=>[k,val("new-distributor-"+k)]));}else directory.distributor_id=val("distributor");}
-        const art=await stickerPayload("nb");
-        const p={...art,...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:readBottleLimit("nb"),code:"",name:val("name"),distillery:d?.name||val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
-        const {data:id,error}=await supabaseClient.rpc("create_barrel_with_directory",{p,splits,coordinators,directory});if(error)throw error;saved=true;
+        const p={...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:readBottleLimit("nb"),code:"",name:val("name"),distillery:d?.name||val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
+        const art=await stickerPayload("nb"); Object.assign(p,art);
+        const {data:id,error}=await supabaseClient.rpc("create_barrel_with_directory",{p,splits,coordinators,directory});if(error){if(stickerSaveRejected(error))await cleanupSticker(art.sticker_image_url);throw error;}saved=true;
         document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
     }
