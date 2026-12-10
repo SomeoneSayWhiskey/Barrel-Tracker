@@ -150,6 +150,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <i data-lucide="history" class="w-3.5 h-3.5"></i>
               <span>OOT History</span>
             </button>
+            <button id="tab-store-overview" type="button" data-action="switch-view" data-view="store-overview" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">Store Inventory</button>
             <button id="tab-profiles" type="button" data-action="switch-view" data-view="profiles" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
               <span>Admin Profiles</span>
@@ -162,6 +163,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </button>
           </nav>
 
+          <button id="retailer-manage-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Retailers</button>
           <button id="distributor-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distributors</button>
           <button id="distillery-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
           <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
@@ -783,6 +785,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     </section>
 
     <!-- ===================================================================== -->
+    <!-- FEATURE 015: ADMIN STORE INVENTORY OVERVIEW                           -->
+    <!-- ===================================================================== -->
+    <section id="view-store-overview" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div><h2 class="font-display text-lg font-bold text-amber-400">Partner Store Inventory Overview</h2>
+          <p class="text-xs text-stone-400">Current active and completed barrel stock by retailer. Distributor-held bottles are separate and not sellable.</p></div>
+          <button id="store-overview-refresh" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-amber-300 text-xs">Refresh inventory</button>
+        </div>
+        <p id="store-overview-status" role="status" class="text-xs text-stone-300 mb-2"></p>
+        <div class="overflow-x-auto"><table class="w-full min-w-[690px] text-xs text-left border-collapse"><thead id="store-overview-head"></thead><tbody id="store-overview-body"></tbody><tfoot id="store-overview-foot"></tfoot></table></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
     <!-- VIEW 5: PARTNER RETAILER PORTAL (SCOPED BY STORE LOGIN OR ADMIN)      -->
     <!-- ===================================================================== -->
     <section id="view-retailer" class="hidden space-y-6">
@@ -1057,24 +1074,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <span class="font-semibold text-sky-300">Partner Store Inventory / Bottle Counts</span>
             <span id="eb-store-inv-total" class="font-mono text-sky-200">Total: 0 btls</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label class="block text-[10px] text-stone-400 mb-1">G&amp;G Bottles</label>
-              <input id="eb-inv-gg" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
-            </div>
-            <div>
-              <label class="block text-[10px] text-stone-400 mb-1">Liberty Bottles</label>
-              <input id="eb-inv-liberty" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
-            </div>
-            <div>
-              <label class="block text-[10px] text-stone-400 mb-1">Bethany Bottles</label>
-              <input id="eb-inv-bethany" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
-            </div>
-            <div>
-              <label class="block text-[10px] text-stone-400 mb-1">Apollo Bottles</label>
-              <input id="eb-inv-apollo" type="number" min="0" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100">
-            </div>
-          </div>
+          <div id="eb-store-inventory-fields" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1165,6 +1165,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_rF0CThSCO--PWJwBVbLjjw_XqjMduVO";
 
     const RETAILERS = ["G&G", "Liberty", "Bethany", "Apollo"];
+    let retailerDirectory = [];
+    const retailerActive = name => retailerDirectory.some(r => r.name === name && r.is_active);
+    function refreshRetailerSelects() {
+      for (const id of ["nb-retailer", "eb-primary-retailer", "inp-primary-retailer", "admin-retailer-select"]) {
+        const el = document.getElementById(id); if (!el) continue;
+        const old = el.value;
+        const names = id === "admin-retailer-select" ? RETAILERS : RETAILERS.filter(name => retailerActive(name) || name === old);
+        el.innerHTML = names.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}${retailerActive(name) ? "" : " (Inactive)"}</option>`).join("");
+        if (names.includes(old)) el.value = old;
+      }
+    }
     const COORDINATOR_ROLES = [
       { key: "barrel", title: "Barrel Coordinator" },
 
@@ -1288,7 +1299,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
 
     function switchView(view) {
-      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles") && userRole !== "admin") {
+      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview") && userRole !== "admin") {
         openSupabaseAuthModal();
         return;
       }
@@ -1299,7 +1310,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       currentView = view;
       updateOOTQueueBadge();
-      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer"].forEach(v => {
+      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
@@ -1328,6 +1339,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         renderOOTMemberHistoryReport();
       } else if (view === "profiles") {
         renderAdminProfilesPortal();
+      } else if (view === "store-overview") {
+        renderStoreInventoryOverview();
       } else if (view === "retailer") {
         renderRetailerPortal();
       }
@@ -1476,7 +1489,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       supabaseSession = sessData?.session || null;
 
       // Fetch Retailers lookup
-      const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
+      const { data: retailersData, error: retailerLookupError } = await supabaseClient.from("retailers").select("id, name, is_active");
+      if (retailerLookupError) throw retailerLookupError;
+      retailerDirectory = retailersData || [];
+      // Preserve the established four-store order; add future locations without
+      // deleting historical names or replacing their IDs.
+      RETAILERS.splice(0, RETAILERS.length, ...["G&G", "Liberty", "Bethany", "Apollo", ...retailerDirectory.map(r=>r.name)].filter((name,i,all)=>all.indexOf(name)===i));
+      refreshRetailerSelects();
       const retailerIdToName = {};
       const retailerNameToId = {};
       (retailersData || []).forEach(r => {
@@ -1519,6 +1538,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } else {
         userRole = "public";
         updateConnectionBadge(true, "Admin / Store Sign In");
+      }
+      if (userRole === "admin") {
+        const allRetailers = await supabaseClient.from("retailers").select("id,name,is_active");
+        if (allRetailers.error) throw allRetailers.error;
+        retailerDirectory = allRetailers.data || [];
+        RETAILERS.splice(0, RETAILERS.length, ...["G&G", "Liberty", "Bethany", "Apollo", ...retailerDirectory.map(r=>r.name)].filter((name,i,all)=>all.indexOf(name)===i));
+        for (const r of retailerDirectory) { retailerIdToName[r.id] = r.name; retailerNameToId[r.name] = r.id; }
+        refreshRetailerSelects();
       }
       applyRoleVisibility();
 
@@ -1799,7 +1826,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         if (requireSales && priorLoadError) throw new Error("Prior Pick inventory refresh failed.");
         if (priorData) {
           priorPicks = priorData.map(pp => {
-            const stock = { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 };
+            const stock = Object.fromEntries(RETAILERS.map(r=>[r,0]));
             let unmappedTotal = 0;
             (pp.prior_pick_store_inventory || []).forEach(inv => {
               const qty = Number(inv.quantity_available) || 0;
@@ -2302,9 +2329,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           showToast(`Error adding prior pick: ${error.message}`, "warning");
           return;
         }
-        priorPicks.push({ id: inserted.id, code, name: label, stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 } });
+        priorPicks.push({ id: inserted.id, code, name: label, stock: Object.fromEntries(RETAILERS.map(r=>[r,0])) });
       } else {
-        priorPicks.push({ id: `local-${Date.now()}`, code, name: label, stock: { "G&G": 0, "Liberty": 0, "Bethany": 0, "Apollo": 0 } });
+        priorPicks.push({ id: `local-${Date.now()}`, code, name: label, stock: Object.fromEntries(RETAILERS.map(r=>[r,0])) });
       }
       renderPriorPicksPanels();
       showToast(`Added ${label} to Prior Picks inventory.`, "success");
@@ -2784,7 +2811,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-other-notes").value=b.otherNotes||"";
       document.getElementById("eb-status").value = b.status;
       document.getElementById("eb-drop-date").value = b.dropDate || "";
-      document.getElementById("eb-primary-retailer").value = b.primaryRetailer;
+      refreshRetailerSelects();
+      const editPrimary=document.getElementById("eb-primary-retailer");
+      editPrimary.innerHTML=RETAILERS.filter(r=>retailerActive(r)||r===b.primaryRetailer).map(r=>`<option value="${escapeHTML(r)}">${escapeHTML(r)}${retailerActive(r)?"":" (Inactive — existing assignment)"}</option>`).join("");
+      editPrimary.value = b.primaryRetailer;
       document.getElementById("eb-retail-cost").value = b.retailCost;
       document.getElementById("eb-unlimited").checked = b.maxBottles === null;
       document.getElementById("eb-limit").value = b.maxBottles ?? 1;
@@ -2796,10 +2826,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("eb-hb-artists").value = b.holdbacks.artists;
       document.getElementById("eb-hb-gifts").value = b.holdbacks.gifts;
 
-      document.getElementById("eb-inv-gg").value = b.splits?.["G&G"] ?? 0;
-      document.getElementById("eb-inv-liberty").value = b.splits?.["Liberty"] ?? 0;
-      document.getElementById("eb-inv-bethany").value = b.splits?.["Bethany"] ?? 0;
-      document.getElementById("eb-inv-apollo").value = b.splits?.["Apollo"] ?? 0;
+      document.getElementById("eb-store-inventory-fields").innerHTML = RETAILERS.map((r,i)=>`<label class="block text-xs text-stone-400">${escapeHTML(r)} Bottles<input type="number" min="0" step="1" data-store="${escapeHTML(r)}" value="${Number(b.splits?.[r]) || 0}" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100"></label>`).join("");
       updateEditModalStoreTotal();
 
       document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
@@ -2819,11 +2846,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
 
     function updateEditModalStoreTotal() {
-      const total =
-        (Number(document.getElementById("eb-inv-gg")?.value) || 0) +
-        (Number(document.getElementById("eb-inv-liberty")?.value) || 0) +
-        (Number(document.getElementById("eb-inv-bethany")?.value) || 0) +
-        (Number(document.getElementById("eb-inv-apollo")?.value) || 0);
+      const total = [...document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input")].reduce((sum,field)=>sum+(Number(field.value)||0),0);
       const pill = document.getElementById("eb-store-inv-total");
       if (pill) pill.textContent = `Total: ${total} btls`;
     }
@@ -2872,12 +2895,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       b.ootWindowOpen = document.getElementById("eb-oot-open").value;
       b.ootWindowClose = document.getElementById("eb-oot-close").value;
 
-      b.splits = {
-        "G&G": Number(document.getElementById("eb-inv-gg").value) || 0,
-        "Liberty": Number(document.getElementById("eb-inv-liberty").value) || 0,
-        "Bethany": Number(document.getElementById("eb-inv-bethany").value) || 0,
-        "Apollo": Number(document.getElementById("eb-inv-apollo").value) || 0
-      };
+      b.splits = Object.fromEntries([...document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input")].map(field=>[field.dataset.store,Number(field.value)||0]));
 
       if (distributorManaged) {
         for (const key of ["distillery","distilleryId","primaryRetailer","retailerBottles","holdbacks","splits"]) b[key]=previousBarrel[key];
@@ -3033,6 +3051,96 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         history.querySelectorAll(".di-reverse").forEach(f=>f.onsubmit=e=>{e.preventDefault();const q=Number(f.elements.quantity.value),reason=f.elements.reason.value.trim();if(!Number.isSafeInteger(q)||q<1||!reason)return;run("reverse_distributor_receipt",{p_movement_id:f.dataset.id,p_quantity:q,p_reason:reason},`Reverse ${q} bottles from this receipt?`);});
       }catch(err){showToast(err.message||String(err),"warning");}
     }
+    // Feature 015: separate retailer contact management from retailer stock.
+    // The former is an administrator-only table; the existing public retailers
+    // lookup continues to disclose only public location names and status.
+    const retailerFieldLabels = [
+      ["street_address","Street address"],["suite_unit","Suite / unit"],
+      ["city","City"],["state","State (2 letters)"],["zip_code","ZIP code"],
+      ["primary_contact_name","Primary contact"],["contact_email","Contact email"],
+      ["contact_phone","Contact phone"],["website_url","Website URL"],
+      ["internal_notes","Internal notes"]
+    ];
+    let retailerSaveBusy = false;
+    async function openRetailerDirectory() {
+      if (userRole !== "admin" || !supabaseSession) {showToast("Administrator required","warning");return;}
+      const dialog=document.getElementById("retailer-management-dialog");
+      if(!dialog)return;
+      const [rs,cs]=await Promise.all([
+        supabaseClient.from("retailers").select("id,name,is_active").order("name"),
+        supabaseClient.from("retailer_contact_details").select("*")
+      ]);
+      if(rs.error||cs.error){showToast((rs.error||cs.error).message,"warning");return;}
+      const details=new Map((cs.data||[]).map(d=>[d.retailer_id,d]));
+      const formMarkup=(r)=>{
+        const d=details.get(r.id)||{};
+        return `<form class="retailer-location-form space-y-3 border border-oak-700 rounded-xl p-3" data-retailer-id="${escapeHTML(r.id||"")}">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="text-xs">Retailer name<input name="name" maxlength="150" required class="block w-full bg-oak-950 border border-oak-700 rounded p-2" value="${escapeHTML(r.name||"")}"></label>
+            <label class="flex items-center gap-2 text-xs"><input name="is_active" type="checkbox" ${r.is_active!==false?"checked":""}> Active for new assignments</label>
+            ${retailerFieldLabels.map(([key,label])=>`<label class="text-xs">${label}${key==="internal_notes"?`<textarea name="${key}" maxlength="2000" class="block w-full bg-oak-950 border border-oak-700 rounded p-2">${escapeHTML(d[key]||"")}</textarea>`:`<input name="${key}" ${key==="contact_email"?"type=\"email\"":key==="website_url"?"type=\"url\"":"type=\"text\""} ${key==="state"?"maxlength=\"2\"":""} class="block w-full bg-oak-950 border border-oak-700 rounded p-2" value="${escapeHTML(d[key]||"")}">`}</label>`).join("")}
+          </div>
+          <div class="flex flex-wrap justify-between items-center gap-2"><p class="text-xs text-stone-400">Deactivate to retire. No delete action. Linked retailer names are protected.</p><button type="submit" class="px-4 py-2 rounded bg-amber-500 text-stone-950 font-bold text-xs">${r.id?"Save changes":"Add retailer"}</button></div>
+        </form>`;
+      };
+      dialog.innerHTML=`<div class="flex justify-between items-center gap-3"><h2 class="font-display text-lg text-amber-400 font-bold">Manage Retailers</h2><button id="retailer-management-close" type="button" class="border border-oak-700 rounded p-2">Close</button></div>
+        <p class="text-xs text-stone-400 my-3">${rs.data.length} locations · ${rs.data.filter(r=>r.is_active).length} active. All changes are audited. Deactivation preserves historical data.</p>
+        <details class="my-3"><summary class="cursor-pointer text-amber-400 font-semibold">+ Add retail location</summary>${formMarkup({name:"",is_active:true})}</details>
+        <label class="text-xs">Filter locations<input id="retailer-management-filter" placeholder="Name, contact or city" type="search" class="block w-full bg-oak-950 border rounded p-2"></label>
+        <div id="retailer-management-entries" class="space-y-3 mt-3">${rs.data.map(r=>{const d=details.get(r.id)||{};return `<details class="retailer-management-entry border border-oak-700 rounded-lg p-3" data-search="${escapeHTML([r.name,d.city,d.primary_contact_name,d.contact_email].join(" ").toLowerCase())}"><summary class="cursor-pointer">${escapeHTML(r.name)} · ${r.is_active?"Active":"Inactive"} · ${escapeHTML([d.city,d.state].filter(Boolean).join(", ")||"Address not entered")}</summary>${formMarkup(r)}</details>`;}).join("")}</div>`;
+      dialog.querySelector("#retailer-management-close").onclick=()=>{if(!retailerSaveBusy)dialog.close();};
+      dialog.querySelector("#retailer-management-filter").oninput=e=>{const val=e.target.value.toLowerCase();dialog.querySelectorAll(".retailer-management-entry").forEach(el=>el.hidden=!el.dataset.search.includes(val));};
+      dialog.querySelectorAll(".retailer-location-form").forEach(form=>form.onsubmit=async e=>{
+        e.preventDefault();if(retailerSaveBusy)return;
+        if(userRole!=="admin"||!supabaseSession){showToast("Administrator required","warning");return;}
+        const btn=form.querySelector('button[type="submit"]');
+        const fd=new FormData(form); const id=form.dataset.retailerId||null;
+        const data=Object.fromEntries(retailerFieldLabels.map(([k])=>[k,String(fd.get(k)||"").trim()]));
+        if(!id && ["street_address","city","state","zip_code"].some(key=>!data[key])){showToast("Street, city, state and ZIP are required for new locations","warning");return;}
+        const active=form.elements.is_active.checked;
+        if(id && !active && !confirm("Deactivate this location for new assignments? Historical barrel, account and inventory records will remain."))return;
+        retailerSaveBusy=true;btn.disabled=true;
+        let committed=false;
+        try {
+          const {data:newId,error}=await supabaseClient.rpc("save_retailer_location",{p_id:id,p_name:String(fd.get("name")||"").trim(),p_active:active,p_details:data});
+          if(error)throw error;
+          if(!newId)throw new Error("No saved retailer ID was returned; refresh to verify.");
+          committed=true;
+          await syncAllFromSupabase({preserveView:true});
+          await openRetailerDirectory();
+          showToast("Retailer saved; historical records preserved","success");
+        } catch(err){showToast(committed?"Retailer saved, but refresh failed. Do not retry until verified.":err.message||String(err),"warning");}
+        finally{retailerSaveBusy=false;btn.disabled=false;}
+      });
+      if(!dialog.open)dialog.showModal();
+    }
+
+    async function renderStoreInventoryOverview(){
+      if(userRole!=="admin"||!supabaseSession)return;
+      const head=document.getElementById("store-overview-head"),body=document.getElementById("store-overview-body"),foot=document.getElementById("store-overview-foot"),status=document.getElementById("store-overview-status");
+      if(!head||!body||!foot)return;
+      const cols=retailerDirectory.map(r=>r.name);
+      head.innerHTML=`<tr class="border-b border-oak-700 text-amber-300"><th class="p-2">Barrel</th>${cols.map(r=>`<th class="p-2 text-right">${escapeHTML(r)}</th>`).join("")}<th class="p-2 text-right">Store total</th><th class="p-2 text-right">Distributor-held</th><th class="p-2 text-right">Combined</th></tr>`;
+      const names=new Map();
+      try{const {data,error}=await supabaseClient.from("distributors").select("id,name");if(error)throw error;(data||[]).forEach(d=>names.set(d.id,d.name));}
+      catch(err){status.textContent="Distributor names unavailable: "+(err.message||String(err));}
+      const rows=[];const totals=Object.fromEntries(cols.map(r=>[r,0]));let storesTotal=0,distTotal=0,unknown=0;
+      for(const b of barrelsStore){
+        if(!["active","completed"].includes(b.status))continue;
+        if(b.status==="completed" && !priorPicks.some(p=>p.sourceBarrelId===b.id || (!p.sourceBarrelId&&p.code===b.code))){unknown++;continue;}
+        const inv=allBarrelInventory(b);if(!inv.stock){unknown++;continue;}
+        const st=cols.reduce((sum,r)=>sum+(Number(inv.stock[r])||0),0)+(Number(inv.extra)||0);
+        const dist=Math.max(0,Number(b.distributorRemaining)||0);
+        if(st===0&&dist===0)continue;
+        cols.forEach(r=>totals[r]+=Number(inv.stock[r])||0);
+        storesTotal+=st;distTotal+=dist;
+        rows.push(`<tr class="border-b border-oak-800"><td class="p-2"><div class="font-mono text-amber-300">${escapeHTML(b.code)}</div>${escapeHTML(b.name)}<div class="text-stone-400">${escapeHTML(b.status)}</div></td>${cols.map(r=>`<td class="p-2 text-right font-mono">${Number(inv.stock[r])||0?Number(inv.stock[r]):"—"}</td>`).join("")}<td class="p-2 text-right font-mono">${st||"—"}</td><td class="p-2 text-right">${dist?`<span class="font-mono">${dist}</span><div class="text-stone-400">${escapeHTML(names.get(b.distributorId)||"Distributor")}</div>`:"—"}</td><td class="p-2 text-right font-mono font-bold">${st+dist}</td></tr>`);
+      }
+      body.innerHTML=rows.join("")||`<tr><td class="p-4 text-stone-400" colspan="${cols.length+4}">No active/completed barrels with remaining stock.</td></tr>`;
+      foot.innerHTML=`<tr class="border-t border-amber-500 font-bold"><td class="p-2">Totals</td>${cols.map(r=>`<td class="p-2 text-right">${totals[r]||"—"}</td>`).join("")}<td class="p-2 text-right">${storesTotal}</td><td class="p-2 text-right">${distTotal}</td><td class="p-2 text-right">${storesTotal+distTotal}</td></tr>`;
+      status.textContent=(unknown?unknown+" barrel(s) omitted because authoritative inventory is unavailable. ":"")+"Excludes upcoming planned inventory. Inactive stores remain in historical totals. " + (allBarrelsPriorInventoryLoaded?"Completed inventory verified from Prior Picks.":"Completed stock may be unavailable.");
+    }
+
     async function openDistributorDirectory(){
       try{await loadDistilleryDirectory();}catch(err){showToast(err.message,"warning");return;}
       let dialog=document.getElementById("distributor-directory-dialog");if(!dialog){dialog=document.createElement("dialog");dialog.id="distributor-directory-dialog";dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-3xl max-h-[85vh] overflow-auto";document.body.append(dialog);}
@@ -3073,8 +3181,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
     async function openNewBarrelModal() {
       try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
+      refreshRetailerSelects();
+      const newPrimary=document.getElementById("nb-retailer");
+      newPrimary.innerHTML=RETAILERS.filter(retailerActive).map(n=>`<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join("");
+      if (!newPrimary.options.length) {showToast("No active retailer locations are available","warning");return;}
       const form=document.getElementById("new-barrel-form"); form.reset(); syncBottleLimit("nb"); resetSticker("nb"); document.getElementById("nb-distributor").innerHTML=distributorOptions(null)+'<option value="new">+ Add New Distributor</option>'; refreshNewBarrelDirectory();
-      document.getElementById("nb-splits").innerHTML=RETAILERS.map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
+      document.getElementById("nb-splits").innerHTML=RETAILERS.filter(retailerActive).map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
       document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
       form.oninput=()=>{updateNewBarrelAllocation();refreshNewShipping();refreshNewBarrelDirectory();}; form.onchange=refreshNewBarrelDirectory; updateNewBarrelAllocation();refreshNewShipping();
       document.getElementById("new-barrel-modal").classList.remove("hidden");
@@ -3082,8 +3194,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
     function updateNewBarrelAllocation(){
       const el=k=>document.getElementById("nb-"+k), num=k=>Number(el(k).value); let remaining=num("btls")-num("store")-num("artists")-num("gifts")-num("distributor-held");
-      RETAILERS.forEach((r,i)=>{const f=el("split-"+i); f.disabled=r===el("retailer").value; if(!f.disabled) remaining-=Number(f.value);});
-      RETAILERS.forEach((r,i)=>{if(r===el("retailer").value)el("split-"+i).value=remaining;});
+      const activeNames=RETAILERS.filter(retailerActive);
+      activeNames.forEach((r,i)=>{const f=el("split-"+i); f.disabled=r===el("retailer").value; if(!f.disabled) remaining-=Number(f.value);});
+      activeNames.forEach((r,i)=>{if(r===el("retailer").value)el("split-"+i).value=remaining;});
       el("remaining").textContent="Primary retailer allocation: "+remaining; return remaining;
     }
     function closeNewBarrelModal(){if(!creatingBarrel)document.getElementById("new-barrel-modal").classList.add("hidden");}
@@ -3099,7 +3212,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       try{
         const {data:rows,error:re}=await supabaseClient.from("retailers").select("id,name");if(re)throw re;
         const primary=rows.find(r=>r.name===val("retailer"));if(!primary)throw new Error("Primary retailer missing");
-        const splits={},coordinators={}; RETAILERS.forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
+        const splits={},coordinators={}; RETAILERS.filter(retailerActive).forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
         COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
         const structured=structuredBarrelFields("nb");
         const d=distilleryDirectory.find(x=>x.name.toLowerCase()===val("distillery").toLowerCase()); structured.distillery_id=d?.id||null; structured.original_barrel_number=val("original-number");
@@ -5064,7 +5177,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         adminSwitcher.classList.toggle("hidden", userRole !== "admin");
       }
       if (userRole === "admin" && !assignedStoreName) {
-        assignedStoreName = "G&G";
+        assignedStoreName = RETAILERS[0] || "G&G";
       }
       if (adminSelect && assignedStoreName) {
         adminSelect.value = assignedStoreName;
@@ -5900,6 +6013,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     window.addEventListener("DOMContentLoaded", async () => {
       setupDelegatedEventListeners();
       setupAppearance();
+      document.getElementById("retailer-manage-open").addEventListener("click",openRetailerDirectory);
+      document.getElementById("store-overview-refresh").addEventListener("click",async()=>{try{await syncAllFromSupabase({preserveView:true});}catch(err){showToast(err.message||String(err),"warning");}});
       document.getElementById("distributor-open").addEventListener("click",openDistributorDirectory);
       document.getElementById("distillery-open").addEventListener("click", openDistilleryDirectory);
       applyRoleVisibility();
@@ -5917,6 +6032,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
     });
   </script>
-<dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
+  <dialog id="retailer-management-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80"></dialog>
+  <dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
 </body>
 </html>
