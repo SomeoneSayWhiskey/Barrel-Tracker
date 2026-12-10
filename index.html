@@ -5111,7 +5111,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // -------------------------------------------------------------------------
     let adminPreview=false, adminPreviewMode="live";
     function extendedPreview(){return adminPreview && adminPreviewMode==="release" && userRole==="admin" && !!supabaseSession;}
-    function previewWindowLabel(b){const now=new Date();return !b.ootWindowOpen||!b.ootWindowClose?"Not scheduled":now<new Date(b.ootWindowOpen)?"Not yet open":now>=new Date(b.ootWindowClose)?"Closed":b.status!=="active"?"Upcoming":"Open";}
+    function previewWindowLabel(b){const now=new Date();return !b.ootWindowOpen||!b.ootWindowClose?"Not scheduled":now<new Date(b.ootWindowOpen)?"Not yet open":now>=new Date(b.ootWindowClose)?"Ordering closed":b.status!=="active"?"Upcoming — not open":"Open for ordering";}
     function syncBottleLimit(prefix){
       const field=document.getElementById(prefix+"-limit"), unlimited=document.getElementById(prefix+"-unlimited").checked;
       field.disabled=unlimited; field.required=!unlimited;
@@ -5175,7 +5175,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const limit=effectiveMemberLimit(b), stock=sharedReleaseStock.get(b.id);
         const label=stock===undefined?"Availability unavailable":stock===0?"Sold out":`${stock} available • max ${limit}`;
         const value=limit===0?0:Math.min(old.get(b.id)??(releases.length===1?1:0),limit??Number.MAX_SAFE_INTEGER);
-        return `<label class="block">${escapeHTML(b.name)} (${label})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" ${limit===null?"":`max="${limit}"`} ${limit===0?"disabled":""} step="1" value="${value}"></label>`;
+        return `<label class="block">${escapeHTML(b.name)} (${label}${extendedPreview()?` • ${escapeHTML(previewWindowLabel(b))}`:""})<input class="mem-release-qty w-full bg-oak-950 border border-oak-700 rounded p-2" data-id="${escapeHTML(b.id)}" type="number" min="0" ${limit===null?"":`max="${limit}"`} ${limit===0?"disabled":""} step="1" value="${value}"></label>`;
       }).join("");
       if(refresh)void refreshSharedReleaseStock();
       void refreshMemberPaymentOptions();
