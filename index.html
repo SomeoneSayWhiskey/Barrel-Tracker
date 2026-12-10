@@ -320,7 +320,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <div id="mem-est-total" class="text-2xl font-mono font-bold text-amber-400">$0.00</div>
             <div id="mem-est-breakdown" class="text-[11px] text-stone-400">Select quantity above</div>
           </div>
-          <button type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow-lg cursor-pointer transition">
+          <button id="mem-review-button" type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow-lg cursor-pointer transition">
             Review Order
           </button>
         </div>
@@ -5441,7 +5441,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       el("oot-member-form").reset(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
       el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
-      el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden"); memberStatus("");
+      el("mem-review-button").type="submit"; el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("mem-review-button").classList.remove("hidden"); memberStatus("");
     }
     function setupMemberVerification(){
       const el=id=>document.getElementById(id);
@@ -5449,8 +5449,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(userRole!=="admin"||!supabaseSession||memberAuth){showToast("Administrator session required; refresh to clear any member session.","warning");return;}
         resetAdminPreview(); adminPreview=true; el("admin-preview-mode").value="live"; el("admin-preview-description").textContent="Currently open releases. Estimates exclude previously held bottles."; switchView("member");
         el("admin-preview-banner").classList.remove("hidden"); el("mem-auth").classList.add("hidden"); memberEdit();
-        el("mem-final").disabled=true; el("mem-final").textContent="Submission disabled in preview"; el("oot-member-form").querySelector('button[type="submit"]').classList.remove("hidden");
+        el("mem-review-button").type="button"; el("mem-final").disabled=true; el("mem-final").textContent="Submission disabled in preview"; el("mem-review-button").classList.remove("hidden");
         memberStatus("Preview only — review a simulated order. No verification or submission.");
+      });
+      el("mem-review-button").addEventListener("click",async e=>{
+        if(!adminPreview)return;
+        e.preventDefault();
+        const notice=el("mem-review-error");
+        notice.classList.add("hidden");
+        const invalid=Array.from(el("mem-details").querySelectorAll("input,select,textarea")).find(x=>x.willValidate&&!x.validity.valid);
+        if(invalid){const msg="Complete or correct: "+(invalid.closest("label")?.textContent.trim()||invalid.id.replace(/^mem-/,"").replaceAll("-"," "))+". "+invalid.validationMessage;notice.textContent=msg;notice.classList.remove("hidden");memberStatus(msg);invalid.reportValidity();return;}
+        try{await handleMemberFormSubmit(e);if(!el("mem-review").classList.contains("hidden")){el("mem-review").scrollIntoView({block:"start"});}else{notice.textContent=el("mem-status").textContent||"Review could not open. Check quantities and payment method.";notice.classList.remove("hidden");}}catch(err){console.error(err);notice.textContent=err.message||"Preview review failed.";notice.classList.remove("hidden");memberStatus(notice.textContent);}
       });
       el("admin-preview-mode").addEventListener("change",()=>{if(!adminPreview)return;memberEdit();adminPreviewMode=el("admin-preview-mode").value;sharedReleaseStock=new Map();++sharedStockRequest;el("admin-preview-description").textContent=extendedPreview()?"Includes upcoming, unscheduled and closed-window releases. Inventory reflects current allocations; estimates exclude previously held bottles.":"Currently open releases. Estimates exclude previously held bottles.";renderMemberActiveBarrelBanner();updateMemberFormEstimate();});
       el("admin-preview-exit").addEventListener("click",()=>switchView("admin"));
