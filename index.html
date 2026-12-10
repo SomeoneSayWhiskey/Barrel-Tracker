@@ -3340,7 +3340,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const error=[partners,permissions,notifications,retailers,audits].find(r=>r.error)?.error;
         if(error)throw error;
         result={partners:partners.data||[],permissions:permissions.data||[],notifications:notifications.data||[],retailers:retailers.data||[],audits:audits.data||[]};
-      }catch(err){showToast(`Retailer accounts could not load: ${err.message||err}`,"warning");return;}
+      }catch(err){const msg=`Retailer accounts could not load: ${err.message||err}`;showToast(msg,"warning");if(dlg.open){const status=dlg.querySelector("#retailer-account-status");if(status){status.hidden=false;status.textContent=msg;}}return;}
       const {partners,permissions,notifications,retailers,audits}=result;
       const active=retailers.filter(r=>r.is_active);
       const locationName=id=>retailers.find(r=>r.id===id)?.name||"Unknown location";
@@ -3376,7 +3376,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         return `<form class="retailer-account-notify space-y-2 border border-oak-700 rounded-lg p-3" data-id="${escapeHTML(p.id)}"><h4 class="font-bold text-sm">Day-4 Pull Sheet notifications</h4>
           <label class="text-xs flex items-center gap-2"><input name="enabled" type="checkbox" ${p.receive_day4_pull_sheet?"checked":""}> Receive Day-4 Pull Sheet</label>
           <div class="flex flex-wrap gap-3">${active.map(r=>`<label class="text-xs flex items-center gap-1"><input type="checkbox" name="notify_location" value="${escapeHTML(r.id)}" ${selected.includes(r.id)?"checked":""}>${escapeHTML(r.name)}</label>`).join("")}</div>
-          <p class="text-xs text-stone-400">Notification preferences are separate from portal location permissions.</p><button class="text-xs bg-oak-800 border border-oak-700 rounded px-3 py-2">Save notifications</button></form>`;
+          <p class="text-xs text-stone-400">Notification preferences are separate from portal location permissions.</p><button type="submit" class="text-xs bg-oak-800 border border-oak-700 rounded px-3 py-2">Save notifications</button></form>`;
       };
       const accountEntry=p=>`<details class="retailer-account-entry border border-oak-700 rounded-lg p-3 space-y-3" data-search="${escapeHTML((p.full_name+" "+p.email+" "+locationName(p.home_retailer_id)).toLowerCase())}" ${p.id===openPartner?"open":""}>
         <summary class="cursor-pointer font-semibold text-sm">${escapeHTML(p.full_name)} · ${escapeHTML(locationName(p.home_retailer_id))} · <span class="text-amber-400">${escapeHTML(retailerAccountStatus(p,retailers))}</span></summary>
@@ -3384,6 +3384,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       dlg.innerHTML=`<div class="flex flex-wrap gap-3 items-center justify-between"><h2 class="font-display text-xl font-bold text-amber-400">Retailer Account Management</h2><button type="button" id="retailer-accounts-close" class="border border-oak-700 rounded px-3 py-2 text-sm">Close</button></div>
         <p class="text-xs text-stone-400 mt-2">Administrator-only. Register and approve manager records here, then create/invite verified Supabase Auth logins separately. First sign-in links the approved email automatically. No passwords or secret keys are stored here.</p>
         <p class="text-xs text-stone-400 mt-1">${partners.length} manager records · ${partners.filter(p=>p.portal_enabled).length} portal-enabled · ${partners.filter(p=>p.auth_user_id).length} linked to logins.</p>
+        <p id="retailer-account-status" role="status" aria-live="polite" hidden></p>
         <details class="mt-4 mb-4 border border-amber-500/40 rounded-lg p-3"><summary class="cursor-pointer text-amber-400 font-semibold">+ Add Retailer Manager</summary>
           <form id="retailer-account-add" class="grid gap-3 mt-3"><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs">Full name<input name="full_name" required maxlength="150" class="block w-full p-2 rounded bg-oak-950 border border-oak-700"></label>
           <label class="text-xs">Phone<input name="phone" required maxlength="60" class="block w-full p-2 rounded bg-oak-950 border border-oak-700"></label>
@@ -3395,31 +3396,56 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="space-y-3">${partners.length?partners.map(accountEntry).join(""):"<p class='text-stone-400 text-sm'>No manager records yet. Register your first manager above.</p>"}</div>
         <details class="mt-5 border border-oak-700 rounded-lg p-3"><summary class="font-semibold cursor-pointer text-sm">Recent account permission audit · ${audits.length} events</summary>
           <div class="mt-2 space-y-1 max-h-64 overflow-auto">${audits.map(e=>`<div class="text-xs border-b border-oak-700/60 py-1">${escapeHTML(new Date(e.occurred_at).toLocaleString())} · ${escapeHTML(e.event_type)} · ${escapeHTML(partners.find(p=>p.id===e.partner_id)?.full_name||"System/other")} · ${escapeHTML(locationName(e.retailer_id))} · ${escapeHTML(e.actor_type)}</div>`).join("")||"<p class='text-xs'>No events yet.</p>"}</div></details>`;
-      dlg.querySelector("#retailer-accounts-close").onclick=()=>{if(!retailerAccountBusy)dlg.close();};
-      dlg.querySelector("#retailer-account-filter").oninput=e=>{const v=e.target.value.trim().toLowerCase();dlg.querySelectorAll(".retailer-account-entry").forEach(el=>el.hidden=!el.dataset.search.includes(v));};
-      const runChange=async(btn,callback)=>{
-        if(retailerAccountBusy)return;
-        if(userRole!=="admin"||!supabaseSession){showToast("Administrator login required","warning");return;}
-        retailerAccountBusy=true;btn.disabled=true;
-        let saved=false;
-        try{const selected=await callback();if(selected===false)return;saved=true;await openAccountRefresh(selected);showToast("Retailer account saved","success");}
-        catch(err){showToast(saved?"Saved, but refresh failed. Reload before retrying.":err.message||String(err),"warning");}
-        finally{retailerAccountBusy=false;btn.disabled=false;}
+      // Account dialog uses registered event listeners (not inline event handler properties).
+      // Closing is never blocked by an in-flight request or a stale busy flag.
+      dlg.querySelector("#retailer-accounts-close").addEventListener("click",()=>dlg.close());
+      dlg.querySelector("#retailer-account-filter").addEventListener("input",e=>{const v=e.target.value.trim().toLowerCase();dlg.querySelectorAll(".retailer-account-entry").forEach(el=>el.hidden=!el.dataset.search.includes(v));});
+      const accountStatus=(message,type="info")=>{
+        const status=dlg.querySelector("#retailer-account-status");
+        if(!status)return;
+        status.textContent=message;
+        status.className=`text-sm rounded border p-3 my-3 ${type==="error"?"border-rose-500 text-rose-200":type==="success"?"border-emerald-500 text-emerald-200":"border-amber-600 text-amber-100"}`;
+        status.hidden=false;
       };
-      const openAccountRefresh=async(selected)=>{retailerAccountBusy=false;try{await openRetailerAccountManagement({openPartner:typeof selected==="string"?selected:null});}finally{retailerAccountBusy=true;}};
+      const runChange=async(btn,callback)=>{
+        if(retailerAccountBusy){accountStatus("Another account change is in progress. Complete that request before retrying.","error");return;}
+        if(userRole!=="admin"||!supabaseSession){accountStatus("Administrator login required.","error");return;}
+        if(!(btn instanceof HTMLButtonElement)){accountStatus("Account control could not be found. Reload this page and retry.","error");return;}
+        retailerAccountBusy=true;btn.disabled=true;
+        accountStatus("Submitting account change…");
+        let saved=false;
+        try{
+          const selected=await callback();
+          if(selected===false){accountStatus("Account change cancelled.");return;}
+          saved=true;
+          // The refresh replaces the dialog contents, so report success on the new DOM.
+          await openAccountRefresh(selected);
+          accountStatus("Account change saved and refreshed.","success");
+          showToast("Retailer account saved","success");
+        }catch(err){
+          const msg=saved?"Saved, but refresh failed. Reload before retrying.":err.message||String(err);
+          accountStatus(msg,"error");showToast(msg,"warning");
+        }finally{retailerAccountBusy=false;btn.disabled=false;}
+      };
+      const openAccountRefresh=async(selected)=>{
+        if(!dlg.open)return;
+        retailerAccountBusy=false;
+        try{await openRetailerAccountManagement({openPartner:typeof selected==="string"?selected:null});}
+        finally{retailerAccountBusy=true;}
+      };
       const rpc=async(name,payload)=>{const {data,error}=await supabaseClient.rpc(name,payload);if(error)throw error;return data;};
-      dlg.querySelector("#retailer-account-add").onsubmit=e=>{e.preventDefault();const f=e.currentTarget;runChange(f.querySelector("button"),async()=>{
+      dlg.querySelector("#retailer-account-add").addEventListener("submit",e=>{e.preventDefault();const f=e.currentTarget;runChange(f.querySelector("button"),async()=>{
         const d=new FormData(f);const id=await rpc("register_retail_partner",{p_name:String(d.get("full_name")||"").trim(),p_phone:String(d.get("phone")||"").trim(),p_email:String(d.get("email")||"").trim().toLowerCase(),p_home:String(d.get("home"))});return id;
-      });};
-      dlg.querySelectorAll(".retailer-account-edit").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+      });});
+      dlg.querySelectorAll(".retailer-account-edit").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
         const d=new FormData(f),id=f.dataset.id,p=partners.find(x=>x.id===id),home=String(d.get("home"));
         const name=String(d.get("full_name")||"").trim(),phone=String(d.get("phone")||"").trim(),email=String(d.get("email")||"").trim().toLowerCase();
         if(home!==p.home_retailer_id&&!confirm(`Change HOME for ${p.full_name} to ${locationName(home)}? This immediately changes their primary store and may revoke overlapping grants.`))return false;
         if(name!==p.full_name||phone!==p.phone||email!==p.email)await rpc("edit_retail_partner",{p_id:id,p_name:name,p_phone:phone,p_email:email});
         if(home!==p.home_retailer_id)await rpc("set_retail_partner_home",{p_id:id,p_home:home});
         return id;
-      });});
-      dlg.querySelectorAll("[data-account-action]").forEach(btn=>btn.onclick=()=>runChange(btn,async()=>{
+      });}));
+      dlg.querySelectorAll("[data-account-action]").forEach(btn=>btn.addEventListener("click",()=>runChange(btn,async()=>{
         const id=btn.dataset.id,p=partners.find(x=>x.id===id),action=btn.dataset.accountAction;
         if(action==="portal"){
           const enabled=btn.dataset.enable==="true";
@@ -3437,17 +3463,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           await rpc("change_retail_partner_location_expiration",{p_id:id,p_location:btn.dataset.location,p_expiry:when?when.toISOString():null});
         }
         return id;
-      }));
-      dlg.querySelectorAll(".retailer-account-grant").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+      })));
+      dlg.querySelectorAll(".retailer-account-grant").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
         const d=new FormData(f),loc=String(d.get("retailer_id")||"");if(!loc)throw new Error("Select a store.");
         await rpc("grant_retail_partner_location",{p_id:f.dataset.id,p_location:loc,p_expiry:retailerAccountExpiration(f.elements.expiry)});return f.dataset.id;
-      });});
-      dlg.querySelectorAll(".retailer-account-notify").forEach(f=>f.onsubmit=e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
+      });}));
+      dlg.querySelectorAll(".retailer-account-notify").forEach(f=>f.addEventListener("submit",e=>{e.preventDefault();runChange(f.querySelector('button[type="submit"]'),async()=>{
         const enabled=f.elements.enabled.checked;
         const locations=[...f.querySelectorAll('input[name="notify_location"]:checked')].map(x=>({retailer_id:x.value,expires_at:null}));
         if(enabled&&!locations.length)throw new Error("Select at least one notification store.");
         await rpc("set_retail_partner_notifications",{p_id:f.dataset.id,p_enabled:enabled,p_locations:locations});return f.dataset.id;
-      });});
+      });}));
       if(!dlg.open)dlg.showModal();
     }
 
