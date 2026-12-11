@@ -1225,6 +1225,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     </div>
   </div>
 
+    <dialog id="oot-held-correction-dialog" class="bg-oak-900 text-stone-100 border border-sky-700 rounded-xl p-5 w-full max-w-lg backdrop:bg-black/70">
+      <form id="oot-held-correction-form" class="space-y-3">
+        <h3 class="font-bold text-lg text-sky-300">Correct Held → Pending</h3>
+        <p id="oot-held-correction-summary" class="text-xs text-stone-300"></p>
+        <p class="text-xs text-stone-300">Administrator correction only. Payment remains verified; inventory quantities are unchanged. The reason and actor are recorded for future audit reporting.</p>
+        <label class="text-xs text-stone-200 block">Reason for correction (10–1000 characters)
+          <textarea id="oot-held-correction-reason" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1" rows="3" maxlength="1000" minlength="10" required placeholder="Example: Order was held by mistake; resume normal shipping preparation."></textarea>
+        </label>
+        <p id="oot-held-correction-feedback" class="text-xs text-amber-200" role="status" aria-live="polite"></p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" id="oot-held-correction-cancel" class="rounded bg-oak-700 px-4 py-2 text-xs">Cancel</button>
+          <button type="submit" id="oot-held-correction-submit" class="rounded bg-sky-500 text-oak-950 font-bold px-4 py-2 text-xs disabled:opacity-40">Confirm correction</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="oot-reversal-dialog" class="bg-oak-900 text-stone-100 border border-amber-700 rounded-xl p-5 w-full max-w-lg backdrop:bg-black/70">
       <form id="oot-reversal-form" class="space-y-3">
         <h3 class="font-bold text-lg text-amber-300">Reverse Incorrect Shipment</h3>
@@ -3911,6 +3926,45 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } catch (err) { el.value = old || ""; showToast("Update could not be confirmed. Refresh and retry.","warning"); }
       finally { el.disabled = false; }
     });
+    let heldCorrectionKey=null;
+    let heldCorrectionBusy=false;
+    document.addEventListener('click', e=>{
+      const btn=e.target.closest('[data-correct-held-key]');
+      if(!btn || userRole!=='admin' || !supabaseSession || heldCorrectionBusy)return;
+      const key=btn.dataset.correctHeldKey;
+      const group=ootGroupsByPanel('held').find(([k])=>k===key);
+      if(!group){showToast('Order changed. Refresh before correction.','warning');return;}
+      heldCorrectionKey=key;
+      document.getElementById('oot-held-correction-summary').textContent=`${group[1][0].orderReference||key} · ${group[1].length} release record(s)`;
+      document.getElementById('oot-held-correction-reason').value='';
+      document.getElementById('oot-held-correction-feedback').textContent='';
+      document.getElementById('oot-held-correction-dialog').showModal();
+    });
+    document.getElementById('oot-held-correction-cancel').addEventListener('click',()=>document.getElementById('oot-held-correction-dialog').close());
+    document.getElementById('oot-held-correction-form').addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(heldCorrectionBusy||!heldCorrectionKey||userRole!=='admin'||!supabaseSession)return;
+      const group=ootGroupsByPanel('held').find(([key])=>key===heldCorrectionKey);
+      const reason=document.getElementById('oot-held-correction-reason').value.trim();
+      const feedback=document.getElementById('oot-held-correction-feedback');
+      if(!group){feedback.textContent='Order changed. Refresh before correction.';return;}
+      if(reason.length<10||reason.length>1000){feedback.textContent='Enter a reason of 10–1000 characters.';return;}
+      if(!confirm(`Return ${group[1].length} Held release record(s) in ${group[1][0].orderReference||heldCorrectionKey} to Paid / Pending? Payment will remain verified.`))return;
+      heldCorrectionBusy=true;
+      document.getElementById('oot-held-correction-submit').disabled=true;
+      try{
+        const expected=Object.fromEntries(group[1].map(o=>[o.id,{paid:o.paidStatus,shipment:o.shipmentStatus,method:o.method}]));
+        const {data,error}=await supabaseClient.rpc('admin_correct_oot_fulfillment_to_pending',{p_group_key:heldCorrectionKey,p_expected:expected,p_reason:reason});
+        if(error)throw error;
+        if(Number(data)!==group[1].length)throw new Error('Correction count mismatch; refresh before further operations');
+        heldCorrectionKey=null;
+        document.getElementById('oot-held-correction-dialog').close();
+        await syncAllFromSupabase();
+        renderOOTPortalTable();renderOOTMemberHistoryReport();
+        showToast(`${data} release record(s) returned to Paid / Pending. Reason audited.`,'success');
+      }catch(error){feedback.textContent=error?.message||'Correction not confirmed. Refresh and retry.';}
+      finally{heldCorrectionBusy=false;document.getElementById('oot-held-correction-submit').disabled=false;}
+    });
     const bulkOOTSelected = {unpaid:new Set(),pending:new Set(),held:new Set(),mule:new Set()};
     let bulkOOTBusy = false;
     function ootPanelFor(o) {
@@ -4101,6 +4155,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           : panel==='pending'
             ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="border border-rose-500/40 text-rose-300 hover:bg-rose-950/30 rounded-lg px-3 py-2 font-semibold text-xs">Mark ${first.combinedOrderId?'Group ':''}Unpaid</button>`
             : '';
+        const heldCorrection=panel==='held' && userRole==='admin'
+          ? `<button type="button" data-correct-held-key="${escapeHTML(ootGroupKey(first))}" class="text-xs text-sky-300 border border-sky-600/50 rounded px-3 py-2 hover:bg-sky-950/30">Correct to Pending…</button>` : '';
         const ext=isUnpaid?ootExtensionControl(first):'';
         return `<article class="rounded-xl border border-oak-700 bg-oak-950/50 p-3 sm:p-4 space-y-3" data-payment-group="${key}">
           <div class="flex flex-wrap items-center gap-3 justify-between">
@@ -4115,7 +4171,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <div class="text-stone-300 min-w-0 flex-1">${escapeHTML(ordered)} <span class="text-stone-500">· ${paymentMethod}</span></div>
             ${isUnpaid?`<div class="${overdue?'text-rose-300':'text-stone-300'}">Payment cutoff: <strong>${escapeHTML(deadlineLabel)}</strong></div>`:''}
           </div>
-          <div class="flex flex-wrap gap-2 items-center">${paymentButton}
+          <div class="flex flex-wrap gap-2 items-center">${paymentButton}${heldCorrection}
             <details class="flex-1 min-w-[210px] group rounded-lg border border-oak-700 bg-oak-900/70" data-order-expander="${key}">
               <summary class="cursor-pointer select-none px-3 py-2 text-xs text-sky-300 font-semibold">Order details${isUnpaid?' / Extension':''} <span class="text-stone-400">(expand)</span></summary>
               <div class="px-3 pb-3 pt-1 space-y-3">
