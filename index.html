@@ -675,15 +675,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- VIEW 6: CROSS-DROP OOT MEMBER PURCHASE HISTORY REPORT                 -->
     <!-- ===================================================================== -->
     <section id="view-history" class="hidden space-y-6">
-      <div class="glass-card rounded-2xl p-6 space-y-4">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h2 class="font-display font-bold text-lg text-amber-400">Shipped Order Corrections</h2>
-            <p class="text-xs text-stone-400 mt-1">Correct a mistakenly shipped order from history. This restores the original retailer reservation without changing bottle inventory. Administrative confirmation and a reason are required.</p>
-          </div>
-        </div>
-        <div id="oot-shipped-corrections" class="space-y-2 text-xs" role="region" aria-live="polite"></div>
-      </div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card rounded-2xl p-4">
           <div class="text-[11px] text-stone-400 uppercase">Unique OOT Members</div>
@@ -1444,9 +1435,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         renderAllBarrelsReport();
       } else if (view === "oot") {
         renderOOTPortalTable();
+        refreshShipmentReversalReadiness();
       } else if (view === "history") {
-        renderShipmentReversals();
         renderOOTMemberHistoryReport();
+        refreshShipmentReversalReadiness();
       } else if (view === "profiles") {
         renderAdminProfilesPortal();
       } else if (view === "store-overview") {
@@ -3665,8 +3657,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } catch(err) { showToast(err.message || "Refresh and retry.","warning"); }
       finally { bulkOOTBusy=false; renderOOTPortalTable(); }
     }
-    // Correction action is intentionally separate from the ordinary fulfillment dropdown.
-    // A shipped order has fulfilled retailer reservations and must be reconciled atomically.
+    // A shipped order can be corrected only through the atomic reconciliation action.
+    // Show that action in its existing status dropdown only after server-side readiness succeeds.
     let shipmentReversalSelection = null;
     let shipmentReversalBusy = false;
     function shippedCorrectionGroups() {
@@ -3680,31 +3672,24 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       return Array.from(grouped.values());
     }
     let shipmentReversalReadinessMap = new Map();
-    async function renderShipmentReversals() {
-      const host=document.getElementById("oot-shipped-corrections");if(!host)return;
-      if(userRole!=="admin" || !supabaseSession){host.innerHTML='<span class="text-stone-400">Administrator sign-in required.</span>';return;}
-      host.innerHTML='<p class="text-stone-400">Checking historical reservation records…</p>';
-      const groups=shippedCorrectionGroups();
-      if(!groups.length){host.innerHTML='<p class="text-stone-400">No shipped shipping orders to correct.</p>';return;}
-      let fetched;
+    let shipmentReversalReadinessRequest = 0;
+    async function refreshShipmentReversalReadiness() {
+      const request=++shipmentReversalReadinessRequest;
+      shipmentReversalReadinessMap=new Map();
+      if(userRole!=="admin" || !supabaseSession || !supabaseClient)return;
       try {
         const {data,error}=await supabaseClient.rpc("oot_shipment_reversal_readiness");
         if(error)throw error;
-        fetched=new Map((data||[]).map(x=>[`${x.is_consolidated?"g":"o"}:${x.target_id}`,x]));
+        if(request!==shipmentReversalReadinessRequest)return;
+        shipmentReversalReadinessMap=new Map((data||[]).map(x=>[`${x.is_consolidated?"g":"o"}:${x.target_id}`,x]));
       } catch(error) {
-        host.innerHTML='<p class="text-amber-300">Could not verify historical reservations. Corrections are temporarily disabled. '+escapeHTML(error.message||String(error))+'</p>';
-        shipmentReversalReadinessMap=new Map();return;
+        if(request!==shipmentReversalReadinessRequest)return;
+        shipmentReversalReadinessMap=new Map();
+        console.warn("Shipment reversal availability unavailable:",error.message||error);
       }
-      shipmentReversalReadinessMap=fetched;
-      host.innerHTML=groups.map(g=>{
-        const members=g.combined?combinedMembers(g.orders[0]):g.orders;
-        const review=fetched.get(g.key);
-        const ready=review?.readiness==="ready";
-        const refs=[...new Set(members.map(o=>o.orderReference||o.id.slice(0,8)))].join(", ");
-        const barrels=members.map(o=>o.barrelCode).join(", ");
-        const explanation=review?.explanation||"Historical reservation eligibility could not be verified.";
-        return `<div class="border border-oak-700 rounded-lg p-3 flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><div class="font-semibold text-stone-100">${escapeHTML(refs)} ${g.combined?"· Consolidated shipment ("+members.length+" releases)":""}</div><div class="text-stone-400 mt-1">${escapeHTML(barrels)} · ${members.reduce((n,o)=>n+Number(o.qty||0),0)} current bottles · Currently Shipped</div><div class="text-xs mt-1 ${ready?"text-emerald-300":"text-amber-300"}">${escapeHTML(explanation)}</div></div><button type="button" data-action="oot-reversal-open" data-reversal-key="${escapeHTML(g.key)}" ${ready?"":"disabled"} class="rounded bg-amber-500 text-oak-950 font-semibold px-3 py-2 disabled:opacity-40">${ready?"Reverse Shipment":"Manual Review Required"}</button></div>`;
-      }).join("");
+      if(request!==shipmentReversalReadinessRequest)return;
+      if(currentView==="history")renderOOTMemberHistoryReport();
+      if(currentView==="oot")renderOOTPortalTable();
     }
     function openShipmentReversal(key,chosenStatus="Held") {
       if(userRole!=="admin"||!supabaseSession||shipmentReversalBusy)return;
@@ -3725,10 +3710,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.getElementById("oot-reversal-feedback").textContent="";
       dlg.showModal();
     }
-    document.addEventListener("click",e=>{
-      const btn=e.target.closest('[data-action="oot-reversal-open"]');
-      if(btn)openShipmentReversal(btn.dataset.reversalKey);
-    });
     document.getElementById("oot-reversal-cancel").addEventListener("click",()=>{
       document.getElementById("oot-reversal-dialog").close();
     });
@@ -3755,14 +3736,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         shipmentReversalSelection=null;
         await syncAllFromSupabase();
         renderOOTPortalTable();
+        renderOOTMemberHistoryReport();
+        refreshShipmentReversalReadiness();
         showToast("Shipment reversed and original retailer reservations restored. No inventory was deducted.","success");
       }catch(error){feedback.textContent=error?.message||"Reversal failed. No changes were committed.";showToast("Correction not saved. Review the reason shown in the dialog.","warning");}
       finally{shipmentReversalBusy=false;document.getElementById("oot-reversal-submit").disabled=false;}
     });
     function shipmentControl(o) {
-      const shipping = o.method === "Ship";
-      const paid = o.combinedOrderId ? combinedMembers(o).every(x=>x.paidStatus === "Paid") : o.paidStatus === "Paid";
-      return `<select aria-label="Fulfillment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${(shipping ? ["Pending","Held","Shipped"] : ["Pending","Shipped"]).map(v => `<option value="${v}" ${v === o.shipmentStatus ? "selected" : ""} ${v === "Shipped" && !paid ? "disabled" : ""}>${v === "Shipped" && !shipping ? "Delivered" : v}</option>`).join("")}</select>`;
+      const shipping=o.method==="Ship";
+      const paid=o.combinedOrderId?combinedMembers(o).every(x=>x.paidStatus==="Paid"):o.paidStatus==="Paid";
+      const shipped=o.shipmentStatus==="Shipped";
+      const key=o.combinedOrderId?`g:${o.combinedOrderId}`:`o:${o.id}`;
+      const canReverse=shipping&&shipped&&userRole==="admin"&&shipmentReversalReadinessMap.get(key)?.readiness==="ready";
+      const statuses=shipped?["Shipped"]:(shipping?["Pending","Held","Shipped"]:["Pending","Shipped"]);
+      const opts=statuses.map(v=>`<option value="${v}" ${v===o.shipmentStatus?"selected":""} ${v==="Shipped"&&!paid?"disabled":""}>${v==="Shipped"&&!shipping?"Delivered":v}</option>`).join("");
+      return `<select aria-label="Fulfillment status" data-oot-status="${escapeHTML(o.id)}" class="bg-oak-950 border border-oak-700 rounded p-1">${opts}${canReverse?'<option value="__reverse_shipment__">↶ Reverse Shipment…</option>':""}</select>`;
     }
     function coordinatorControl(o) { return escapeHTML(coordinatorName(o)); }
     document.addEventListener("change", async e => {
@@ -3771,6 +3759,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (!id || userRole !== "admin" || !supabaseSession) return;
       const order = allOOTOrders().find(o => o.id === id);
       if (!order) return;
+      if (el.value === "__reverse_shipment__") {
+        el.value=order.shipmentStatus;
+        openShipmentReversal(order.combinedOrderId?`g:${order.combinedOrderId}`:`o:${order.id}`);
+        return;
+      }
       if (el.value === "Shipped" && order.paidStatus !== "Paid") { el.value = order.shipmentStatus; showToast("Payment required before fulfillment completion.","warning"); return; }
       if (order.method === "Ship" && order.shipmentStatus === "Shipped" && ["Held","Pending"].includes(el.value)) {
         const selected = el.value; el.value = "Shipped";
