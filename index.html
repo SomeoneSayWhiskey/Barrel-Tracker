@@ -1213,6 +1213,26 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <button id="password-link-exit" type="button" class="text-amber-400 text-sm">Return to sign in</button>
     </div>
   </div>
+
+    <dialog id="oot-reversal-dialog" class="bg-oak-900 text-stone-100 border border-amber-700 rounded-xl p-5 w-full max-w-lg backdrop:bg-black/70">
+      <form id="oot-reversal-form" class="space-y-3">
+        <h3 class="font-bold text-lg text-amber-300">Reverse Incorrect Shipment</h3>
+        <p class="text-xs text-stone-300" id="oot-reversal-summary"></p>
+        <p class="text-xs text-amber-200">Only use if this shipment was marked Shipped in error and the bottles have NOT been physically handed to the carrier or recipient. Otherwise stop and request manual reconciliation.</p>
+        <label class="text-xs text-stone-200 block">Correct shipment status
+          <select id="oot-reversal-target" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1" required><option value="Held">Held — keep bottles for shipping</option><option value="Pending">Pending — return to shipping queue</option></select>
+        </label>
+        <label class="text-xs text-stone-200 block">Reason for correction (10–1000 characters)
+          <textarea id="oot-reversal-reason" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1" rows="3" maxlength="1000" minlength="10" required placeholder="Example: Mistakenly marked shipped. The sealed bottles are still held at the original retailer."></textarea>
+        </label>
+        <label class="flex items-start gap-2 text-xs text-stone-200"><input id="oot-reversal-attest" type="checkbox" required class="mt-0.5"><span>I personally confirm no bottles in this shipment have left the retailer or Shipping Coordinator's custody, and that no pickup has occurred.</span></label>
+        <p id="oot-reversal-feedback" class="text-xs text-amber-200" role="status" aria-live="polite"></p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" id="oot-reversal-cancel" class="rounded bg-oak-700 px-4 py-2 text-xs">Cancel</button>
+          <button type="submit" id="oot-reversal-submit" class="rounded bg-amber-500 text-oak-950 font-bold px-4 py-2 text-xs disabled:opacity-40">Reverse and reconcile</button>
+        </div>
+      </form>
+    </dialog>
   <script id="app-main-script">
     if (window.tailwind) {
       window.tailwind.config = {
@@ -6836,24 +6856,5 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
   <dialog id="retailer-management-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80"></dialog>
   <dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
 
-    <dialog id="oot-reversal-dialog" class="bg-oak-900 text-stone-100 border border-amber-700 rounded-xl p-5 w-full max-w-lg backdrop:bg-black/70">
-      <form id="oot-reversal-form" class="space-y-3">
-        <h3 class="font-bold text-lg text-amber-300">Reverse Incorrect Shipment</h3>
-        <p class="text-xs text-stone-300" id="oot-reversal-summary"></p>
-        <p class="text-xs text-amber-200">Only use if this shipment was marked Shipped in error and the bottles have NOT been physically handed to the carrier or recipient. Otherwise stop and request manual reconciliation.</p>
-        <label class="text-xs text-stone-200 block">Correct shipment status
-          <select id="oot-reversal-target" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1" required><option value="Held">Held — keep bottles for shipping</option><option value="Pending">Pending — return to shipping queue</option></select>
-        </label>
-        <label class="text-xs text-stone-200 block">Reason for correction (10–1000 characters)
-          <textarea id="oot-reversal-reason" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1" rows="3" maxlength="1000" minlength="10" required placeholder="Example: Mistakenly marked shipped. The sealed bottles are still held at the original retailer."></textarea>
-        </label>
-        <label class="flex items-start gap-2 text-xs text-stone-200"><input id="oot-reversal-attest" type="checkbox" required class="mt-0.5"><span>I personally confirm no bottles in this shipment have left the retailer or Shipping Coordinator's custody, and that no pickup has occurred.</span></label>
-        <p id="oot-reversal-feedback" class="text-xs text-amber-200" role="status" aria-live="polite"></p>
-        <div class="flex flex-wrap justify-end gap-2">
-          <button type="button" id="oot-reversal-cancel" class="rounded bg-oak-700 px-4 py-2 text-xs">Cancel</button>
-          <button type="submit" id="oot-reversal-submit" class="rounded bg-amber-500 text-oak-950 font-bold px-4 py-2 text-xs disabled:opacity-40">Reverse and reconcile</button>
-        </div>
-      </form>
-    </dialog>
 </body>
 </html>
