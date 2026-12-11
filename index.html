@@ -3679,22 +3679,39 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
       return Array.from(grouped.values());
     }
-    function renderShipmentReversals() {
+    let shipmentReversalReadinessMap = new Map();
+    async function renderShipmentReversals() {
       const host=document.getElementById("oot-shipped-corrections");if(!host)return;
       if(userRole!=="admin" || !supabaseSession){host.innerHTML='<span class="text-stone-400">Administrator sign-in required.</span>';return;}
+      host.innerHTML='<p class="text-stone-400">Checking historical reservation records…</p>';
       const groups=shippedCorrectionGroups();
       if(!groups.length){host.innerHTML='<p class="text-stone-400">No shipped shipping orders to correct.</p>';return;}
+      let fetched;
+      try {
+        const {data,error}=await supabaseClient.rpc("oot_shipment_reversal_readiness");
+        if(error)throw error;
+        fetched=new Map((data||[]).map(x=>[`${x.is_consolidated?"g":"o"}:${x.target_id}`,x]));
+      } catch(error) {
+        host.innerHTML='<p class="text-amber-300">Could not verify historical reservations. Corrections are temporarily disabled. '+escapeHTML(error.message||String(error))+'</p>';
+        shipmentReversalReadinessMap=new Map();return;
+      }
+      shipmentReversalReadinessMap=fetched;
       host.innerHTML=groups.map(g=>{
         const members=g.combined?combinedMembers(g.orders[0]):g.orders;
-        const mixed=g.combined&&members.some(o=>o.shipmentStatus!=="Shipped"||o.method!=="Ship"||o.paidStatus!=="Paid");
+        const review=fetched.get(g.key);
+        const ready=review?.readiness==="ready";
         const refs=[...new Set(members.map(o=>o.orderReference||o.id.slice(0,8)))].join(", ");
         const barrels=members.map(o=>o.barrelCode).join(", ");
-        return `<div class="border border-oak-700 rounded-lg p-3 flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><div class="font-semibold text-stone-100">${escapeHTML(refs)} ${g.combined?"· Consolidated shipment ("+members.length+" releases)":""}</div><div class="text-stone-400 mt-1">${escapeHTML(barrels)} · ${members.reduce((n,o)=>n+Number(o.qty||0),0)} current bottles · ${mixed?"Mixed shipment statuses require review":"Currently Shipped"}</div></div><button type="button" data-action="oot-reversal-open" data-reversal-key="${escapeHTML(g.key)}" ${mixed?"disabled":""} class="rounded bg-amber-500 text-oak-950 font-semibold px-3 py-2 disabled:opacity-40">Reverse Shipment</button></div>`;
+        const explanation=review?.explanation||"Historical reservation eligibility could not be verified.";
+        return `<div class="border border-oak-700 rounded-lg p-3 flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><div class="font-semibold text-stone-100">${escapeHTML(refs)} ${g.combined?"· Consolidated shipment ("+members.length+" releases)":""}</div><div class="text-stone-400 mt-1">${escapeHTML(barrels)} · ${members.reduce((n,o)=>n+Number(o.qty||0),0)} current bottles · Currently Shipped</div><div class="text-xs mt-1 ${ready?"text-emerald-300":"text-amber-300"}">${escapeHTML(explanation)}</div></div><button type="button" data-action="oot-reversal-open" data-reversal-key="${escapeHTML(g.key)}" ${ready?"":"disabled"} class="rounded bg-amber-500 text-oak-950 font-semibold px-3 py-2 disabled:opacity-40">${ready?"Reverse Shipment":"Manual Review Required"}</button></div>`;
       }).join("");
     }
     function openShipmentReversal(key,chosenStatus="Held") {
       if(userRole!=="admin"||!supabaseSession||shipmentReversalBusy)return;
       const g=shippedCorrectionGroups().find(x=>x.key===key);if(!g){showToast("Shipment changed. Refresh and retry.","warning");return;}
+      if(shipmentReversalReadinessMap.get(key)?.readiness!=="ready"){
+        showToast("This order requires historical inventory reconciliation; automatic reversal is unavailable.","warning");return;
+      }
       const members=g.combined?combinedMembers(g.orders[0]):g.orders;
       if(g.combined&&members.some(o=>o.shipmentStatus!=="Shipped"||o.method!=="Ship"||o.paidStatus!=="Paid")){
         showToast("Mixed consolidated shipment needs manual review.","warning");return;
