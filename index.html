@@ -648,13 +648,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <span class="text-stone-400">Only shipping orders; Shipped requires payment.</span>
         </div>
 
-        <section class="rounded-xl border border-amber-700/40 bg-oak-950/60 p-4 space-y-3" aria-label="Correct mistakenly shipped OOT orders">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <div><h3 class="font-bold text-sm text-amber-300">Correct an Incorrectly Marked Shipment</h3>
-              <p class="text-xs text-stone-400 mt-1">Shipped orders are hidden from the pending queue. Reversal is for orders marked Shipped by mistake, while the bottles are still in custody. Reopens the exact retailer reservations without a second stock deduction.</p></div>
-          </div>
-          <div id="oot-shipped-corrections" class="space-y-2 text-xs" role="region" aria-live="polite"></div>
-        </section>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -682,6 +675,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- VIEW 6: CROSS-DROP OOT MEMBER PURCHASE HISTORY REPORT                 -->
     <!-- ===================================================================== -->
     <section id="view-history" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-lg text-amber-400">Shipped Order Corrections</h2>
+            <p class="text-xs text-stone-400 mt-1">Correct a mistakenly shipped order from history. This restores the original retailer reservation without changing bottle inventory. Administrative confirmation and a reason are required.</p>
+          </div>
+        </div>
+        <div id="oot-shipped-corrections" class="space-y-2 text-xs" role="region" aria-live="polite"></div>
+      </div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card rounded-2xl p-4">
           <div class="text-[11px] text-stone-400 uppercase">Unique OOT Members</div>
@@ -1443,6 +1445,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } else if (view === "oot") {
         renderOOTPortalTable();
       } else if (view === "history") {
+        renderShipmentReversals();
         renderOOTMemberHistoryReport();
       } else if (view === "profiles") {
         renderAdminProfilesPortal();
@@ -3880,7 +3883,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const tbody = document.getElementById("oot-orders-tbody");
       if (!tbody) return;
 
-      renderShipmentReversals();
       // Hydrate Payment & Shipping Coordinator banner
       const shipName = b?.coordinators?.shipping || "";
       const shipProf = adminPaymentProfiles[shipName];
