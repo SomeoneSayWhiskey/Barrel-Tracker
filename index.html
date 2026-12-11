@@ -870,7 +870,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div><span class="text-[11px] text-sky-300 border border-sky-600/40 rounded-lg px-3 py-2">Shipping Coordinator / SSW Admin only</span></div>
           <p id="oot-pickup-status" role="status" aria-live="polite" class="text-xs text-stone-300">Open the pull sheet to load paid-only pickup balances.</p>
           <div id="oot-pickup-list" class="space-y-3"><p class="text-xs text-stone-400">No pickup data loaded.</p></div>
-          <p class="text-xs text-amber-300">The quantity entered is the ADDITIONAL amount collected now—not a new total. Saved pickup events cannot be reversed in this initial rollout; verify the physical bottles before saving. Orders with recorded pickup cannot be canceled without a separate reconciliation.</p>
+          <p class="text-xs text-amber-300">Additional pickup quantities record bottles physically collected. To correct an entry made in error, use the audited correction panel below only when the bottles were never actually collected. Corrections do not change inventory.</p>
+          <details class="rounded-lg border border-amber-700/40 p-3 bg-oak-950/60">
+            <summary class="text-xs font-bold text-amber-300 cursor-pointer">Admin: Correct mistaken pickup record</summary>
+            <p class="text-xs text-stone-400 mt-2">Correct the recorded pickup allocation for an order. Original pickup events remain in history. A reason and confirmation that corrected bottles were never physically collected are mandatory.</p>
+            <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
+            <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
+          </details>
         </div>
       </div>
     </section>
@@ -5897,6 +5903,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootPullRows = [];
     let ootSetAsideRows = [];
     let ootPickupRows = [];
+    let ootPickupAllocations = [];
     let ootPickupBusy = false;
     let ootSetAsideBusy = false;
     let ootPullLoadToken = 0;
@@ -5911,6 +5918,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       ootPullRows = [];
       ootSetAsideRows = [];
       ootPickupRows = [];
+      ootPickupAllocations = [];
       const pickupPanel = document.getElementById("oot-pickup-panel");
       if (pickupPanel) pickupPanel.classList.toggle("hidden", userRole !== "admin");
       document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-stone-400">Loading paid-only pickup balances…</p>';
@@ -5927,18 +5935,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
       const initialSessionUid = supabaseSession.user.id;
       try {
-        const [pullResult, setAsideResult, pickupResult] = await Promise.all([
+        const [pullResult, setAsideResult, pickupResult, pickupAllocResult] = await Promise.all([
           supabaseClient.rpc("oot_pull_sheet_rows"),
           supabaseClient.rpc("oot_set_aside_status"),
-          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null})
+          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations") : Promise.resolve({data:[],error:null})
         ]);
         if (pullResult.error) throw pullResult.error;
         if (setAsideResult.error) throw setAsideResult.error;
         if (pickupResult.error) throw pickupResult.error;
+        if (pickupAllocResult.error) throw pickupAllocResult.error;
         if (token !== ootPullLoadToken || !supabaseSession || supabaseSession.user.id !== initialSessionUid || !["admin", "retailer"].includes(userRole)) return;
         ootPullRows = Array.isArray(pullResult.data) ? pullResult.data : [];
         ootSetAsideRows = Array.isArray(setAsideResult.data) ? setAsideResult.data : [];
         ootPickupRows = Array.isArray(pickupResult.data) ? pickupResult.data : [];
+        ootPickupAllocations = Array.isArray(pickupAllocResult.data) ? pickupAllocResult.data : [];
         const previous = filter.value;
         const stores = [...new Set([
           ...ootPullRows.map(r => r.retailer_name),
@@ -5973,6 +5984,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-pull-status").textContent = `${rows.length} bottle line(s) • ${total} bottle(s) to pull • Current report`;
       renderOOTSetAsideRows();
       renderOOTPickupRows();
+      renderOOTPickupCorrections();
     }
     function renderOOTSetAsideRows() {
       const container = document.getElementById("oot-setaside-list");
@@ -6076,6 +6088,51 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         </div>`;
       }).join("") : '<p class="text-xs text-stone-400">No verified PAID, unshipped OOT bottles awaiting pickup for this retailer. No action is required.</p>';
       status.textContent = `${eligible} verified paid bottle(s) · ${outstanding} still to collect · Recording pickup does not change inventory`;
+    }
+    function renderOOTPickupCorrections(){
+      const list=document.getElementById("oot-pickup-correction-list");
+      if(!list)return;
+      const filter=document.getElementById("oot-pull-retailer")?.value||"";
+      const rows=ootPickupAllocations.filter(r=>!filter||r.retailer_name===filter);
+      list._correctionRows=rows;
+      list.innerHTML=rows.length?rows.map((r,i)=>`<div class="rounded-lg border border-oak-700 p-3 space-y-2">
+        <div class="text-xs font-semibold text-stone-100">${escapeHTML(r.order_reference)} · ${escapeHTML(r.member_name||"Member")}</div>
+        <div class="text-xs text-stone-400">${escapeHTML(r.bottle_code||"Bottle")} · ${escapeHTML(r.retailer_name)} · Currently recorded: <strong>${Number(r.quantity)}</strong> bottle(s)</div>
+        <div class="flex flex-wrap items-end gap-2"><label class="text-xs text-stone-300">Corrected total (0–${Number(r.quantity)-1})<input data-correction-qty="${i}" type="number" min="0" max="${Number(r.quantity)-1}" step="1" value="${Number(r.quantity)-1}" class="block w-24 mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
+        <label class="text-xs text-stone-300 flex-1 min-w-[180px]">Reason<input data-correction-reason="${i}" maxlength="1000" placeholder="Why the pickup record is incorrect" class="block w-full mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label></div>
+        <label class="flex items-start gap-2 text-xs text-amber-200"><input type="checkbox" data-correction-attest="${i}" class="mt-0.5">I confirm the bottles being removed from the pickup record were NOT physically collected.</label>
+        <button type="button" data-correction-save="${i}" class="border border-amber-600/60 text-amber-200 rounded px-3 py-2 text-xs font-semibold">Save audited correction</button>
+      </div>`).join(""):'<p class="text-xs text-stone-400">No recorded pickup allocations to correct for this retailer.</p>';
+    }
+    async function handleOOTPickupCorrection(event){
+      const button=event.target.closest("[data-correction-save]");
+      if(!button||ootPickupBusy||userRole!=="admin")return;
+      const i=Number(button.dataset.correctionSave);
+      const list=document.getElementById("oot-pickup-correction-list");
+      const r=list?._correctionRows?.[i];
+      if(!r||!supabaseClient||!supabaseSession)return;
+      const status=document.getElementById("oot-pickup-correction-status");
+      const qtyText=list.querySelector(`[data-correction-qty="${i}"]`)?.value;
+      const qty=Number(qtyText);
+      const reason=list.querySelector(`[data-correction-reason="${i}"]`)?.value.trim()||"";
+      const attested=list.querySelector(`[data-correction-attest="${i}"]`)?.checked===true;
+      if(qtyText===""||!Number.isSafeInteger(qty)||qty<0||qty>=Number(r.quantity)){
+        status.textContent="Enter a corrected whole bottle total smaller than the recorded quantity.";return;
+      }
+      if(reason.length<10){status.textContent="Enter a specific reason of at least 10 characters.";return;}
+      if(!attested){status.textContent="Confirm the removed bottles were never physically collected.";return;}
+      if(!confirm(`Correct ${r.order_reference} pickup from ${r.quantity} to ${qty} bottles? This changes only the recorded pickup allocation and adds an audit entry; it does NOT change inventory.`))return;
+      ootPickupBusy=true;button.disabled=true;
+      try{
+        const {error}=await supabaseClient.rpc("admin_correct_oot_pickup",{
+          p_order_id:r.order_id,p_retailer_id:r.retailer_id,p_bottle_type:r.bottle_type,p_bottle_id:r.bottle_id,
+          p_expected_quantity:Number(r.quantity),p_new_quantity:qty,p_reason:reason,p_confirm_never_collected:true
+        });
+        if(error)throw error;
+        await loadOOTPullSheet();
+        document.getElementById("oot-pickup-correction-status").textContent=`Correction recorded for ${r.order_reference}: ${r.quantity} → ${qty} bottle(s). Original events preserved; inventory unchanged.`;
+      }catch(e){status.textContent=`Correction NOT saved: ${e.message||e}. Refresh and inspect the order.`;}
+      finally{ootPickupBusy=false;button.disabled=false;}
     }
     async function handleOOTPickupAction(event) {
       const save = event.target.closest("[data-pickup-save]");
@@ -6983,6 +7040,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-pull-print")?.addEventListener("click", printOOTPullSheet);
       document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
       document.getElementById("oot-pickup-list")?.addEventListener("click", handleOOTPickupAction);
+      document.getElementById("oot-pickup-correction-list")?.addEventListener("click", handleOOTPickupCorrection);
       document.getElementById("oot-pickup-history-dialog")?.querySelector("[data-pickup-history-close]")?.addEventListener("click",()=>document.getElementById("oot-pickup-history-dialog").close());
       document.getElementById("oot-setaside-history-dialog")?.querySelector("[data-setaside-history-close]")?.addEventListener("click",()=>document.getElementById("oot-setaside-history-dialog").close());
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
