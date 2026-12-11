@@ -4050,7 +4050,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div>${deleteControl}</div>
           </div>`;
         }).join('');
-        const paymentButton=isUnpaid?`<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="bg-amber-500 hover:bg-amber-400 text-oak-950 rounded-lg px-3 py-2 font-semibold text-xs">Verify ${first.combinedOrderId?'Group ':''}Payment</button>`:'';
+        const paymentButton=isUnpaid
+          ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="bg-amber-500 hover:bg-amber-400 text-oak-950 rounded-lg px-3 py-2 font-semibold text-xs">Verify ${first.combinedOrderId?'Group ':''}Payment</button>`
+          : panel==='pending'
+            ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="border border-rose-500/40 text-rose-300 hover:bg-rose-950/30 rounded-lg px-3 py-2 font-semibold text-xs">Mark ${first.combinedOrderId?'Group ':''}Unpaid</button>`
+            : '';
         const ext=isUnpaid?ootExtensionControl(first):'';
         return `<article class="rounded-xl border border-oak-700 bg-oak-950/50 p-3 sm:p-4 space-y-3" data-payment-group="${key}">
           <div class="flex flex-wrap items-center gap-3 justify-between">
@@ -4161,6 +4165,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (!order) return;
       if (order.combinedOrderId) { await updateCombinedOOT(order,"paid_status",combinedMembers(order).every(x=>x.paidStatus === "Paid") ? "Unpaid" : "Paid"); return; }
       const nextPaid = !order.paid;
+      if (!nextPaid && !confirm(`Mark ${order.fbName || 'this member'}'s order ${order.orderReference || ''} as Unpaid? This reverses payment verification; existing shipment and pickup protections still apply.`)) return;
 
       if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
         const { error } = await supabaseClient
