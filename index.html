@@ -868,14 +868,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="oot-sc-collection-panel" class="rounded-xl border border-sky-700/50 p-4 space-y-2">
             <h3 class="font-display font-bold text-sky-300">Shipping Coordinator — Purchase / Collect from Retailers</h3>
             <p class="text-xs text-stone-400">Outstanding PAID bottle quantities only, grouped by retailer, with expected tax-inclusive bottle purchase totals. A complete physical pickup removes the bottle line.</p>
-            <p id="oot-sc-confirm-status" role="status" aria-live="polite" class="text-xs text-stone-300"></p>
             <div id="oot-sc-collection-list" class="space-y-3 text-sm">Loading…</div>
-            <details class="rounded-lg border border-amber-700/40 p-3 bg-oak-950/60">
-              <summary class="text-xs font-bold text-amber-300 cursor-pointer">Admin: Pickup history and audited corrections</summary>
-              <p class="text-xs text-stone-400 mt-2">Correction is for bottles that were not actually collected. Each correction requires a reason and explicit physical-custody confirmation. Historical pickup events remain retained.</p>
-              <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
-              <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
-            </details>
           </div>
           <div id="oot-sc-held-panel" class="rounded-xl border border-amber-700/50 p-4 space-y-2">
             <h3 class="font-display font-bold text-amber-300">Collect from Prior Shipping Coordinators</h3>
@@ -892,7 +885,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
         </details>
-        <div id="oot-pickup-panel" class="hidden" aria-hidden="true"><p id="oot-pickup-status"></p><div id="oot-pickup-list"></div></div>
+        <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
+          <div class="flex flex-wrap justify-between items-center gap-3"><div>
+            <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
+            <p class="text-xs text-stone-400 mt-1">Only verified PAID, unshipped OOT bottles are eligible. Record bottles physically purchased/collected, including partial pickups. Pickups never deduct inventory again.</p>
+          </div><span class="text-[11px] text-sky-300 border border-sky-600/40 rounded-lg px-3 py-2">Shipping Coordinator / SSW Admin only</span></div>
+          <p id="oot-pickup-status" role="status" aria-live="polite" class="text-xs text-stone-300">Open the pull sheet to load paid-only pickup balances.</p>
+          <div id="oot-pickup-list" class="space-y-3"><p class="text-xs text-stone-400">No pickup data loaded.</p></div>
+          <p class="text-xs text-amber-300">Additional pickup quantities record bottles physically collected. To correct an entry made in error, use the audited correction panel below only when the bottles were never actually collected. Corrections do not change inventory.</p>
+          <details class="rounded-lg border border-amber-700/40 p-3 bg-oak-950/60">
+            <summary class="text-xs font-bold text-amber-300 cursor-pointer">Admin: Correct mistaken pickup record</summary>
+            <p class="text-xs text-stone-400 mt-2">Correct the recorded pickup allocation for an order. Original pickup events remain in history. A reason and confirmation that corrected bottles were never physically collected are mandatory.</p>
+            <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
+            <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
+          </details>
+        </div>
       </div>
       <div id="oot-print-output" style="display:none"></div>
     </section>
@@ -3795,7 +3802,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     function allOOTOrders() {
       return barrelsStore.flatMap(b => (b.ootRequests || []).map(o => ({...o, barrelId: b.id, barrelCode: b.code})));
     }
-    function opsOrders() { return allOOTOrders().filter(o => o.shipmentStatus !== "Shipped"); }
+    function opsOrders() { return allOOTOrders().filter(o => o.shipmentStatus !== "Shipped" && o.paidStatus !== "Forfeited"); }
     function updateOOTQueueBadge() {
       const badge = document.getElementById("oot-badge-count");
       if (badge) badge.textContent = opsOrders().length;
@@ -4159,6 +4166,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           const selected='';
           const armed=armedOOTDeleteId===o.id;
           const deleteControl=armed?`<span class="text-rose-300 text-[11px]">Confirm deletion? Inventory may be restored if permitted.</span><button type="button" data-action="execute-delete-oot" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 underline text-[11px]">Confirm Delete</button><button type="button" data-action="cancel-oot-delete" class="text-[11px] underline">Cancel</button>`:`<button type="button" data-action="arm-oot-delete" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 text-[11px] underline">${o.combinedOrderId?'Delete Combined Order':'Delete Order'}</button>`;
+          const cancelControl = userRole === "admin" && o.paidStatus === "Unpaid" && o.shipmentStatus === "Pending"
+            ? `<button type="button" data-action="cancel-unpaid-oot" data-order-id="${escapeHTML(o.id)}" class="text-amber-300 text-[11px] underline">Cancel unpaid order…</button>`
+            : '';
           return `<div class="border-t border-oak-700 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 text-xs">
             <div><div class="font-semibold text-stone-100">${escapeHTML(o.barrelCode)} · ${Number(o.qty)||0} bottle(s)</div>
               <div class="text-stone-400 mt-1">${escapeHTML(o.shipFirst||'')} ${escapeHTML(o.shipLast||'')} · ${escapeHTML(o.method)}</div>
@@ -4169,7 +4179,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <div class="mt-1">${reservationDetailsButton(o.id)}</div></div>
             <div><div class="text-stone-400">Saved release total</div><div class="font-semibold font-mono">${fmtAmount(o.orderTotal)}</div>
               <div class="text-[11px] text-stone-400 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></div>
-            <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div>${deleteControl}</div>
+            <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div>${cancelControl}${cancelControl ? '' : deleteControl}</div>
           </div>`;
         }).join('');
         const paymentButton=isUnpaid
@@ -4239,6 +4249,53 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       armedOOTDeleteId = null;
       if (armedOOTDeleteTimer) clearTimeout(armedOOTDeleteTimer);
       renderOOTPortalTable();
+    }
+
+    // Feature 020 cancellation: server performs ALL authorization, status, inventory,
+    // combined-order and double-release checks. Browser checks are only UX guards.
+    async function cancelUnpaidOOTRequest(orderId) {
+      if (userRole !== "admin" || !supabaseSession || !supabaseClient || bulkOOTBusy) {
+        showToast("Administrator session required for cancellation.", "warning");
+        return;
+      }
+      const target = allOOTOrders().find(o => o.id === orderId);
+      if (!target || target.paidStatus !== "Unpaid" || target.shipmentStatus !== "Pending") {
+        showToast("This order is not eligible for an unpaid cancellation. Refresh the page.", "warning");
+        return;
+      }
+      const reason = window.prompt(
+        `Reason for cancelling ${target.orderReference || "this order"}?\n\nThis is an audited action and the reserved inventory will be released.`,
+        ""
+      );
+      if (reason === null) return;
+      const trimmedReason = reason.trim();
+      if (trimmedReason.length < 10 || trimmedReason.length > 1000) {
+        showToast("A cancellation reason of 10–1000 characters is required.", "warning");
+        return;
+      }
+      if (!window.confirm(
+        `Confirm cancellation of ${target.orderReference}?\n\n${Number(target.qty) || 0} current-barrel bottle(s) will be released if the database confirms eligibility. This action is audited and cannot be undone through the website.`
+      )) return;
+      bulkOOTBusy = true;
+      try {
+        const { data, error } = await supabaseClient.rpc("admin_cancel_unpaid_oot", {
+          p_order_id: target.id,
+          p_expected_reference: target.orderReference,
+          p_reason: trimmedReason
+        });
+        if (error || data?.result !== "cancelled" || data?.audit_recorded !== true) {
+          throw new Error(error?.message || "Cancellation was not confirmed by the database.");
+        }
+        await syncAllFromSupabase({ preserveView: true });
+        renderOOTPortalTable();
+        renderOOTMemberHistoryReport();
+        showToast(`${target.orderReference} cancelled. ${data.released_bottles} bottle(s) released and audit recorded.`, "success");
+      } catch (err) {
+        showToast(`Cancellation not confirmed: ${err?.message || "Refresh and retry."}`, "warning");
+      } finally {
+        bulkOOTBusy = false;
+        renderOOTPortalTable();
+      }
     }
 
     async function executeDeleteOOTRequest(orderId) {
@@ -5924,8 +5981,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootSCHeldRows = [];
     let ootHeldReleaseDates = new Map();
     let ootPickupBusy = false;
-    let ootSCRetailerConfirmBusy = false;
-    let ootSCStoreGroups = [];
     let ootSetAsideBusy = false;
     let ootPullLoadToken = 0;
     const ootSetAsideKey = (retailerId, bottleType, bottleId) => `${retailerId}::${bottleType}::${bottleId}`;
@@ -5944,7 +5999,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       ootSCHeldRows = [];
       ootHeldReleaseDates = new Map();
       const pickupPanel = document.getElementById("oot-pickup-panel");
-      if (pickupPanel) pickupPanel.classList.add("hidden");
+      if (pickupPanel) pickupPanel.classList.toggle("hidden", userRole !== "admin");
       document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-stone-400">Loading paid-only pickup balances…</p>';
       document.getElementById("oot-pickup-status").textContent = "Loading paid-only pickups…";
       document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-stone-400">Loading set-aside acknowledgments…</p>';
@@ -6100,7 +6155,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const list = document.getElementById("oot-pickup-list");
       const status = document.getElementById("oot-pickup-status");
       if (!panel || !list || !status) return;
-      panel.classList.add("hidden");
+      panel.classList.toggle("hidden", userRole !== "admin");
       if (userRole !== "admin") {list.replaceChildren();return;}
       const filter = document.getElementById("oot-pull-retailer").value;
       const entries = ootPickupRows.filter(r => (!filter || r.retailer_name === filter) && (Number(r.outstanding_quantity||0)>0 || r.pickup_state==="needs_review"));
@@ -6218,31 +6273,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const col=ootSCCollectionRows.filter(r=>!filter||r.retailer_name===filter);
       const byStore=new Map();
       for(const r of col){
-        const id=String(r.retailer_id);
-        if(!byStore.has(id))byStore.set(id,{id,name:r.retailer_name||"Retailer",rows:new Map(),total:0,qty:0});
-        const g=byStore.get(id);
+        const name=r.retailer_name||"Retailer";
+        if(!byStore.has(name))byStore.set(name,{rows:new Map(),total:0,qty:0});
+        const g=byStore.get(name);
         const key=r.bottle_type+"|"+r.bottle_id;
-        if(!g.rows.has(key))g.rows.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",code:r.bottle_code||"",bottle_type:r.bottle_type,bottle_id:r.bottle_id,quantity:0});
+        if(!g.rows.has(key))g.rows.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",code:r.bottle_code||"",quantity:0});
         g.rows.get(key).quantity+=Number(r.quantity_to_collect||0);
         g.qty+=Number(r.quantity_to_collect||0);
         g.total+=Number(r.estimated_retail_total||0);
       }
-      ootSCStoreGroups=[...byStore.values()];
       const collection=document.getElementById("oot-sc-collection-list");
-      collection.innerHTML=ootSCStoreGroups.length?ootSCStoreGroups.map((g,i)=>{
-        const problems=ootPickupRows.filter(r=>r.retailer_id===g.id&&r.pickup_state==="needs_review");
-        const warning=problems.length>0;
-        return `<div class="rounded-lg border ${warning?'border-rose-500':'border-oak-700'} p-3 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-stone-100">${escapeHTML(g.name)}</strong><span class="text-xs text-sky-300">${g.qty} ${g.qty===1?'bottle':'bottles'} to reconcile</span></div>
-          <p class="text-xs text-stone-400">Check every line against the bottles physically purchased and in your possession before confirming this retailer.</p>
-          <div class="space-y-2">${[...g.rows.values()].map((r,j)=>`<label class="flex items-start gap-2 text-xs border border-oak-700/50 rounded-lg p-2 cursor-pointer"><input type="checkbox" data-sc-check="${i}:${j}" class="mt-0.5 accent-sky-500" ${ootSCRetailerConfirmBusy?'disabled':''}><span class="flex-1">${escapeHTML(r.name)} <span class="text-stone-500">${escapeHTML(r.code)}</span></span><strong>${r.quantity}</strong></label>`).join('')}</div>
-          <div class="flex justify-between border-t border-oak-700 pt-2 text-xs gap-3"><strong>Expected total: ${g.qty} ${g.qty===1?'bottle':'bottles'}</strong><strong>Purchase incl. tax: ${ootMoney(g.total)}</strong></div>
-          ${warning?'<p class="text-xs text-rose-300">A pickup quantity needs review. Resolve before confirming this retailer.</p>':''}
-          <div class="flex flex-wrap items-center gap-3"><button type="button" data-sc-confirm="${i}" class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 text-white disabled:opacity-40" disabled>Confirm Purchased &amp; Picked Up — ${escapeHTML(g.name)}</button><span class="text-xs text-stone-400" data-sc-progress="${i}">0 of ${g.rows.size} lines checked</span></div>
-          <details class="border-t border-oak-700 pt-2"><summary class="text-xs text-stone-400 cursor-pointer">Pickup history for this retailer</summary><div class="mt-2 space-y-1">${[...g.rows.values()].map((r,j)=>`<div class="flex justify-between items-center gap-2 text-xs"><span>${escapeHTML(r.name)}</span><button type="button" data-sc-history="${i}:${j}" class="border border-oak-700 px-2 py-1 rounded">View history</button></div>`).join('')}</div></details>
-        </div>`;
-      }).join(""):'<p class="text-xs text-stone-400">No paid bottles remain to collect from retailers.</p>';
-      collection.querySelectorAll('[data-sc-check]').forEach(input=>input.disabled=ootSCRetailerConfirmBusy);
+      collection.innerHTML=byStore.size?[...byStore.entries()].map(([name,g])=>`<div class="rounded-lg border border-oak-700 p-3 space-y-1">
+        <div class="font-semibold text-stone-100">${escapeHTML(name)}</div>
+        ${[...g.rows.values()].map(r=>`<div class="flex justify-between text-xs"><span>${escapeHTML(r.name)} <span class="text-stone-500">${escapeHTML(r.code)}</span></span><b>${r.quantity}</b></div>`).join("")}
+        <div class="flex justify-between border-t border-oak-700 pt-2 text-xs"><strong>${g.qty} bottles</strong><strong>Expected purchase incl. tax: ${ootMoney(g.total)}</strong></div>
+      </div>`).join(""):'<p class="text-xs text-stone-400">No paid bottles remain to collect from retailers.</p>';
       const heldPanel=document.getElementById("oot-sc-held-panel");
       if(heldPanel)heldPanel.classList.toggle("hidden",ootSCHeldRows.length===0);
       const heldBySC=new Map();
@@ -6266,56 +6311,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         <div class="flex justify-between border-t border-oak-700 pt-2 text-xs"><strong>${g.bottles} held order bottles</strong><strong>Shipping fees recorded: ${ootMoney(g.funds)}</strong></div>
         <p class="text-[11px] text-stone-500">Custody expected with original SC; check pickup counts before physical handoff. Funds transferred are not yet recorded.</p>
       </div>`).join(""):'<p class="text-xs text-stone-400">No Paid/Held orders. Held records remain until marked Shipped in OOT Ops.</p>';
-    }
-    function updateSCRetailerChecklist(){
-      const list=document.getElementById("oot-sc-collection-list");
-      if(!list)return;
-      ootSCStoreGroups.forEach((g,i)=>{
-        const controls=[...list.querySelectorAll(`[data-sc-check^="${i}:"]`)];
-        const checked=controls.filter(el=>el.checked).length;
-        const button=list.querySelector(`[data-sc-confirm="${i}"]`);
-        const progress=list.querySelector(`[data-sc-progress="${i}"]`);
-        const warning=ootPickupRows.some(r=>r.retailer_id===g.id&&r.pickup_state==="needs_review");
-        if(button)button.disabled=ootSCRetailerConfirmBusy||warning||controls.length!==g.rows.size||checked!==g.rows.size;
-        if(progress)progress.textContent=`${checked} of ${g.rows.size} lines checked`;
-      });
-    }
-    async function handleSCRetailerCollection(event){
-      if(event.target.matches('[data-sc-check]')){updateSCRetailerChecklist();return;}
-      const history=event.target.closest('[data-sc-history]');
-      if(history){
-        const [groupIndex,lineIndex]=history.dataset.scHistory.split(':').map(Number);
-        const g=ootSCStoreGroups[groupIndex],r=[...g?.rows?.values()||[]][lineIndex];
-        if(!g||!r||userRole!=="admin")return;
-        const dlg=document.getElementById("oot-pickup-history-dialog");
-        const content=dlg?.querySelector('[data-pickup-history-content]');
-        if(!dlg||!content)return;
-        content.textContent='Loading pickup history…';dlg.showModal();
-        try{
-          const {data,error}=await supabaseClient.rpc('oot_pickup_history',{p_retailer_id:g.id,p_bottle_type:r.bottle_type,p_bottle_id:r.bottle_id});
-          if(error)throw error;
-          content.innerHTML=(data||[]).length?data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · +${Number(item.additional_quantity)} collected · Total ${Number(item.picked_total_after)} / ${Number(item.paid_eligible_at_pickup)} paid</div>`).join(''):'<p class="text-xs text-stone-400">No pickup history.</p>';
-        }catch(e){content.textContent=`Pickup history unavailable: ${e.message||e}`;}
-        return;
-      }
-      const button=event.target.closest('[data-sc-confirm]');
-      if(!button||ootSCRetailerConfirmBusy||userRole!=="admin")return;
-      const index=Number(button.dataset.scConfirm),g=ootSCStoreGroups[index];
-      const list=document.getElementById('oot-sc-collection-list'),status=document.getElementById('oot-sc-confirm-status');
-      if(!g||!supabaseClient||!supabaseSession)return;
-      const checks=[...list.querySelectorAll(`[data-sc-check^="${index}:"]`)];
-      if(checks.length!==g.rows.size||!checks.every(el=>el.checked)||button.disabled)return;
-      if(!confirm(`Confirm you physically PURCHASED and COLLECTED every checked bottle at ${g.name}?\n\n${g.qty} bottle(s) across ${g.rows.size} line(s)\nExpected purchase incl. tax: ${ootMoney(g.total)}\n\nThis records the complete retailer visit and leaves other retailers untouched. All quantities will be rechecked against the server.`))return;
-      const expected_lines=[...g.rows.values()].map(r=>({bottle_type:r.bottle_type,bottle_id:r.bottle_id,quantity:r.quantity}));
-      ootSCRetailerConfirmBusy=true;updateSCRetailerChecklist();
-      status.textContent=`Recording all confirmed bottles at ${g.name}…`;
-      try{
-        const {data,error}=await supabaseClient.rpc('confirm_oot_retailer_paid_pickup',{p_retailer_id:g.id,p_expected_lines:expected_lines});
-        if(error)throw error;
-        await loadOOTPullSheet();
-        document.getElementById('oot-sc-confirm-status').textContent=`Confirmed ${g.qty} ${g.qty===1?'bottle':'bottles'} purchased and picked up at ${g.name}. Other retailers remain independent. Inventory unchanged.`;
-      }catch(e){status.textContent=`No retailer pickup recorded: ${e.message||e}. Refresh and reconcile the full checklist again.`;}
-      finally{ootSCRetailerConfirmBusy=false;updateSCRetailerChecklist();}
     }
     function printOOTPullSheet(kind){
       const view=document.getElementById("view-oot-pull");
@@ -6355,7 +6350,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           g.lines.get(key).qty+=n;g.qty+=n;g.total+=Number(r.estimated_retail_total||0);
           purchaseTotal+=Number(r.estimated_retail_total||0);retailerBottles+=n;
         }
-        for(const [store,g] of groups)html+=`<div class="print-section"><h2>Purchase / collect from ${escapeHTML(store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} ${g.qty===1?'bottle':'bottles'} · Expected purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
+        for(const [store,g] of groups)html+=`<div class="print-section"><h2>Purchase / collect from ${escapeHTML(store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Expected purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
         if(!groups.size)html+="<p>No outstanding paid retailer pickups.</p>";
         const heldGroups=new Map();let shippingFunds=0,heldBottles=0;
         for(const r of [...ootSCHeldRows].sort((a,b)=>
@@ -6370,7 +6365,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         }
         for(const [who,g] of heldGroups)html+=`<div class="print-section"><h2>Held by ${escapeHTML(who)} — collect when arranging shipment</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Member shipping funds held/expected: ${ootMoney(g.funds)}</p></div>`;
 
-        html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} ${retailerBottles===1?'bottle':'bottles'} · ${ootMoney(purchaseTotal)} incl. tax</p>${heldBottles>0?`<p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p>`:""}<p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
+        html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} bottles · ${ootMoney(purchaseTotal)} incl. tax</p>${heldBottles>0?`<p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p>`:""}<p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
       }
       out.innerHTML=html;
       window.print();
@@ -7159,6 +7154,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           case "oot-reservation-details":
             showOOTReservationDetails(btn.dataset.orderId);
             break;
+          case "cancel-unpaid-oot":
+            cancelUnpaidOOTRequest(btn.dataset.orderId);
+            break;
           case "arm-oot-delete":
             armOOTDelete(btn.dataset.orderId);
             break;
@@ -7237,8 +7235,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
       document.getElementById("oot-print-sc")?.addEventListener("click",()=>printOOTPullSheet("sc"));
       document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
-      document.getElementById("oot-sc-collection-list")?.addEventListener("change", handleSCRetailerCollection);
-      document.getElementById("oot-sc-collection-list")?.addEventListener("click", handleSCRetailerCollection);
+      document.getElementById("oot-pickup-list")?.addEventListener("click", handleOOTPickupAction);
       document.getElementById("oot-pickup-correction-list")?.addEventListener("click", handleOOTPickupCorrection);
       document.getElementById("oot-pickup-history-dialog")?.querySelector("[data-pickup-history-close]")?.addEventListener("click",()=>document.getElementById("oot-pickup-history-dialog").close());
       document.getElementById("oot-setaside-history-dialog")?.querySelector("[data-setaside-history-close]")?.addEventListener("click",()=>document.getElementById("oot-setaside-history-dialog").close());
