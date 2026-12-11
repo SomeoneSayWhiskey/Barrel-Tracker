@@ -852,14 +852,26 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div class="text-xs text-stone-400">Read-only report • Updates when orders are reserved or released</div>
         </div>
         <div id="oot-pull-status" role="status" aria-live="polite" class="text-xs text-stone-400">Open this page to load the latest reservations.</div>
+        <div class="rounded-xl border border-amber-600/40 bg-oak-950/70 p-4 space-y-3" id="oot-setaside-panel">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-display font-bold text-amber-400 text-base">Physical Bottle Set-Asides</h3>
+              <p class="text-xs text-stone-400 mt-1">After physically checking the bottles, enter the quantity put aside at the responsible store. Set-asides do not deduct inventory, confirm payment, or mark bottles as picked up.</p>
+            </div>
+            <span class="text-[11px] text-amber-300 border border-amber-600/40 rounded-lg px-3 py-2">Retailer / SSW Admin only</span>
+          </div>
+          <p id="oot-setaside-status" role="status" aria-live="polite" class="text-xs text-stone-300">Load the pull sheet to see outstanding set-asides.</p>
+          <div id="oot-setaside-list" class="space-y-3"><p class="text-xs text-stone-400">No data loaded.</p></div>
+          <p class="text-xs text-amber-300/90">If commitments change after confirmation, a “Review changed quantity” flag appears. Recheck the physical bottles and save a new verified count. An acknowledgment never blocks ordering or local release.</p>
+        </div>
         <div id="oot-sc-worklists" class="space-y-4 print:hidden">
           <div id="oot-sc-collection-panel" class="rounded-xl border border-sky-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-sky-300">SC — Paid Bottles to Purchase / Collect</h3>
+            <h3 class="font-display font-bold text-sky-300">Shipping Coordinator — Purchase / Collect from Retailers</h3>
             <p class="text-xs text-stone-400">Outstanding PAID bottle quantities only, grouped by retailer, with expected tax-inclusive bottle purchase totals. A complete physical pickup removes the bottle line.</p>
             <div id="oot-sc-collection-list" class="space-y-3 text-sm">Loading…</div>
           </div>
           <div id="oot-sc-held-panel" class="rounded-xl border border-amber-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-amber-300">Held Bottles — Original SC Custody</h3>
+            <h3 class="font-display font-bold text-amber-300">Collect from Prior Shipping Coordinators</h3>
             <p class="text-xs text-stone-400">Paid/Held stays with its original SC until Shipped in OOT Ops. Shipping funds shown are recorded member fees expected, not acknowledged handoff cash.</p>
             <div id="oot-sc-held-list" class="space-y-3 text-sm">Loading…</div>
           </div>
@@ -873,18 +885,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
         </details>
-        <div class="rounded-xl border border-amber-600/40 bg-oak-950/70 p-4 space-y-3" id="oot-setaside-panel">
-          <div class="flex flex-wrap justify-between items-center gap-3">
-            <div>
-              <h3 class="font-display font-bold text-amber-400 text-base">Physical Bottle Set-Asides</h3>
-              <p class="text-xs text-stone-400 mt-1">After physically checking the bottles, enter the quantity put aside at the responsible store. Set-asides do not deduct inventory, confirm payment, or mark bottles as picked up.</p>
-            </div>
-            <span class="text-[11px] text-amber-300 border border-amber-600/40 rounded-lg px-3 py-2">Retailer / SSW Admin only</span>
-          </div>
-          <p id="oot-setaside-status" role="status" aria-live="polite" class="text-xs text-stone-300">Load the pull sheet to see outstanding set-asides.</p>
-          <div id="oot-setaside-list" class="space-y-3"><p class="text-xs text-stone-400">No data loaded.</p></div>
-          <p class="text-xs text-amber-300/90">If commitments change after confirmation, a “Review changed quantity” flag appears. Recheck the physical bottles and save a new verified count. An acknowledgment never blocks ordering or local release.</p>
-        </div>
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
@@ -5929,6 +5929,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootPickupAllocations = [];
     let ootSCCollectionRows = [];
     let ootSCHeldRows = [];
+    let ootHeldReleaseDates = new Map();
     let ootPickupBusy = false;
     let ootSetAsideBusy = false;
     let ootPullLoadToken = 0;
@@ -5946,6 +5947,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       ootPickupAllocations = [];
       ootSCCollectionRows = [];
       ootSCHeldRows = [];
+      ootHeldReleaseDates = new Map();
       const pickupPanel = document.getElementById("oot-pickup-panel");
       if (pickupPanel) pickupPanel.classList.toggle("hidden", userRole !== "admin");
       document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-stone-400">Loading paid-only pickup balances…</p>';
@@ -5962,13 +5964,14 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
       const initialSessionUid = supabaseSession.user.id;
       try {
-        const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult] = await Promise.all([
+        const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult] = await Promise.all([
           supabaseClient.rpc("oot_pull_sheet_rows"),
           supabaseClient.rpc("oot_set_aside_status"),
           userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows") : Promise.resolve({data:[],error:null}),
-          userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null})
+          userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null})
         ]);
         if (pullResult.error) throw pullResult.error;
         if (setAsideResult.error) throw setAsideResult.error;
@@ -5976,6 +5979,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (pickupAllocResult.error) throw pickupAllocResult.error;
         if (collectionResult.error) throw collectionResult.error;
         if (heldResult.error) throw heldResult.error;
+        if (heldDatesResult.error) throw heldDatesResult.error;
         if (token !== ootPullLoadToken || !supabaseSession || supabaseSession.user.id !== initialSessionUid || !["admin", "retailer"].includes(userRole)) return;
         ootPullRows = Array.isArray(pullResult.data) ? pullResult.data : [];
         ootSetAsideRows = Array.isArray(setAsideResult.data) ? setAsideResult.data : [];
@@ -5983,6 +5987,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         ootPickupAllocations = Array.isArray(pickupAllocResult.data) ? pickupAllocResult.data : [];
         ootSCCollectionRows = Array.isArray(collectionResult.data) ? collectionResult.data : [];
         ootSCHeldRows = Array.isArray(heldResult.data) ? heldResult.data : [];
+        ootHeldReleaseDates = new Map((Array.isArray(heldDatesResult.data)?heldDatesResult.data:[]).map(r=>[r.order_id,r.drop_date||""]));
         const previous = filter.value;
         const stores = [...new Set([
           ...ootPullRows.map(r => r.retailer_name),
@@ -6233,8 +6238,12 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         ${[...g.rows.values()].map(r=>`<div class="flex justify-between text-xs"><span>${escapeHTML(r.name)} <span class="text-stone-500">${escapeHTML(r.code)}</span></span><b>${r.quantity}</b></div>`).join("")}
         <div class="flex justify-between border-t border-oak-700 pt-2 text-xs"><strong>${g.qty} bottles</strong><strong>Expected purchase incl. tax: ${ootMoney(g.total)}</strong></div>
       </div>`).join(""):'<p class="text-xs text-stone-400">No paid bottles remain to collect from retailers.</p>';
+      const heldPanel=document.getElementById("oot-sc-held-panel");
+      if(heldPanel)heldPanel.classList.toggle("hidden",ootSCHeldRows.length===0);
       const heldBySC=new Map();
-      for(const r of ootSCHeldRows){
+      for(const r of [...ootSCHeldRows].sort((a,b)=>
+        (ootHeldReleaseDates.get(b.order_id)||"").localeCompare(ootHeldReleaseDates.get(a.order_id)||"") ||
+        String(b.order_reference||"").localeCompare(String(a.order_reference||"")))){
         const who=r.coordinator_name||"Unassigned SC";
         if(!heldBySC.has(who))heldBySC.set(who,{rows:new Map(),funds:0,bottles:0,picked:0});
         const g=heldBySC.get(who);const key=r.bottle_type+"|"+r.bottle_code;
@@ -6294,7 +6303,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         for(const [store,g] of groups)html+=`<div class="print-section"><h2>Purchase / collect from ${escapeHTML(store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Expected purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
         if(!groups.size)html+="<p>No outstanding paid retailer pickups.</p>";
         const heldGroups=new Map();let shippingFunds=0,heldBottles=0;
-        for(const r of ootSCHeldRows){
+        for(const r of [...ootSCHeldRows].sort((a,b)=>
+          (ootHeldReleaseDates.get(b.order_id)||"").localeCompare(ootHeldReleaseDates.get(a.order_id)||"") ||
+          String(b.order_reference||"").localeCompare(String(a.order_reference||"")))){
           const who=r.coordinator_name||"Unassigned SC";
           if(!heldGroups.has(who))heldGroups.set(who,{lines:new Map(),qty:0,funds:0});
           const g=heldGroups.get(who),key=r.bottle_type+"|"+r.bottle_code;
@@ -6303,8 +6314,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           g.lines.get(key).qty+=n;g.qty+=n;g.funds+=fees;heldBottles+=n;shippingFunds+=fees;
         }
         for(const [who,g] of heldGroups)html+=`<div class="print-section"><h2>Held by ${escapeHTML(who)} — collect when arranging shipment</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Member shipping funds held/expected: ${ootMoney(g.funds)}</p></div>`;
-        if(!heldGroups.size)html+="<p>No currently Held orders.</p>";
-        html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} bottles · ${ootMoney(purchaseTotal)} incl. tax</p><p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p><p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
+
+        html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} bottles · ${ootMoney(purchaseTotal)} incl. tax</p>${heldBottles>0?`<p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p>`:""}<p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
       }
       out.innerHTML=html;
       window.print();
