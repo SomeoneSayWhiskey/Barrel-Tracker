@@ -675,7 +675,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p class="text-xs text-stone-400 mt-1">Read-only audit status. One automated reminder for unpaid OOT orders; no automatic cancellations or stock release.</p></div>
           <button type="button" data-action="refresh-oot-reminders" class="rounded-lg border border-oak-700 bg-oak-800 px-3 py-2 text-xs text-stone-100">Refresh</button>
         </div>
-        <p class="text-xs text-amber-300" id="oot-reminders-dispatch-state">Sandbox dispatch schedule: disabled pending email acceptance.</p>
+        <p class="text-xs text-amber-300" id="oot-reminders-dispatch-state">Checking automated dispatch schedule…</p>
         <div id="oot-reminders-status" aria-live="polite" class="text-xs text-stone-400">Open OOT Ops to load reminders.</div>
       </div>
     </section>
@@ -1411,6 +1411,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const target = document.getElementById("oot-reminders-status");
       if (!target || userRole !== "admin" || !supabaseClient) return;
       target.textContent = "Checking reminder queue...";
+      const dispatchState = document.getElementById("oot-reminders-dispatch-state");
+      if(dispatchState){
+        dispatchState.textContent = "Checking automated dispatch schedule…";
+        try{
+          const {data:jobs,error:dispatchError} = await supabaseClient.rpc("oot_payment_reminder_dispatch_status");
+          if(dispatchError) throw dispatchError;
+          const job = Array.isArray(jobs) ? jobs[0] : null;
+          dispatchState.textContent = job?.enabled ? "Automated dispatch: ENABLED (every 5 minutes)." : "Automated dispatch: DISABLED.";
+          dispatchState.className = job?.enabled ? "text-xs text-emerald-300" : "text-xs text-amber-300";
+        }catch(e){dispatchState.textContent = "Automated dispatch: status unavailable — " + (e?.message || "refresh later");}
+      }
       try {
         const { data, error } = await supabaseClient.rpc("oot_payment_reminder_admin_status");
         if (error) throw error;
