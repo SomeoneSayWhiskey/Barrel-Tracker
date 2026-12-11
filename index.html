@@ -1004,7 +1004,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="grid grid-cols-3 gap-3">
           <div>
             <label class="block text-stone-400 mb-1">Drop Date</label>
-            <input id="nb-date" type="date" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+            <input id="nb-date" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Retailer Yield (Btls)</label>
@@ -1025,7 +1025,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <input id="nb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
         </div>
-        <label>Barrel Status<select id="nb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option></select></label><div class="grid grid-cols-2 gap-3"><label>Producer Yield<input required id="nb-producer" type="number" min="0" step="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Sales Tax %<input required id="nb-tax" type="number" min="0" step="0.01" value="8.25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>First Bottle Shipping<input required id="nb-first" type="number" min="0" step="0.01" value="25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Additional Bottle Shipping<input required id="nb-additional" type="number" min="0" step="0.01" value="5" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Store Holdback<input required id="nb-store" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Artist Holdback<input required id="nb-artists" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Gift Holdback<input required id="nb-gifts" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Retailer Allocations</legend><label class="block text-sm mb-2">Initial distributor-held bottles<input id="nb-distributor-held" type="number" min="0" step="1" required value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"></label><p class="text-xs text-stone-400">Upcoming barrels only. These bottles are excluded from retailer allocations until received. Positive quantities are temporarily blocked by the database during development.</p><div id="nb-splits"></div><p id="nb-remaining" aria-live="polite"></p></fieldset><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Coordinator Assignments</legend><div id="nb-coordinators"></div></fieldset><fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
+        <p class="text-xs text-stone-400">Upcoming releases may have unknown dates (TBD). Activate after retailer receipt and confirmed release schedule using Edit All.</p><label>Barrel Status<select id="nb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option></select></label><div class="grid grid-cols-2 gap-3"><label>Producer Yield<input required id="nb-producer" type="number" min="0" step="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Sales Tax %<input required id="nb-tax" type="number" min="0" step="0.01" value="8.25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>First Bottle Shipping<input required id="nb-first" type="number" min="0" step="0.01" value="25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Additional Bottle Shipping<input required id="nb-additional" type="number" min="0" step="0.01" value="5" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Store Holdback<input required id="nb-store" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Artist Holdback<input required id="nb-artists" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Gift Holdback<input required id="nb-gifts" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Retailer Allocations</legend><label class="block text-sm mb-2">Initial distributor-held bottles<input id="nb-distributor-held" type="number" min="0" step="1" required value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"></label><p class="text-xs text-stone-400">Upcoming barrels only. These bottles are excluded from retailer allocations until received. Positive quantities are temporarily blocked by the database during development.</p><div id="nb-splits"></div><p id="nb-remaining" aria-live="polite"></p></fieldset><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Coordinator Assignments</legend><div id="nb-coordinators"></div></fieldset><fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
 <label><input type="checkbox" id="nb-sticker"> Tater sticker available</label>
 <div id="nb-art-zone" tabindex="0" role="group" aria-label="Tater sticker image upload" class="border-2 border-dashed border-oak-700 rounded-xl p-3 space-y-2 focus:outline-none focus:ring-2 focus:ring-amber-400">
 <p class="text-stone-300">Drag and drop an image here, or click here and paste a copied image (Ctrl+V / Cmd+V).</p>
@@ -1155,6 +1155,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <label class="block text-stone-400 mb-1">OOT Form Closes</label>
             <input id="eb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
+        </div>
+        <div class="rounded-xl border border-amber-500/30 bg-oak-950 p-3 space-y-2">
+          <label class="block text-amber-300 font-semibold" for="eb-payment-cutoff-date">Final Payment Cutoff Date</label>
+          <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <input id="eb-payment-cutoff-date" type="date" class="bg-oak-900 border border-oak-700 rounded-lg px-3 py-2 text-stone-100" aria-describedby="eb-payment-cutoff-help">
+            <span class="text-xs text-stone-300">6:00 PM Central (automatic; daylight saving supported)</span>
+          </div>
+          <p id="eb-payment-cutoff-help" class="text-xs text-stone-400">Optional while Upcoming (TBD). Required before changing status to Active. Cutoff changes are audited; existing payment extensions are not erased.</p>
         </div>
 
         <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
@@ -3132,6 +3140,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
       document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
       document.getElementById("eb-oot-close").value = b.ootWindowClose || "";
+      // Fetch server-authoritative cutoff rather than trusting a stale screen copy.
+      const {data: savedCutoffs,error: cutoffLoadError}=await supabaseClient.rpc("oot_payment_cutoffs_admin");
+      if(cutoffLoadError)throw cutoffLoadError;
+      document.getElementById("eb-payment-cutoff-date").value=(savedCutoffs||[]).find(x=>x.barrel_id===b.id)?.cutoff_date||"";
       resetEditModalDeleteZone();
       document.getElementById('eb-coordinators').innerHTML=COORDINATOR_ROLES.map(r=>{const current=b.coordinators?.[r.key]||'';return `<label class="block text-stone-400">${escapeHTML(r.title)}<select id="eb-role-${r.key}" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-2 text-stone-100"><option value="">Unassigned</option>${[...new Set([...ADMIN_ROSTER,...(current?[current]:[])])].map(n=>`<option value="${escapeHTML(n)}" ${n===current?'selected':''}>${escapeHTML(n)}</option>`).join('')}</select></label>`;}).join('');
       refreshEditShipping();
@@ -3178,6 +3190,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const distributorManaged = b.distributorInitial > 0;
       let structured; try { structured=structuredBarrelFields("eb"); structured.distillery_id=distributorManaged ? b.distilleryId : resolveDistillery(document.getElementById("eb-distillery").value).id; structured.original_barrel_number=document.getElementById("eb-original-number").value.trim(); } catch(err) { showToast(err.message,"warning"); return; }
       const newStatus = document.getElementById("eb-status").value;
+      const paymentCutoffDate=document.getElementById("eb-payment-cutoff-date").value || null;
+      const startDate=document.getElementById('eb-oot-open').value;
+      const endDate=document.getElementById('eb-oot-close').value;
+      if(newStatus==='active' && (!paymentCutoffDate || !document.getElementById('eb-drop-date').value || !startDate || !endDate || new Date(endDate)<=new Date(startDate))){
+        showToast('Activation requires a drop date, OOT signup opening/closing dates, and the payment cutoff date.','warning');return;
+      }
       const selectedRoles=Object.fromEntries(COORDINATOR_ROLES.map(r=>[r.key,document.getElementById('eb-role-'+r.key).value]));
       const roleIds={};for(const r of COORDINATOR_ROLES){const n=selectedRoles[r.key];if(n===(b.coordinators?.[r.key]||''))continue;if(n&&!adminPaymentProfiles[n]?.id){showToast('Select an active coordinator','warning');return;}roleIds[r.key]=n?adminPaymentProfiles[n].id:null;}
       if(newStatus==='active'){const name=selectedRoles.shipping,date=document.getElementById('eb-drop-date').value;if(!date||!eligibleShipping(name)||dropShippingNames(date,b.id).some(n=>n!==name)){showToast('Select an eligible matching Payment & Shipping Coordinator and drop date.','warning');return;}}
@@ -3242,7 +3260,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         art=await stickerPayload("eb",previousBarrel);
         } catch(err){Object.assign(b,previousBarrel);throw err;}
         let error;
-        try { ({error}=await supabaseClient.rpc("edit_barrel_with_coordinators",{p_id:barrelId,p_roles:roleIds,p_barrel:{...payload,...art}})); } catch(err){Object.assign(b,previousBarrel);throw err;}
+        try { ({error}=await supabaseClient.rpc("edit_barrel_with_payment_cutoff",{p_id:barrelId,p_roles:roleIds,p_barrel:{...payload,...art},p_cutoff_date:paymentCutoffDate})); } catch(err){Object.assign(b,previousBarrel);throw err;}
 
         if (error) {
           if(stickerSaveRejected(error)&&art.sticker_image_url!==previousBarrel.stickerImageUrl)await cleanupSticker(art.sticker_image_url);
@@ -3697,7 +3715,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       e.preventDefault(); if(creatingBarrel)return;
       const el=k=>document.getElementById("nb-"+k), val=k=>el(k).value.trim(), num=k=>Number(val(k));
       if(userRole!=="admin"||!supabaseClient||!supabaseSession){showToast("Administrator login required","warning");return;}
-      if(val("status")==="active"&&(!val("role-shipping")||dropShippingNames(val("date")).length>1)){showToast("Assign an eligible Payment & Shipping Coordinator for this drop date","warning");return;}
+      if(val("status")==="active"){showToast("Create the barrel as Upcoming, then configure its cutoff and activate it in Edit All.","warning");return;}
       if(!Number.isSafeInteger(num("distributor-held"))||num("distributor-held")<0||(num("distributor-held")>0&&val("status")!=="upcoming")){showToast("Distributor inventory requires an upcoming barrel and a whole nonnegative quantity","warning");return;}
       if(updateNewBarrelAllocation()<0||num("producer")<num("btls")){showToast("Check yield and allocations","warning");return;}
 
