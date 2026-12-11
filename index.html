@@ -669,6 +669,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
       </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-payment-reminders-panel">
+        <div class="flex flex-wrap justify-between gap-3 items-center">
+          <div><h3 class="font-display font-bold text-sm text-amber-400">24-Hour Payment Reminders</h3>
+            <p class="text-xs text-stone-400 mt-1">Read-only audit status. One automated reminder for unpaid OOT orders; no automatic cancellations or stock release.</p></div>
+          <button type="button" data-action="refresh-oot-reminders" class="rounded-lg border border-oak-700 bg-oak-800 px-3 py-2 text-xs text-stone-100">Refresh</button>
+        </div>
+        <p class="text-xs text-amber-300" id="oot-reminders-dispatch-state">Sandbox dispatch schedule: disabled pending email acceptance.</p>
+        <div id="oot-reminders-status" aria-live="polite" class="text-xs text-stone-400">Open OOT Ops to load reminders.</div>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -1398,6 +1407,25 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
     }
 
+    async function loadOOTPaymentReminderStatus() {
+      const target = document.getElementById("oot-reminders-status");
+      if (!target || userRole !== "admin" || !supabaseClient) return;
+      target.textContent = "Checking reminder queue...";
+      try {
+        const { data, error } = await supabaseClient.rpc("oot_payment_reminder_admin_status");
+        if (error) throw error;
+        const list = Array.isArray(data) ? data : [];
+        if (!list.length) {
+          target.textContent = "No reminder jobs currently scheduled. Paid orders do not receive payment reminders.";
+          return;
+        }
+        const fmt = t => t ? new Date(t).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : "—";
+        target.innerHTML = '<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-stone-400 border-b border-oak-700"><th class="p-2">Order</th><th class="p-2">Due (+24h)</th><th class="p-2">Status</th><th class="p-2">Attempts</th><th class="p-2">Sent</th><th class="p-2">Details</th></tr></thead><tbody>' + list.map(job => '<tr class="border-b border-oak-800"><td class="p-2">'+escapeHTML(job.order_reference || "(deleted / canceled)")+'</td><td class="p-2">'+escapeHTML(fmt(job.due_at))+'</td><td class="p-2">'+escapeHTML(job.status)+'</td><td class="p-2">'+Number(job.attempt_count||0)+'</td><td class="p-2">'+escapeHTML(fmt(job.sent_at))+'</td><td class="p-2">'+escapeHTML(job.last_error||"—")+'</td></tr>').join('')+'</tbody></table></div>';
+      } catch (error) {
+        target.textContent = "Unable to load reminder audit status: " + (error?.message || "unknown error");
+      }
+    }
+
     function switchView(view) {
       if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview") && userRole !== "admin") {
         openSupabaseAuthModal();
@@ -1436,6 +1464,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } else if (view === "oot") {
         renderOOTPortalTable();
         refreshShipmentReversalReadiness();
+        loadOOTPaymentReminderStatus();
       } else if (view === "history") {
         renderOOTMemberHistoryReport();
         refreshShipmentReversalReadiness();
@@ -6752,6 +6781,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         }
       });
 
+      document.querySelector('[data-action="refresh-oot-reminders"]')?.addEventListener("click", loadOOTPaymentReminderStatus);
       document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
       document.getElementById("oot-pull-print")?.addEventListener("click", printOOTPullSheet);
