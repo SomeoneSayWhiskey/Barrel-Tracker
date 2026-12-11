@@ -639,7 +639,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </button>
         </div>
 
-        <label class="block text-xs text-stone-300">Search order reference<input id="oot-reference-search" type="search" placeholder="SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+        <label class="block text-xs text-stone-300">Search reference, member, or email<input id="oot-reference-search" type="search" placeholder="Name, email, or SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
         <div class="flex flex-wrap items-center gap-3 bg-oak-900 rounded-xl p-3 text-xs">
           <label class="flex items-center gap-1"><input type="checkbox" id="oot-bulk-all" aria-label="Select all eligible shipping orders"> Select eligible</label><span id="oot-bulk-count" aria-live="polite">0 selected</span>
           <label for="oot-bulk-status">Bulk shipment status</label>
@@ -651,20 +651,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-unpaid">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-amber-400">Unpaid Orders <span class="text-xs font-mono text-stone-400" id="oot-count-unpaid"></span></h3><p class="text-xs text-stone-400 mt-1">All outstanding unpaid orders. Cutoff dates and documented extensions are managed here.</p></div></div>
  <div id="oot-payment-cutoff-overview" class="rounded-xl border border-amber-500/30 bg-oak-950 p-3 space-y-2"><p class="text-xs text-stone-400">Loading configured payment cutoffs…</p></div><p id="oot-cutoff-save-status" class="text-xs text-amber-300" role="status" aria-live="polite"></p>
- <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
-<th class="px-3">Select</th><th class="py-2.5 px-3">Payment</th><th class="py-2.5 px-3">Member</th><th class="py-2.5 px-3">Shipping Address</th><th class="py-2.5 px-3 text-center">Btls</th><th class="py-2.5 px-3">Method</th><th class="py-2.5 px-3">Fulfillment</th><th class="py-2.5 px-3">Shipping Coordinator</th><th class="py-2.5 px-3">Prior Picks</th><th class="py-2.5 px-3 text-right">Order Total</th><th class="py-2.5 px-3 text-right">Platform / Actions</th></tr></thead><tbody id="oot-orders-unpaid-tbody" class="divide-y divide-oak-800"></tbody></table></div>
+<div id="oot-orders-unpaid-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-pending">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-sky-400">Paid / Pending <span class="text-xs font-mono text-stone-400" id="oot-count-pending"></span></h3><p class="text-xs text-stone-400 mt-1">Payment verified; waiting for shipment or local delivery.</p></div></div>
  
- <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
-<th class="px-3">Select</th><th class="py-2.5 px-3">Payment</th><th class="py-2.5 px-3">Member</th><th class="py-2.5 px-3">Shipping Address</th><th class="py-2.5 px-3 text-center">Btls</th><th class="py-2.5 px-3">Method</th><th class="py-2.5 px-3">Fulfillment</th><th class="py-2.5 px-3">Shipping Coordinator</th><th class="py-2.5 px-3">Prior Picks</th><th class="py-2.5 px-3 text-right">Order Total</th><th class="py-2.5 px-3 text-right">Platform / Actions</th></tr></thead><tbody id="oot-orders-pending-tbody" class="divide-y divide-oak-800"></tbody></table></div>
+<div id="oot-orders-pending-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-held">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-emerald-400">Paid / Held <span class="text-xs font-mono text-stone-400" id="oot-count-held"></span></h3><p class="text-xs text-stone-400 mt-1">Payment verified; bottles held for consolidation or future fulfillment.</p></div></div>
  
- <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs"><thead><tr class="border-b border-oak-700 text-[11px] uppercase text-stone-400">
-<th class="px-3">Select</th><th class="py-2.5 px-3">Payment</th><th class="py-2.5 px-3">Member</th><th class="py-2.5 px-3">Shipping Address</th><th class="py-2.5 px-3 text-center">Btls</th><th class="py-2.5 px-3">Method</th><th class="py-2.5 px-3">Fulfillment</th><th class="py-2.5 px-3">Shipping Coordinator</th><th class="py-2.5 px-3">Prior Picks</th><th class="py-2.5 px-3 text-right">Order Total</th><th class="py-2.5 px-3 text-right">Platform / Actions</th></tr></thead><tbody id="oot-orders-held-tbody" class="divide-y divide-oak-800"></tbody></table></div>
+<div id="oot-orders-held-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
     </section>
 
@@ -4006,86 +4003,103 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const search = document.getElementById("oot-reference-search");
       search.oninput = renderOOTPortalTable;
       const query = search.value.trim().toLowerCase();
-      const orders = opsOrders().filter(o=>!query || o.orderReference.toLowerCase().includes(query));
+      const orders = opsOrders().filter(o=>!query || [o.orderReference,o.fbName,o.email,o.barrelCode].some(v=>String(v||"").toLowerCase().includes(query)));
 
 
-      const renderRow = o => {
-        const qty = Number(o.qty) || 1;
-        const savedTotal = o.orderTotal == null || !Number.isFinite(Number(o.orderTotal))
-          ? null
-          : Number(o.orderTotal);
-        const group = o.combinedOrderId ? combinedMembers(o) : [];
-        const groupTotal = group.length && group.every(x=>x.orderTotal != null && Number.isFinite(x.orderTotal)) ? group.reduce((n,x)=>n+Math.round(x.orderTotal*100),0)/100 : null;
-        const groupLabel = group.length ? `<div class="text-xs text-amber-300">Combined ${escapeHTML(o.orderReference || o.combinedOrderId.slice(0,8))} • ${escapeHTML(group.map(x=>x.barrelCode).join(", "))} • ${savedMoney(groupTotal)} total (not additional)</div><div class="text-xs">${group.filter(x=>x.paidStatus === "Paid").length}/${group.length} releases paid</div>` : "";
-        const safeOrderId = escapeHTML(o.id);
-        const fullStreet = `${o.street || ""}${o.unit ? " " + o.unit : ""}, ${o.city || ""}, ${o.state || ""} ${o.zip || ""}`;
-
-        return `
-          <tr class="hover:bg-oak-900/60 transition">
-            <td class="px-3">${o.method === "Ship" ? `<input type="checkbox" data-oot-bulk-id="${safeOrderId}" aria-label="Select shipping order">` : "—"}</td>
-            <td class="py-3 px-3">
-              <button type="button" data-action="toggle-oot-paid" data-order-id="${safeOrderId}"
-                class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition ${
-                  o.paid
-                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                    : "bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25"
-                }">
-                ${group.length ? (group.every(x=>x.paidStatus === "Paid") ? "✓ Group paid" : "Verify group payment") : (o.paid ? "✓ Paid" : "Unpaid")}
-              </button>
-            </td>
-            <td class="py-3 px-3">
-              <div class="font-semibold text-stone-100">${escapeHTML(o.fbName)} <span class="text-amber-300">${escapeHTML(o.barrelCode)}</span></div>
-              <div class="text-[11px] text-stone-400">${escapeHTML(o.email)} • ${escapeHTML(o.phone)}</div><div class="font-mono text-amber-300">${escapeHTML(o.orderReference || "Reference unavailable")}</div>${groupLabel}${o.paidStatus === "Unpaid" ? ootExtensionControl(o) : ""}
-            </td>
-            <td class="py-3 px-3 text-stone-300">
-              <div>${escapeHTML(o.shipFirst)} ${escapeHTML(o.shipLast)}</div>
-              <div class="text-[11px] text-stone-400">${escapeHTML(fullStreet)}</div>
-            </td>
-            <td class="py-3 px-3 text-center font-mono font-bold text-amber-300">${qty}<div>${reservationDetailsButton(o.id)}</div></td>
-            <td class="py-3 px-3 text-stone-300">${escapeHTML(o.method)}</td>
-            <td class="py-3 px-3">${shipmentControl(o)}</td>
-            <td class="py-3 px-3">${coordinatorControl(o)}</td>
-            <td class="py-3 px-3 text-stone-400">${escapeHTML(o.priorPicksList || "None")}</td>
-            <td class="py-3 px-3 text-right font-mono font-bold text-stone-100" title="${savedTotal == null ? "Legacy order: no saved pricing snapshot" : "Saved order total at submission"}">${savedMoney(savedTotal)}<div class="text-[11px] font-normal text-stone-300 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></td>
-            <td class="py-3 px-3 text-right">
-              <div class="inline-flex items-center justify-end gap-2">
-                <span class="text-stone-400 text-[11px]">${escapeHTML(o.platform)}</span>
-                ${
-                  armedOOTDeleteId === o.id
-                    ? `<div class="max-w-xs text-left text-[10px] leading-snug text-rose-200" role="alert">
-                        ${o.combinedOrderId ? "Delete the entire combined order and all associated releases?" : "Delete this OOT request?"} Regular barrel bottles will return to the available allocation, and bundled prior picks will return to their original retailer's inventory.
-                      </div>
-                      <button type="button" data-action="execute-delete-oot" data-order-id="${safeOrderId}"
-                        class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] shadow cursor-pointer transition">
-                        Confirm Delete
-                      </button>
-                      <button type="button" data-action="cancel-oot-delete"
-                        class="px-2 py-1 rounded-lg bg-oak-800 hover:bg-oak-700 text-stone-300 border border-oak-600 text-[11px] cursor-pointer">
-                        Cancel
-                      </button>`
-                    : `<button type="button" data-action="arm-oot-delete" data-order-id="${safeOrderId}" title="Remove OOT request (non-payment / backed out)"
-                        class="px-2 py-1 rounded-lg bg-oak-900 hover:bg-rose-950/80 text-stone-400 hover:text-rose-300 border border-oak-700 hover:border-rose-500/40 text-[11px] font-medium cursor-pointer transition">
-                        ${o.combinedOrderId ? "Delete Combined Order" : "Delete"}
-                      </button>`
-                }
-              </div>
-            </td>
-          </tr>
-        `;
+      // One visual payment group per original combined order; ordinary orders remain independent.
+      // The individual release records and their existing guarded actions remain accessible below.
+      const panelGroups=items=>{
+        const groups=new Map();
+        for(const o of items){
+          const key=o.combinedOrderId?`combined:${o.combinedOrderId}`:`single:${o.id}`;
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(o);
+        }
+        return [...groups.values()];
       };
+      const fmtAmount=n=>n==null||!Number.isFinite(Number(n))?'Amount unavailable':savedMoney(Number(n));
+      const renderGroup=(visible,panel)=>{
+        const first=visible[0];
+        const fullGroup=first.combinedOrderId?allOOTOrders().filter(x=>x.combinedOrderId===first.combinedOrderId):visible;
+        const isUnpaid=panel==='unpaid';
+                const quantity=fullGroup.reduce((n,o)=>n+(Number(o.qty)||0),0);
+                const amountKnown=fullGroup.every(o=>o.orderTotal!=null&&Number.isFinite(Number(o.orderTotal)));
+        const amount=amountKnown?fullGroup.reduce((n,o)=>n+Math.round(Number(o.orderTotal)*100),0)/100:null;
+        const key=escapeHTML(first.combinedOrderId||first.id);
+        const ref=escapeHTML(first.orderReference||'Reference unavailable');
+        const paymentMethod=escapeHTML(first.platform||'—');
+        const ordered=fullGroup.map(o=>`${Number(o.qty)||0} × ${o.barrelCode}`).join(' · ');
+        const dates=[...new Map(fullGroup.filter(o=>o.paidStatus==='Unpaid').map(o=>{
+          const r=cutoffRowForOrder(o);
+          return [o.barrelId,{code:o.barrelCode,due:r?.effective_due_at||r?.cutoff_at||null,status:r?.review_status||'Cutoff Not Configured'}];
+        })).values()];
+        const overdue=dates.some(d=>d.status==='Overdue — SC Review');
+        const missing=dates.some(d=>!d.due);
+        const effective=dates.length&&!missing?new Date(Math.max(...dates.map(d=>new Date(d.due).getTime()))).toISOString():null;
+        const deadlineLabel=missing?'Cutoff not configured':effective?cutoffCentral(effective):'—';
+        const groupStatus=panel==='unpaid'?'Unpaid':panel==='pending'?'Paid / Pending':'Paid / Held';
+        const tone=panel==='unpaid'?'text-amber-300':panel==='pending'?'text-sky-300':'text-emerald-300';
+        const lines=visible.map(o=>{
+          const fullStreet=[o.street,o.unit,o.city,o.state,o.zip].filter(Boolean).join(', ');
+          const canSelect=o.method==='Ship';
+          const selected=canSelect?`<label class="text-[11px] text-stone-300 inline-flex items-center gap-1"><input type="checkbox" data-oot-bulk-id="${escapeHTML(o.id)}" aria-label="Select ${escapeHTML(o.barrelCode)} for bulk shipping"> Select</label>`:'';
+          const armed=armedOOTDeleteId===o.id;
+          const deleteControl=armed?`<span class="text-rose-300 text-[11px]">Confirm deletion? Inventory may be restored if permitted.</span><button type="button" data-action="execute-delete-oot" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 underline text-[11px]">Confirm Delete</button><button type="button" data-action="cancel-oot-delete" class="text-[11px] underline">Cancel</button>`:`<button type="button" data-action="arm-oot-delete" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 text-[11px] underline">${o.combinedOrderId?'Delete Combined Order':'Delete Order'}</button>`;
+          return `<div class="border-t border-oak-700 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 text-xs">
+            <div><div class="font-semibold text-stone-100">${escapeHTML(o.barrelCode)} · ${Number(o.qty)||0} bottle(s)</div>
+              <div class="text-stone-400 mt-1">${escapeHTML(o.shipFirst||'')} ${escapeHTML(o.shipLast||'')} · ${escapeHTML(o.method)}</div>
+              <div class="text-stone-400 break-words">${escapeHTML(fullStreet)}</div>
+              <div class="text-stone-400">Phone: ${escapeHTML(o.phone||'—')}</div>
+              <div class="text-stone-400">Prior picks: ${escapeHTML(o.priorPicksList||'None')}</div>
+              <div class="text-stone-400">SC: ${escapeHTML(coordinatorName(o))}</div>
+              <div class="mt-1">${reservationDetailsButton(o.id)}</div></div>
+            <div><div class="text-stone-400">Saved release total</div><div class="font-semibold font-mono">${fmtAmount(o.orderTotal)}</div>
+              <div class="text-[11px] text-stone-400 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></div>
+            <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div>${deleteControl}</div>
+          </div>`;
+        }).join('');
+        const paymentButton=isUnpaid?`<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="bg-amber-500 hover:bg-amber-400 text-oak-950 rounded-lg px-3 py-2 font-semibold text-xs">Verify ${first.combinedOrderId?'Group ':''}Payment</button>`:'';
+        const ext=isUnpaid?ootExtensionControl(first):'';
+        return `<article class="rounded-xl border border-oak-700 bg-oak-950/50 p-3 sm:p-4 space-y-3" data-payment-group="${key}">
+          <div class="flex flex-wrap items-center gap-3 justify-between">
+            <div class="min-w-0 flex-1"><div class="font-semibold text-stone-100 text-sm">${escapeHTML(first.fbName||'Member')} <span class="text-[11px] ${tone} ml-1">${groupStatus}</span></div>
+              <div class="text-xs text-stone-400 break-all">${escapeHTML(first.email||'—')}</div>
+              <div class="font-mono text-xs text-amber-300">${ref}</div></div>
+            <div class="text-right shrink-0"><div class="text-base font-bold font-mono text-stone-100">${fmtAmount(amount)}</div>
+              <div class="text-[11px] text-stone-400">${quantity} bottle(s) in payment · ${visible.length} release(s) in this panel</div></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="text-stone-300 min-w-0 flex-1">${escapeHTML(ordered)} <span class="text-stone-500">· ${paymentMethod}</span></div>
+            ${isUnpaid?`<div class="${overdue?'text-rose-300':'text-stone-300'}">Payment cutoff: <strong>${escapeHTML(deadlineLabel)}</strong></div>`:''}
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">${paymentButton}
+            <details class="flex-1 min-w-[210px] group rounded-lg border border-oak-700 bg-oak-900/70" data-order-expander="${key}">
+              <summary class="cursor-pointer select-none px-3 py-2 text-xs text-sky-300 font-semibold">Order details${isUnpaid?' / Payment extension':''} <span class="text-stone-400">(expand)</span></summary>
+              <div class="px-3 pb-3 pt-1 space-y-3">
+                ${isUnpaid?`<div class="rounded-lg bg-oak-950 border border-oak-700 p-3"><div class="font-semibold text-xs text-stone-200 mb-1">Payment extension (applies to this payment group)</div>${ext}</div>`:''}
+                <div class="text-xs text-stone-300">Original release records, contact, shipping destination, fulfillment controls, and saved pricing:</div>
+                ${lines}
+              </div>
+            </details>
+          </div>
+        </article>`;
+      };
+      // If a group has mixed payment states, display its unpaid releases together; paid
+      // releases retain their own fulfillment panels so no records are hidden.
       const categories={
         unpaid:orders.filter(o=>o.paidStatus==='Unpaid'),
         pending:orders.filter(o=>o.paidStatus==='Paid'&&(o.shipmentStatus==='Pending'||o.shipmentStatus==null)),
         held:orders.filter(o=>o.paidStatus==='Paid'&&o.shipmentStatus==='Held')
       };
-      const empty=(name)=>`<tr><td colspan="11" class="py-6 text-center text-stone-400">No ${name} orders match the search.</td></tr>`;
-      tbody.innerHTML=categories.unpaid.map(renderRow).join('')||empty('unpaid');
-      pendingBody.innerHTML=categories.pending.map(renderRow).join('')||empty('paid/pending');
-      heldBody.innerHTML=categories.held.map(renderRow).join('')||empty('paid/held');
-      for(const name of Object.keys(categories)){
+      const panels={unpaid:tbody,pending:pendingBody,held:heldBody};
+      const openExpanders=new Set([...document.querySelectorAll('[data-order-expander]')].filter(el=>el.open).map(el=>el.dataset.orderExpander));
+      for(const [name,body] of Object.entries(panels)){
+        const grouped=panelGroups(categories[name]);
+        body.innerHTML=grouped.map(g=>renderGroup(g,name)).join('')||`<p class="py-6 text-center text-xs text-stone-400">No ${name==='unpaid'?'unpaid':name==='pending'?'paid / pending':'paid / held'} orders match the search.</p>`;
         const count=document.getElementById('oot-count-'+name);
-        if(count)count.textContent=`(${categories[name].length})`;
+        if(count)count.textContent=`(${grouped.length} payment group${grouped.length===1?'':'s'})`;
       }
+      document.querySelectorAll('[data-order-expander]').forEach(el=>{if(openExpanders.has(el.dataset.orderExpander))el.open=true;});
       refreshBulkOOTControls();
     }
 
