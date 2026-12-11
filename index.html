@@ -840,7 +840,27 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <tfoot class="bg-oak-950"><tr><th colspan="3" class="p-3 text-stone-200 text-right">Total Bottles to Pull</th><th id="oot-pull-total" class="p-3 text-right text-amber-400 font-mono">0</th></tr></tfoot>
           </table>
         </div>
-        <p class="text-xs text-stone-400">Physical set-aside and paid-only pickup confirmations will be added in subsequent steps. This report does not authorize purchases or change inventory.</p>
+        <div class="rounded-xl border border-amber-600/40 bg-oak-950/70 p-4 space-y-3" id="oot-setaside-panel">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h3 class="font-display font-bold text-amber-400 text-base">Physical Bottle Set-Asides</h3>
+              <p class="text-xs text-stone-400 mt-1">After physically checking the bottles, enter the quantity put aside at the responsible store. Set-asides do not deduct inventory, confirm payment, or mark bottles as picked up.</p>
+            </div>
+            <span class="text-[11px] text-amber-300 border border-amber-600/40 rounded-lg px-3 py-2">Retailer / SSW Admin only</span>
+          </div>
+          <p id="oot-setaside-status" role="status" aria-live="polite" class="text-xs text-stone-300">Load the pull sheet to see outstanding set-asides.</p>
+          <div id="oot-setaside-list" class="space-y-3"><p class="text-xs text-stone-400">No data loaded.</p></div>
+          <p class="text-xs text-amber-300/90">If commitments change after confirmation, a “Review changed quantity” flag appears. Recheck the physical bottles and save a new verified count. An acknowledgment never blocks ordering or local release.</p>
+        </div>
+        <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
+          <div class="flex flex-wrap justify-between items-center gap-3"><div>
+            <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
+            <p class="text-xs text-stone-400 mt-1">Only verified PAID, unshipped OOT bottles are eligible. Record bottles physically purchased/collected, including partial pickups. Pickups never deduct inventory again.</p>
+          </div><span class="text-[11px] text-sky-300 border border-sky-600/40 rounded-lg px-3 py-2">Shipping Coordinator / SSW Admin only</span></div>
+          <p id="oot-pickup-status" role="status" aria-live="polite" class="text-xs text-stone-300">Open the pull sheet to load paid-only pickup balances.</p>
+          <div id="oot-pickup-list" class="space-y-3"><p class="text-xs text-stone-400">No pickup data loaded.</p></div>
+          <p class="text-xs text-amber-300">The quantity entered is the ADDITIONAL amount collected now—not a new total. Saved pickup events cannot be reversed in this initial rollout; verify the physical bottles before saving. Orders with recorded pickup cannot be canceled without a separate reconciliation.</p>
+        </div>
       </div>
     </section>
 
@@ -5523,7 +5543,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // FEATURE 020 - read-only, server-authorized, aggregated bottle pull sheet.
     // Always source report data from the restricted database RPC; never from member orders.
     let ootPullRows = [];
+    let ootSetAsideRows = [];
+    let ootPickupRows = [];
+    let ootPickupBusy = false;
+    let ootSetAsideBusy = false;
     let ootPullLoadToken = 0;
+    const ootSetAsideKey = (retailerId, bottleType, bottleId) => `${retailerId}::${bottleType}::${bottleId}`;
+    const ootSetAsideStateLabel = state => ({confirmed:"Confirmed",partial:"Partially confirmed",needs_review:"Review changed quantity",not_confirmed:"Not confirmed"}[state] || "Not confirmed");
     async function loadOOTPullSheet() {
       const status = document.getElementById("oot-pull-status");
       const tbody = document.getElementById("oot-pull-body");
@@ -5531,6 +5557,14 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if (!status || !tbody || !filter) return;
       const token = ++ootPullLoadToken;
       ootPullRows = [];
+      ootSetAsideRows = [];
+      ootPickupRows = [];
+      const pickupPanel = document.getElementById("oot-pickup-panel");
+      if (pickupPanel) pickupPanel.classList.toggle("hidden", userRole !== "admin");
+      document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-stone-400">Loading paid-only pickup balances…</p>';
+      document.getElementById("oot-pickup-status").textContent = "Loading paid-only pickups…";
+      document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-stone-400">Loading set-aside acknowledgments…</p>';
+      document.getElementById("oot-setaside-status").textContent = "Loading live set-aside quantities…";
       tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-stone-400">Loading…</td></tr>';
       document.getElementById("oot-pull-total").textContent = "0";
       status.textContent = "Loading the latest retailer pull quantities…";
@@ -5541,18 +5575,35 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
       const initialSessionUid = supabaseSession.user.id;
       try {
-        const {data,error} = await supabaseClient.rpc("oot_pull_sheet_rows");
-        if (error) throw error;
+        const [pullResult, setAsideResult, pickupResult] = await Promise.all([
+          supabaseClient.rpc("oot_pull_sheet_rows"),
+          supabaseClient.rpc("oot_set_aside_status"),
+          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null})
+        ]);
+        if (pullResult.error) throw pullResult.error;
+        if (setAsideResult.error) throw setAsideResult.error;
+        if (pickupResult.error) throw pickupResult.error;
         if (token !== ootPullLoadToken || !supabaseSession || supabaseSession.user.id !== initialSessionUid || !["admin", "retailer"].includes(userRole)) return;
-        ootPullRows = Array.isArray(data) ? data : [];
+        ootPullRows = Array.isArray(pullResult.data) ? pullResult.data : [];
+        ootSetAsideRows = Array.isArray(setAsideResult.data) ? setAsideResult.data : [];
+        ootPickupRows = Array.isArray(pickupResult.data) ? pickupResult.data : [];
         const previous = filter.value;
-        const stores = [...new Set(ootPullRows.map(r => r.retailer_name))].sort();
+        const stores = [...new Set([
+          ...ootPullRows.map(r => r.retailer_name),
+          ...ootSetAsideRows.map(r => retailerDirectory.find(loc => loc.id === r.retailer_id)?.name).filter(Boolean),
+          ...ootPickupRows.map(r => r.retailer_name).filter(Boolean)
+        ])].sort();
         filter.innerHTML = '<option value="">All permitted retailers</option>' + stores.map(store => `<option value="${escapeHTML(store)}">${escapeHTML(store)}</option>`).join("");
         filter.value = stores.includes(previous) ? previous : "";
         renderOOTPullSheetRows();
       } catch (error) {
         status.textContent = `Unable to load OOT pull sheet: ${error?.message || "Unknown error"}`;
         tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-rose-300">Pull sheet unavailable. Do not rely on cached quantities.</td></tr>';
+        ootSetAsideRows = [];
+        document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-rose-300">Set-aside data unavailable. Do not save confirmations.</p>';
+        document.getElementById("oot-setaside-status").textContent = `Unable to load acknowledgments: ${error?.message || "Unknown error"}`;
+        document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-rose-300">Pickup data unavailable. No pickup can be saved.</p>';
+        document.getElementById("oot-pickup-status").textContent = `Unable to load pickups: ${error?.message || "Unknown error"}`;
       }
     }
     function renderOOTPullSheetRows() {
@@ -5568,6 +5619,149 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       </tr>`).join("") : '<tr><td colspan="4" class="p-4 text-stone-400">No outstanding OOT bottles for the selected retailer.</td></tr>';
       document.getElementById("oot-pull-total").textContent = String(total);
       document.getElementById("oot-pull-status").textContent = `${rows.length} bottle line(s) • ${total} bottle(s) to pull • Current report`;
+      renderOOTSetAsideRows();
+      renderOOTPickupRows();
+    }
+    function renderOOTSetAsideRows() {
+      const container = document.getElementById("oot-setaside-list");
+      const status = document.getElementById("oot-setaside-status");
+      const filter = document.getElementById("oot-pull-retailer").value;
+      if (!container || !status) return;
+      const bottleNames = new Map(ootPullRows.map(r => [ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id), {name:r.bottle_name,code:r.bottle_code,store:r.retailer_name}]));
+      const entries = ootSetAsideRows.filter(r => {
+        const store = bottleNames.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id))?.store || retailerDirectory.find(loc => loc.id === r.retailer_id)?.name || "";
+        return !filter || store === filter;
+      });
+      const mismatch = entries.filter(r=>r.acknowledgment_state === "needs_review").length;
+      container.innerHTML = entries.length ? entries.map((r,i) => {
+        const info = bottleNames.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id)) || {};
+        const retailerName = info.store || retailerDirectory.find(loc => loc.id === r.retailer_id)?.name || "Store";
+        const expected = Number(r.expected_quantity || 0);
+        const confirmed = Number(r.acknowledged_quantity || 0);
+        const state = r.acknowledgment_state || "not_confirmed";
+        const pending = Math.max(0,expected-confirmed);
+        const updated = r.acknowledged_at ? new Date(r.acknowledged_at).toLocaleString() : "Never";
+        return `<div class="rounded-xl border ${state === "needs_review" ? "border-rose-500/60" : "border-oak-700"} p-3 space-y-2" data-setaside-row="${i}">
+          <div class="flex flex-wrap items-start justify-between gap-2"><div>
+            <div class="font-semibold text-sm text-stone-100">${escapeHTML(info.name || "Previously acknowledged bottle")}</div>
+            <div class="text-xs text-stone-400">${escapeHTML(info.code || "")} · ${escapeHTML(r.bottle_type)} · ${escapeHTML(retailerName)}</div></div>
+            <div class="text-xs font-semibold ${state === "needs_review" ? "text-rose-300" : state === "confirmed" ? "text-green-300" : "text-amber-300"}">${ootSetAsideStateLabel(state)}</div>
+          </div>
+          <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs"><span>Current OOT commitment: <strong class="text-stone-100">${expected}</strong></span><span>Physically acknowledged: <strong class="text-stone-100">${confirmed}</strong></span><span>Not yet acknowledged: <strong class="text-amber-300">${pending}</strong></span></div>
+          ${state === "needs_review" ? `<p class="text-xs text-rose-300">Commitment changed since the last acknowledgment (previously ${Number(r.expected_at_acknowledgment || 0)}). Physically recheck before saving.</p>` : ""}
+          <div class="flex flex-wrap gap-2 items-end print:hidden">
+            <label class="text-xs text-stone-300">Verified set-aside quantity<input type="number" min="0" max="${expected}" step="1" inputmode="numeric" data-setaside-count="${i}" value="${confirmed}" class="block w-28 mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
+            <button type="button" data-setaside-save="${i}" class="px-3 py-2 bg-amber-600 text-oak-950 rounded-lg text-xs font-semibold">Save verified count</button>
+            <button type="button" data-setaside-history="${i}" class="px-3 py-2 border border-oak-700 rounded-lg text-xs">History</button>
+          </div>
+          <div class="text-[11px] text-stone-400">Last acknowledged: ${escapeHTML(updated)}${r.acknowledged_role ? ` by ${escapeHTML(r.acknowledged_role)}` : ""}</div>
+        </div>`;
+      }).join("") : '<p class="text-xs text-stone-400">No active commitments or existing set-aside confirmations for this retailer.</p>';
+      container._visibleSetAsideRows = entries;
+      status.textContent = `${entries.length} bottle/store line(s) · ${mismatch} requiring recheck · Recording a set-aside does not affect inventory`;
+    }
+    async function handleOOTSetAsideAction(event) {
+      const save = event.target.closest("[data-setaside-save]");
+      const history = event.target.closest("[data-setaside-history]");
+      if ((!save && !history) || ootSetAsideBusy) return;
+      const list = document.getElementById("oot-setaside-list");
+      const index = Number((save || history).dataset[save ? "setasideSave" : "setasideHistory"]);
+      const row = list._visibleSetAsideRows?.[index];
+      if (!row || !supabaseClient || !supabaseSession || !["admin","retailer"].includes(userRole)) return;
+      const status = document.getElementById("oot-setaside-status");
+      if (history) {
+        const dlg = document.getElementById("oot-setaside-history-dialog");
+        dlg.querySelector("[data-setaside-history-content]").textContent = "Loading history…";
+        dlg.showModal();
+        try {
+          const {data,error} = await supabaseClient.rpc("oot_set_aside_history", {p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
+          if (error) throw error;
+          dlg.querySelector("[data-setaside-history-content]").innerHTML = (data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · ${item.previous_quantity == null ? "New" : Number(item.previous_quantity)} → ${Number(item.new_quantity)} set aside (expected ${Number(item.expected_quantity)})</div>`).join("") : '<p class="text-xs text-stone-400">No acknowledgment history.</p>';
+        } catch(err) {dlg.querySelector("[data-setaside-history-content]").textContent = `History unavailable: ${err.message || err}`;}
+        return;
+      }
+      const input = list.querySelector(`[data-setaside-count="${index}"]`);
+      const raw = input?.value?.trim() ?? "";
+      const qty = Number(raw);
+      const expected = Number(row.expected_quantity);
+      if (!raw || !Number.isSafeInteger(qty) || qty<0 || qty>expected) {status.textContent = `Enter a whole verified quantity between 0 and ${expected}.`;return;}
+      if (!confirm(`Confirm you physically verified ${qty} bottle(s) set aside for this store? This does not deduct inventory or mark orders paid/picked up.`))return;
+      ootSetAsideBusy = true;save.disabled = true;
+      status.textContent = "Saving verified set-aside count…";
+      try {
+        const {error} = await supabaseClient.rpc("acknowledge_oot_set_aside",{p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id,p_quantity:qty});
+        if (error) throw error;
+        await loadOOTPullSheet();
+        document.getElementById("oot-setaside-status").textContent = `Saved ${qty} physically verified bottle(s). Inventory and payment status were not changed.`;
+      } catch(err) {status.textContent = `Set-aside not saved: ${err.message || err}. Refresh and recheck current commitments.`;}
+      finally {ootSetAsideBusy = false;save.disabled = false;}
+    }
+    function renderOOTPickupRows() {
+      const panel = document.getElementById("oot-pickup-panel");
+      const list = document.getElementById("oot-pickup-list");
+      const status = document.getElementById("oot-pickup-status");
+      if (!panel || !list || !status) return;
+      panel.classList.toggle("hidden", userRole !== "admin");
+      if (userRole !== "admin") {list.replaceChildren();return;}
+      const filter = document.getElementById("oot-pull-retailer").value;
+      const entries = ootPickupRows.filter(r => !filter || r.retailer_name === filter);
+      const eligible = entries.reduce((n,r)=>n+Number(r.paid_eligible_quantity||0),0);
+      const outstanding = entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0);
+      list._visiblePickupRows = entries;
+      list.innerHTML = entries.length ? entries.map((r,i) => {
+        const paid=Number(r.paid_eligible_quantity||0),picked=Number(r.picked_quantity||0),left=Number(r.outstanding_quantity||0);
+        const warn = r.pickup_state === "needs_review";
+        const state = ({not_picked:"Not collected",partial:"Partially collected",complete:"Fully collected",needs_review:"Review: commitments changed"})[r.pickup_state] || "Unknown";
+        return `<div class="rounded-xl border ${warn ? "border-rose-500/60" : "border-oak-700"} p-3 space-y-2">
+          <div class="flex flex-wrap items-start justify-between gap-2"><div><div class="font-semibold text-sm text-stone-100">${escapeHTML(r.bottle_name||"Unnamed bottle")}</div>
+          <div class="text-xs text-stone-400">${escapeHTML(r.bottle_code||"")} · ${escapeHTML(r.bottle_type)} · ${escapeHTML(r.retailer_name||"")}</div></div>
+          <div class="text-xs font-semibold ${warn ? "text-rose-300" : r.pickup_state === "complete" ? "text-green-300" : "text-sky-300"}">${escapeHTML(state)}</div></div>
+          <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs"><span>Eligible PAID: <strong>${paid}</strong></span><span>Collected: <strong>${picked}</strong></span><span>Still to collect: <strong class="text-amber-300">${left}</strong></span></div>
+          ${warn ? '<p class="text-xs text-rose-300">Paid commitments have changed after physical pickup. Manual reconciliation is required; no additional pickup is permitted here.</p>' : ''}
+          <div class="flex flex-wrap gap-2 items-end"><label class="text-xs text-stone-300">Additional bottles collected now<input type="number" inputmode="numeric" step="1" min="1" max="${left}" value="${left>0 ? 1 : 0}" ${left===0||warn?"disabled":""} data-pickup-qty="${i}" class="block mt-1 w-28 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
+          <button type="button" data-pickup-save="${i}" ${left===0||warn?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Record pickup</button>
+          <button type="button" data-pickup-history="${i}" class="px-3 py-2 rounded-lg text-xs border border-oak-700">History</button></div>
+        </div>`;
+      }).join("") : '<p class="text-xs text-stone-400">No verified PAID, unshipped OOT bottles awaiting pickup for this retailer. No action is required.</p>';
+      status.textContent = `${eligible} verified paid bottle(s) · ${outstanding} still to collect · Recording pickup does not change inventory`;
+    }
+    async function handleOOTPickupAction(event) {
+      const save = event.target.closest("[data-pickup-save]");
+      const history = event.target.closest("[data-pickup-history]");
+      if ((!save && !history) || ootPickupBusy) return;
+      const list = document.getElementById("oot-pickup-list");
+      const index=Number((save||history).dataset[save?"pickupSave":"pickupHistory"]);
+      const row=list._visiblePickupRows?.[index];
+      if (!row || userRole!=="admin" || !supabaseSession || !supabaseClient) return;
+      const status=document.getElementById("oot-pickup-status");
+      if (history) {
+        const dlg=document.getElementById("oot-pickup-history-dialog");
+        const content=dlg.querySelector("[data-pickup-history-content]");
+        content.textContent="Loading pickup history…";
+        dlg.showModal();
+        try {
+          const {data,error}=await supabaseClient.rpc("oot_pickup_history",{p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
+          if(error)throw error;
+          content.innerHTML=(data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · +${Number(item.additional_quantity)} collected · Total ${Number(item.picked_total_after)} / ${Number(item.paid_eligible_at_pickup)} paid</div>`).join("") : '<p class="text-xs text-stone-400">No pickup history.</p>';
+        } catch(e){content.textContent=`Pickup history unavailable: ${e.message||e}`;}
+        return;
+      }
+      const input=list.querySelector(`[data-pickup-qty="${index}"]`);
+      const raw=input?.value?.trim() ?? "";
+      const qty=Number(raw),left=Number(row.outstanding_quantity);
+      if(!raw||!Number.isSafeInteger(qty)||qty<1||qty>left||row.pickup_state==="needs_review"){
+        status.textContent=`Enter a whole additional pickup quantity between 1 and ${left}.`;return;
+      }
+      if(!confirm(`Record ${qty} ADDITIONAL physically collected, PAID bottle(s) for ${row.bottle_name} at ${row.retailer_name}? This is permanent until manual reconciliation and does NOT deduct inventory again.`))return;
+      ootPickupBusy=true;save.disabled=true;
+      status.textContent="Recording paid-only physical pickup…";
+      try {
+        const {error}=await supabaseClient.rpc("record_oot_paid_pickup",{p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id,p_additional_quantity:qty});
+        if(error)throw error;
+        await loadOOTPullSheet();
+        document.getElementById("oot-pickup-status").textContent=`Recorded ${qty} additional paid bottle(s) as collected. Inventory remains unchanged.`;
+      }catch(e){status.textContent=`Pickup NOT recorded: ${e.message||e}. Refresh and confirm the payment status.`;}
+      finally{ootPickupBusy=false;save.disabled=false;}
     }
     function printOOTPullSheet() {
       const view = document.getElementById("view-oot-pull");
@@ -6434,6 +6628,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
       document.getElementById("oot-pull-print")?.addEventListener("click", printOOTPullSheet);
+      document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
+      document.getElementById("oot-pickup-list")?.addEventListener("click", handleOOTPickupAction);
+      document.getElementById("oot-pickup-history-dialog")?.querySelector("[data-pickup-history-close]")?.addEventListener("click",()=>document.getElementById("oot-pickup-history-dialog").close());
+      document.getElementById("oot-setaside-history-dialog")?.querySelector("[data-setaside-history-close]")?.addEventListener("click",()=>document.getElementById("oot-setaside-history-dialog").close());
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
@@ -6537,6 +6735,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
     });
   </script>
+  <dialog id="oot-pickup-history-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80" aria-label="Paid-only bottle pickup history"><div class="flex justify-between items-center gap-3 mb-3"><h2 class="font-display font-bold text-sky-400">Paid Pickup History</h2><button type="button" data-pickup-history-close class="border border-oak-700 rounded px-3 py-2 text-xs">Close</button></div><div data-pickup-history-content class="space-y-1"></div></dialog>
+  <dialog id="oot-setaside-history-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80" aria-label="Physical set-aside acknowledgment history"><div class="flex justify-between items-center gap-3 mb-3"><h2 class="font-display font-bold text-amber-400">Set-Aside Change History</h2><button type="button" data-setaside-history-close class="border border-oak-700 rounded px-3 py-2 text-xs">Close</button></div><div data-setaside-history-content class="space-y-1"></div></dialog>
   <dialog id="retailer-accounts-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80" aria-label="Retailer Account Management"></dialog>
   <dialog id="retailer-management-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80"></dialog>
   <dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
