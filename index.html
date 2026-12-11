@@ -640,28 +640,44 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
 
         <label class="block text-xs text-stone-300">Search reference, member, or email<input id="oot-reference-search" type="search" placeholder="Name, email, or SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
-        <div class="flex flex-wrap items-center gap-3 bg-oak-900 rounded-xl p-3 text-xs">
-          <label class="flex items-center gap-1"><input type="checkbox" id="oot-bulk-all" aria-label="Select all eligible shipping orders"> Select eligible</label><span id="oot-bulk-count" aria-live="polite">0 selected</span>
-          <label for="oot-bulk-status">Bulk shipment status</label>
-          <select id="oot-bulk-status" class="bg-oak-950 border border-oak-700 rounded p-2"><option>Shipped</option><option>Held</option><option>Pending</option></select>
-          <button type="button" id="oot-bulk-apply" disabled class="bg-amber-500 text-oak-950 font-bold rounded px-3 py-2 disabled:opacity-40">Apply status</button>
-          <span class="text-stone-400">Only shipping orders; Shipped requires payment.</span>
-        </div>
       </div>
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-unpaid">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-amber-400">Unpaid Orders <span class="text-xs font-mono text-stone-400" id="oot-count-unpaid"></span></h3><p class="text-xs text-stone-400 mt-1">All outstanding unpaid orders. Payment cutoffs are set in Barrel Release information; extensions are available in order details.</p></div></div>
 
-<div id="oot-orders-unpaid-tbody" class="space-y-2" aria-live="polite"></div>
+<div id="oot-bulk-controls-unpaid" class="flex items-center flex-wrap gap-3 rounded-lg bg-oak-900/70 px-3 py-2 text-xs">
+  <label class="inline-flex gap-2 items-center"><input type="checkbox" data-oot-select-all="unpaid"> Select all</label><span id="oot-selected-unpaid" class="text-stone-400">0 selected</span>
+  
+  <button type="button" data-oot-bulk-apply="unpaid" disabled class="bg-amber-500 text-oak-950 font-semibold rounded px-3 py-2 disabled:opacity-40">Bulk verify payment</button>
+ </div>
+ <div id="oot-orders-unpaid-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-pending">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-sky-400">Paid / Pending <span class="text-xs font-mono text-stone-400" id="oot-count-pending"></span></h3><p class="text-xs text-stone-400 mt-1">Payment verified; waiting for shipment or local delivery.</p></div></div>
  
-<div id="oot-orders-pending-tbody" class="space-y-2" aria-live="polite"></div>
+<div id="oot-bulk-controls-pending" class="flex items-center flex-wrap gap-3 rounded-lg bg-oak-900/70 px-3 py-2 text-xs">
+  <label class="inline-flex gap-2 items-center"><input type="checkbox" data-oot-select-all="pending"> Select all</label><span id="oot-selected-pending" class="text-stone-400">0 selected</span>
+  <select id="oot-action-pending" aria-label="Bulk fulfillment action" class="bg-oak-950 border border-oak-700 rounded p-2"><option value="Shipped">Mark Shipped</option><option value="Held">Mark Held</option></select>
+  <button type="button" data-oot-bulk-apply="pending" disabled class="bg-amber-500 text-oak-950 font-semibold rounded px-3 py-2 disabled:opacity-40">Apply fulfillment</button>
+ </div>
+ <div id="oot-orders-pending-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
 <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-held">
  <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-emerald-400">Paid / Held <span class="text-xs font-mono text-stone-400" id="oot-count-held"></span></h3><p class="text-xs text-stone-400 mt-1">Payment verified; bottles held for consolidation or future fulfillment.</p></div></div>
  
-<div id="oot-orders-held-tbody" class="space-y-2" aria-live="polite"></div>
+<div id="oot-bulk-controls-held" class="flex items-center flex-wrap gap-3 rounded-lg bg-oak-900/70 px-3 py-2 text-xs">
+  <label class="inline-flex gap-2 items-center"><input type="checkbox" data-oot-select-all="held"> Select all</label><span id="oot-selected-held" class="text-stone-400">0 selected</span>
+  
+  <button type="button" data-oot-bulk-apply="held" disabled class="bg-amber-500 text-oak-950 font-semibold rounded px-3 py-2 disabled:opacity-40">Mark Shipped</button>
+ </div>
+ <div id="oot-orders-held-tbody" class="space-y-2" aria-live="polite"></div>
+ </div>
+<div class="glass-card rounded-2xl p-5 space-y-3" id="oot-panel-mule">
+ <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-display font-bold text-base text-violet-300">Paid / Mule Awaiting Delivery <span class="text-xs font-mono text-stone-400" id="oot-count-mule"></span></h3><p class="text-xs text-stone-400 mt-1">Paid Mule / Proxy orders awaiting local delivery. Never placed on Hold.</p></div></div>
+ <div id="oot-bulk-controls-mule" class="flex items-center flex-wrap gap-3 rounded-lg bg-oak-900/70 px-3 py-2 text-xs">
+  <label class="inline-flex gap-2 items-center"><input type="checkbox" data-oot-select-all="mule"> Select all</label><span id="oot-selected-mule" class="text-stone-400">0 selected</span>
+  <button type="button" data-oot-bulk-apply="mule" disabled class="bg-violet-500 text-oak-950 font-semibold rounded px-3 py-2 disabled:opacity-40">Mark Delivered</button>
+ </div>
+ <div id="oot-orders-mule-tbody" class="space-y-2" aria-live="polite"></div>
  </div>
     </section>
 
@@ -3895,74 +3911,87 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } catch (err) { el.value = old || ""; showToast("Update could not be confirmed. Refresh and retry.","warning"); }
       finally { el.disabled = false; }
     });
-    const bulkOOTSelected = new Set();
+    const bulkOOTSelected = {unpaid:new Set(),pending:new Set(),held:new Set(),mule:new Set()};
     let bulkOOTBusy = false;
-    function bulkOOTEligible(o) {
-      const status = document.getElementById("oot-bulk-status")?.value;
-      return !o.combinedOrderId && userRole === "admin" && !!supabaseSession && o.method === "Ship" && o.paidStatus !== "Forfeited" && o.shipmentStatus !== status && (status !== "Shipped" || o.paidStatus === "Paid");
+    function ootPanelFor(o) {
+      if (o.shipmentStatus === "Shipped") return null;
+      if (o.paidStatus === "Unpaid") return "unpaid";
+      if (o.paidStatus !== "Paid") return null;
+      if (o.method === "Mule/Proxy") return "mule";
+      if (o.method !== "Ship") return null;
+      return o.shipmentStatus === "Held" ? "held" : "pending";
+    }
+    function ootGroupKey(o) { return `${o.combinedOrderId ? 'g' : 'o'}:${o.combinedOrderId || o.id}`; }
+    function ootGroupsByPanel(panel) {
+      const query=(document.getElementById("oot-reference-search")?.value||"").trim().toLowerCase();
+      const groups=new Map();
+      for(const o of opsOrders()) {
+        if(ootPanelFor(o)!==panel)continue;
+        if(query && ![o.orderReference,o.fbName,o.email,o.barrelCode].some(v=>String(v||'').toLowerCase().includes(query)))continue;
+        const k=ootGroupKey(o);
+        if(!groups.has(k))groups.set(k,[]);
+        groups.get(k).push(o);
+      }
+      // A combined payment can only be operated on as a complete, eligible payment group.
+      return [...groups.entries()].filter(([key,visible])=>{
+        const complete=key.startsWith('g:') ? allOOTOrders().filter(o=>o.combinedOrderId===visible[0].combinedOrderId) : visible;
+        return complete.length===visible.length && complete.every(o=>ootPanelFor(o)===panel);
+      });
     }
     function refreshBulkOOTControls() {
-      const eligible = opsOrders().filter(bulkOOTEligible);
-      const ids = new Set(eligible.map(o => o.id));
-      for (const id of bulkOOTSelected) if (!ids.has(id)) bulkOOTSelected.delete(id);
-      document.querySelectorAll("[data-oot-bulk-id]").forEach(el => {
-        el.checked = bulkOOTSelected.has(el.dataset.ootBulkId);
-        el.disabled = bulkOOTBusy || !ids.has(el.dataset.ootBulkId);
-      });
-      const all = document.getElementById("oot-bulk-all");
-      all.checked = eligible.length > 0 && eligible.every(o => bulkOOTSelected.has(o.id));
-      all.indeterminate = bulkOOTSelected.size > 0 && !all.checked;
-      all.disabled = bulkOOTBusy || !eligible.length;
-      document.getElementById("oot-bulk-count").textContent = `${bulkOOTSelected.size} selected`;
-      document.getElementById("oot-bulk-apply").disabled = bulkOOTBusy || !bulkOOTSelected.size;
-      document.getElementById("oot-bulk-status").disabled = bulkOOTBusy;
+      for(const panel of ['unpaid','pending','held','mule']) {
+        const eligible=ootGroupsByPanel(panel);
+        const ids=new Set(eligible.map(([key])=>key));
+        const selected=bulkOOTSelected[panel];
+        for(const key of [...selected])if(!ids.has(key))selected.delete(key);
+        document.querySelectorAll(`[data-oot-bulk-key][data-oot-bulk-panel="${panel}"]`).forEach(el=>{
+          el.checked=selected.has(el.dataset.ootBulkKey);
+          el.disabled=bulkOOTBusy || userRole!=='admin' || !supabaseSession || !ids.has(el.dataset.ootBulkKey);
+        });
+        const all=document.querySelector(`[data-oot-select-all="${panel}"]`);
+        if(all){all.checked=eligible.length>0&&eligible.every(([k])=>selected.has(k));all.indeterminate=selected.size>0&&!all.checked;all.disabled=bulkOOTBusy || userRole!=='admin' || !supabaseSession || !eligible.length;}
+        const count=document.getElementById(`oot-selected-${panel}`);if(count)count.textContent=`${selected.size} selected`;
+        const btn=document.querySelector(`[data-oot-bulk-apply="${panel}"]`);
+        if(btn)btn.disabled=bulkOOTBusy || userRole!=='admin' || !supabaseSession || !selected.size;
+      }
+      const pending=document.getElementById('oot-action-pending');if(pending)pending.disabled=bulkOOTBusy;
     }
-    document.addEventListener("change", e => {
-      const el = e.target;
-      if (bulkOOTBusy) return;
-      if (el.id === "oot-bulk-status") refreshBulkOOTControls();
-      else if (el.id === "oot-bulk-all") {
-        bulkOOTSelected.clear();
-        if (el.checked) opsOrders().filter(bulkOOTEligible).forEach(o => bulkOOTSelected.add(o.id));
+    document.addEventListener('change', e=>{
+      if(bulkOOTBusy)return;
+      const el=e.target;
+      if(el.dataset.ootSelectAll){
+        const panel=el.dataset.ootSelectAll;bulkOOTSelected[panel].clear();
+        if(el.checked)ootGroupsByPanel(panel).forEach(([key])=>bulkOOTSelected[panel].add(key));
         refreshBulkOOTControls();
-      } else if (el.dataset.ootBulkId) {
-        if (el.checked) bulkOOTSelected.add(el.dataset.ootBulkId); else bulkOOTSelected.delete(el.dataset.ootBulkId);
+      } else if(el.dataset.ootBulkKey){
+        const set=bulkOOTSelected[el.dataset.ootBulkPanel];
+        if(el.checked)set.add(el.dataset.ootBulkKey);else set.delete(el.dataset.ootBulkKey);
         refreshBulkOOTControls();
       }
     });
-    document.getElementById("oot-bulk-apply").addEventListener("click", async () => {
-      if (bulkOOTBusy || userRole !== "admin" || !supabaseSession) return;
-      const status = document.getElementById("oot-bulk-status").value;
-      if (!["Pending","Held","Shipped"].includes(status)) return;
-      const orders = opsOrders().filter(o => bulkOOTSelected.has(o.id) && bulkOOTEligible(o));
-      if (!orders.length) return;
-      const bottles = orders.reduce((n,o) => n + Number(o.qty || 0) + Number(o.priorPickQty || 0), 0);
-      if (!confirm(`Mark ${orders.length} orders (${bottles} bottles including prior picks) as ${status}?`)) return;
-      bulkOOTBusy = true;
-      refreshBulkOOTControls();
-      let confirmed = 0;
-      try {
-        // Match each order's original status and payment state to avoid overwriting concurrent changes.
-        for (const o of orders) {
-          let q = supabaseClient.from("oot_requests").update({shipment_status:status}).eq("id",o.id).eq("fulfillment_method","Ship").eq("paid_status",o.paidStatus);
-          q = o.shipmentStatus == null ? q.is("shipment_status",null) : q.eq("shipment_status",o.shipmentStatus);
-          const {data,error} = await q.select("id,shipment_status").single();
-          if (error || !data || data.shipment_status !== status) break;
-          const stored = barrelsStore.find(b => b.id === o.barrelId)?.ootRequests?.find(x => x.id === o.id);
-          if (stored) stored.shipmentStatus = status;
-          bulkOOTSelected.delete(o.id);
-          confirmed++;
-        }
-      } catch (err) { console.warn("Bulk shipment update interrupted"); }
-      finally {
-        updateOOTQueueBadge();
+    document.addEventListener('click',async e=>{
+      const btn=e.target.closest('[data-oot-bulk-apply]');if(!btn||bulkOOTBusy||userRole!=='admin'||!supabaseSession)return;
+      const panel=btn.dataset.ootBulkApply;
+      const action=panel==='unpaid'?'Paid':panel==='pending'?document.getElementById('oot-action-pending')?.value:panel==='held'?'Shipped':'Delivered';
+      if(!['Paid','Held','Shipped','Delivered'].includes(action))return;
+      const chosen=ootGroupsByPanel(panel).filter(([key])=>bulkOOTSelected[panel].has(key));
+      if(!chosen.length)return;
+      const items=chosen.map(([key,visible])=>({key,expected:Object.fromEntries(visible.map(o=>[o.id,{paid:o.paidStatus,shipment:o.shipmentStatus,method:o.method}]))}));
+      const records=chosen.reduce((n,[,orders])=>n+orders.length,0);
+      const bottles=chosen.reduce((n,[,orders])=>n+orders.reduce((m,o)=>m+Number(o.qty||0),0),0);
+      if(!confirm(`This will mark ${chosen.length} payment group(s) containing ${records} release record(s) and ${bottles} current bottles as ${action}. Are you sure you want to proceed?`))return;
+      bulkOOTBusy=true;refreshBulkOOTControls();
+      try{
+        const {data,error}=await supabaseClient.rpc('admin_bulk_oot_ops',{p_action:action,p_items:items});
+        if(error)throw error;
+        if(Number(data?.groups)!==chosen.length || Number(data?.records)!==records)throw new Error('Batch confirmation count mismatch; refresh before further actions');
+        bulkOOTSelected[panel].clear();
+        await syncAllFromSupabase();
         renderOOTPortalTable();
         renderOOTMemberHistoryReport();
-        try { await syncAllFromSupabase(); } catch (err) { console.warn("Bulk shipment refresh failed"); }
-        bulkOOTBusy = false;
-        refreshBulkOOTControls();
-        showToast(`${confirmed} of ${orders.length} shipment updates confirmed.${confirmed < orders.length ? " Review remaining orders before retrying." : ""}`, confirmed === orders.length ? "success" : "warning");
-      }
+        showToast(`${data.groups} payment groups (${data.records} releases) marked ${action}.`,'success');
+      }catch(error){showToast(error?.message||'No changes confirmed. Refresh before retrying.','warning');}
+      finally{bulkOOTBusy=false;refreshBulkOOTControls();}
     });
     function savedMoney(v) { return v != null && Number.isFinite(Number(v)) ? "$" + Number(v).toFixed(2) : "Unavailable"; }
     function savedPricing(o) {
@@ -4047,12 +4076,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const missing=dates.some(d=>!d.due);
         const effective=dates.length&&!missing?new Date(Math.max(...dates.map(d=>new Date(d.due).getTime()))).toISOString():null;
         const deadlineLabel=missing?'Cutoff not configured':effective?cutoffCentral(effective):'—';
-        const groupStatus=panel==='unpaid'?'Unpaid':panel==='pending'?'Paid / Pending':'Paid / Held';
-        const tone=panel==='unpaid'?'text-amber-300':panel==='pending'?'text-sky-300':'text-emerald-300';
+        const groupStatus=panel==='unpaid'?'Unpaid':panel==='pending'?'Paid / Pending':panel==='held'?'Paid / Held':'Paid / Mule';
+        const tone=panel==='unpaid'?'text-amber-300':panel==='pending'?'text-sky-300':panel==='held'?'text-emerald-300':'text-violet-300';
         const lines=visible.map(o=>{
           const fullStreet=[o.street,o.unit,o.city,o.state,o.zip].filter(Boolean).join(', ');
-          const canSelect=o.method==='Ship';
-          const selected=canSelect?`<label class="text-[11px] text-stone-300 inline-flex items-center gap-1"><input type="checkbox" data-oot-bulk-id="${escapeHTML(o.id)}" aria-label="Select ${escapeHTML(o.barrelCode)} for bulk shipping"> Select</label>`:'';
+          const selected='';
           const armed=armedOOTDeleteId===o.id;
           const deleteControl=armed?`<span class="text-rose-300 text-[11px]">Confirm deletion? Inventory may be restored if permitted.</span><button type="button" data-action="execute-delete-oot" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 underline text-[11px]">Confirm Delete</button><button type="button" data-action="cancel-oot-delete" class="text-[11px] underline">Cancel</button>`:`<button type="button" data-action="arm-oot-delete" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 text-[11px] underline">${o.combinedOrderId?'Delete Combined Order':'Delete Order'}</button>`;
           return `<div class="border-t border-oak-700 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 text-xs">
@@ -4076,6 +4104,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const ext=isUnpaid?ootExtensionControl(first):'';
         return `<article class="rounded-xl border border-oak-700 bg-oak-950/50 p-3 sm:p-4 space-y-3" data-payment-group="${key}">
           <div class="flex flex-wrap items-center gap-3 justify-between">
+            <label class="inline-flex items-center gap-2 shrink-0 text-[11px] text-stone-300"><input type="checkbox" data-oot-bulk-key="${escapeHTML(ootGroupKey(first))}" data-oot-bulk-panel="${panel}" aria-label="Select ${escapeHTML(first.orderReference||first.fbName||'payment group')} for bulk action"> Select</label>
             <div class="min-w-0 flex-1"><div class="font-semibold text-stone-100 text-sm">${escapeHTML(first.fbName||'Member')} <span class="text-[11px] ${tone} ml-1">${groupStatus}</span></div>
               <div class="text-xs text-stone-400 break-all">${escapeHTML(first.email||'—')}</div>
               <div class="font-mono text-xs text-amber-300">${ref}</div></div>
@@ -4101,11 +4130,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       // If a group has mixed payment states, display its unpaid releases together; paid
       // releases retain their own fulfillment panels so no records are hidden.
       const categories={
-        unpaid:orders.filter(o=>o.paidStatus==='Unpaid'),
-        pending:orders.filter(o=>o.paidStatus==='Paid'&&(o.shipmentStatus==='Pending'||o.shipmentStatus==null)),
-        held:orders.filter(o=>o.paidStatus==='Paid'&&o.shipmentStatus==='Held')
+        unpaid:orders.filter(o=>ootPanelFor(o)==='unpaid'),
+        pending:orders.filter(o=>ootPanelFor(o)==='pending'),
+        held:orders.filter(o=>ootPanelFor(o)==='held'),
+        mule:orders.filter(o=>ootPanelFor(o)==='mule')
       };
-      const panels={unpaid:tbody,pending:pendingBody,held:heldBody};
+      const panels={unpaid:tbody,pending:pendingBody,held:heldBody,mule:document.getElementById('oot-orders-mule-tbody')};
       const openExpanders=new Set([...document.querySelectorAll('[data-order-expander]')].filter(el=>el.open).map(el=>el.dataset.orderExpander));
       for(const [name,body] of Object.entries(panels)){
         const grouped=panelGroups(categories[name]);
