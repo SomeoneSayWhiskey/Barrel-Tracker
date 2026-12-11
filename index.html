@@ -4277,6 +4277,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         `Confirm cancellation of ${target.orderReference}?\n\n${Number(target.qty) || 0} current-barrel bottle(s) will be released if the database confirms eligibility. This action is audited and cannot be undone through the website.`
       )) return;
       bulkOOTBusy = true;
+      let cancellationCommitted = false;
+      let releasedBottles = 0;
       try {
         const { data, error } = await supabaseClient.rpc("admin_cancel_unpaid_oot", {
           p_order_id: target.id,
@@ -4284,17 +4286,23 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           p_reason: trimmedReason
         });
         if (error || data?.result !== "cancelled" || data?.audit_recorded !== true) {
-          throw new Error(error?.message || "Cancellation was not confirmed by the database.");
+          throw new Error(error?.message || "Cancellation response was not confirmed. Check order history before retrying.");
         }
+        cancellationCommitted = true;
+        releasedBottles = Number(data.released_bottles) || 0;
         await syncAllFromSupabase({ preserveView: true });
         renderOOTPortalTable();
         renderOOTMemberHistoryReport();
-        showToast(`${target.orderReference} cancelled. ${data.released_bottles} bottle(s) released and audit recorded.`, "success");
+        showToast(`${target.orderReference} cancelled. ${releasedBottles} bottle(s) released and audit recorded.`, "success");
       } catch (err) {
-        showToast(`Cancellation not confirmed: ${err?.message || "Refresh and retry."}`, "warning");
+        if (cancellationCommitted) {
+          showToast(`${target.orderReference} was cancelled and ${releasedBottles} bottle(s) released, but the page refresh failed. Reload; do not retry cancellation.`, "warning");
+        } else {
+          showToast(`Cancellation could not be confirmed: ${err?.message || "Check order history before retrying."}`, "warning");
+        }
       } finally {
         bulkOOTBusy = false;
-        renderOOTPortalTable();
+        if (!cancellationCommitted) renderOOTPortalTable();
       }
     }
 
