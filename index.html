@@ -678,6 +678,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <p class="text-xs text-amber-300" id="oot-reminders-dispatch-state">Checking automated dispatch schedule…</p>
         <div id="oot-reminders-status" aria-live="polite" class="text-xs text-stone-400">Open OOT Ops to load reminders.</div>
       </div>
+      <div class="glass-card rounded-2xl p-5 space-y-3" id="oot-sunday-overdue-panel">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 class="font-display font-bold text-sm text-amber-400">Cutoff Payment Review</h3>
+          <p class="text-xs text-stone-400 mt-1">Configurable payment cutoff dates per release (6 PM Central by default). Assigned Shipping Coordinators may grant documented extensions. Overdue items are for human review only: no automatic cancellation or inventory release.</p></div>
+          <button type="button" id="oot-sunday-refresh" class="rounded-lg border border-oak-700 bg-oak-800 px-3 py-2 text-xs text-stone-100">Refresh Review</button>
+        </div>
+        <p id="oot-sunday-status" class="text-xs text-stone-300" role="status" aria-live="polite">Open OOT Ops to load the current review.</p>
+        <div id="oot-sunday-review-list" class="space-y-3"></div>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -1437,6 +1446,73 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }
     }
 
+    // Feature 020: configurable 6 PM Central payment cutoff and SC extension review.
+    // The RPC enforces authorization; front-end controls are not an access boundary.
+    async function loadOOTSundayReview(){
+      const list=document.getElementById("oot-sunday-review-list");
+      const status=document.getElementById("oot-sunday-status");
+      if(!list||!status||!supabaseClient||userRole!=="admin")return;
+      status.textContent="Loading unpaid order review…";
+      list.replaceChildren();
+      try{
+        const {data,error}=await supabaseClient.rpc("oot_cutoff_payment_review");
+        if(error)throw error;
+        const rows=Array.isArray(data)?data:[];
+        if(!rows.length){status.textContent="No unpaid orders require review.";return;}
+        status.textContent=`${rows.length} unpaid release line(s). Configure each release's payment cutoff before overdue alerts begin.`;
+        const fmt=t=>t?new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",dateStyle:"medium",timeStyle:"short"})+" Central":"Not configured";
+        list.innerHTML=rows.map((r,i)=>{
+          const code=escapeHTML(r.barrel_code||"Unknown barrel");
+          const reference=escapeHTML(r.order_reference||"—");
+          const label=escapeHTML(r.review_status||"—");
+          const name=escapeHTML(r.member_name||"Member");
+          const amount=Number(r.amount_due||0).toLocaleString("en-US",{style:"currency",currency:"USD"});
+          const suggestedDate=r.cutoff_at?(()=>{const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(r.cutoff_at)).map(p=>[p.type,p.value]));return `${parts.year}-${parts.month}-${parts.day}`;})():"";
+          return `<div class="rounded-xl bg-oak-950 border border-oak-700 p-4 space-y-3" data-review-index="${i}">
+            <div class="flex flex-wrap justify-between gap-2"><div><strong class="text-amber-300">${reference}</strong><span class="text-xs text-stone-400"> · ${code}</span>
+            <div class="text-xs text-stone-300">${name} · ${Number(r.bottles||0)} bottle(s) · ${escapeHTML(amount)}</div></div>
+            <span class="text-xs ${r.review_status==='Overdue — SC Review'?'text-rose-300':'text-sky-300'}">${label}</span></div>
+            <div class="text-xs text-stone-300">Payment cutoff: ${escapeHTML(fmt(r.cutoff_at))} · Extension: ${escapeHTML(fmt(r.extended_until))}</div>
+            <div class="text-xs text-stone-400">Assigned SC: ${escapeHTML(r.shipping_coordinator_name||'Unassigned')} · No automatic order changes</div>
+            <div class="flex flex-wrap items-end gap-2 text-xs"><label>Configure payment cutoff (admin only)<input type="date" data-sunday-date class="mt-1 block bg-oak-900 border border-oak-700 rounded-lg px-2 py-1.5" value="${escapeHTML(suggestedDate)}"></label>
+            <button type="button" data-action-sunday-cutoff data-order-row="${i}" class="rounded-lg bg-amber-500 text-oak-950 font-semibold px-3 py-2">Set 6 PM Central</button></div>
+            <div class="flex flex-wrap items-end gap-2 text-xs"><label>Extension until (your local time)<input type="datetime-local" data-extension-until class="mt-1 block bg-oak-900 border border-oak-700 rounded-lg px-2 py-1.5"></label>
+            <label class="grow min-w-48">Required reason<input type="text" data-extension-reason maxlength="1000" placeholder="Reason for extension (10+ characters)" class="mt-1 block bg-oak-900 border border-oak-700 rounded-lg px-2 py-1.5 w-full"></label>
+            <button type="button" data-action-sunday-extension data-order-row="${i}" class="rounded-lg bg-sky-700 text-white font-semibold px-3 py-2">Grant Extension</button></div>
+          </div>`;
+        }).join("");
+        list._reviewRows=rows;
+      }catch(err){status.textContent="Unable to load cutoff payment review: "+(err?.message||"Unknown error");}
+    }
+    async function handleOOTSundayReviewClick(event){
+      const btn=event.target.closest("[data-action-sunday-cutoff],[data-action-sunday-extension]");
+      if(!btn||!supabaseClient)return;
+      const status=document.getElementById("oot-sunday-status"), list=document.getElementById("oot-sunday-review-list");
+      const i=Number(btn.dataset.orderRow),r=list?._reviewRows?.[i],card=btn.closest('[data-review-index]');
+      if(!r||!card)return;
+      btn.disabled=true;
+      try{
+        let out;
+        if(btn.hasAttribute('data-action-sunday-cutoff')){
+          const day=card.querySelector('[data-sunday-date]')?.value;
+          if(!day)throw new Error('Select a payment cutoff date first.');
+          const barrelId=r.barrel_id;
+          if(!barrelId)throw new Error('Refresh the barrel directory before setting this cutoff.');
+          out=await supabaseClient.rpc('set_oot_payment_cutoff',{p_barrel_id:barrelId,p_cutoff_date:day});
+        }else{
+          const local=card.querySelector('[data-extension-until]')?.value;
+          const reason=(card.querySelector('[data-extension-reason]')?.value||'').trim();
+          if(!local||!Number.isFinite(new Date(local).getTime()))throw new Error('Choose a valid extension date and time.');
+          if(reason.length<10)throw new Error('Provide a reason of at least 10 characters.');
+          out=await supabaseClient.rpc('extend_oot_payment_deadline',{p_order_key:r.order_key,p_until:new Date(local).toISOString(),p_reason:reason});
+        }
+        if(out.error)throw out.error;
+        status.textContent='Saved successfully. The review has been refreshed.';
+        await loadOOTSundayReview();
+      }catch(err){status.textContent='Could not save: '+(err?.message||'Unknown error');}
+      finally{btn.disabled=false;}
+    }
+
     function switchView(view) {
       if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview") && userRole !== "admin") {
         openSupabaseAuthModal();
@@ -1476,6 +1552,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         renderOOTPortalTable();
         refreshShipmentReversalReadiness();
         loadOOTPaymentReminderStatus();
+        loadOOTSundayReview();
       } else if (view === "history") {
         renderOOTMemberHistoryReport();
         refreshShipmentReversalReadiness();
@@ -6793,6 +6870,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       });
 
       document.querySelector('[data-action="refresh-oot-reminders"]')?.addEventListener("click", loadOOTPaymentReminderStatus);
+      document.getElementById('oot-sunday-refresh')?.addEventListener('click',loadOOTSundayReview);
+      document.getElementById('oot-sunday-review-list')?.addEventListener('click',handleOOTSundayReviewClick);
       document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
       document.getElementById("oot-pull-print")?.addEventListener("click", printOOTPullSheet);
