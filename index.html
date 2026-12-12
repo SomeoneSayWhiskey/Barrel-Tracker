@@ -642,6 +642,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <span>Zelle: <strong id="oot-coord-zelle" class="text-stone-200">—</strong></span>
             </div>
           </div>
+          <button type="button" data-action="validate-fulfillment-rev01" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">Validate Fulfillment (Rev01)</button>
           <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
             Export Shipping Manifest CSV
           </button>
@@ -4522,6 +4523,52 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } finally { button.disabled = false; }
     }
 
+    // Feature 021 Rev01: read-only fulfillment validation, independent of payment queue.
+    function buildFulfillmentSnapshot(orders, prior, links, shipments) {
+      const groups=new Map(), issues=[], seen=new Set(), blocked=[];
+      const byShipment=new Map(shipments.map(s=>[s.id,s]));
+      const latest=new Map();
+      for(const s of shipments) if(s.member_user_id && s.confirmed_at && !s.closed_at){
+        const old=latest.get(s.member_user_id);
+        if(!old || s.confirmed_at>old.confirmed_at) latest.set(s.member_user_id,s);
+      }
+      for(const o of orders){
+        if(o.paid_status!=="Paid" || !["Pending","Held"].includes(o.shipment_status) || !["Ship","Mule/Proxy"].includes(o.fulfillment_method)) continue;
+        if(seen.has(o.id)) throw Error("Duplicate order ID"); seen.add(o.id);
+        const lines=prior.filter(p=>p.oot_request_id===o.id), qty=o.bottles_requested;
+        if(!Number.isSafeInteger(qty)||qty<1||lines.some(p=>!Number.isSafeInteger(p.quantity)||p.quantity<1)) throw Error("Invalid bottle quantity: "+o.order_reference);
+        const count=qty+lines.reduce((n,p)=>n+p.quantity,0);
+        const ref=o.order_reference;
+        if(!ref) throw Error("Missing order reference");
+        const ship=o.fulfillment_method==="Ship", associated=links.filter(l=>l.order_id===o.id);
+        const s=associated.length===1?byShipment.get(associated[0].shipment_id):null;
+        const dest=s&&!s.closed_at?latest.get(s.member_user_id):null;
+        const d=dest?.destination;
+        if(ship && (!dest || !d || !["first_name","last_name","street","city","state","zip"].every(k=>typeof d[k]==="string"&&d[k].trim()))){issues.push(ref+": confirmed destination unavailable");blocked.push({ref,count});continue;}
+        const email=String(o.email||"").trim().toLowerCase();
+        if(!ship&&!email){issues.push(ref+": member email unavailable");blocked.push({ref,count});continue;}
+        const key=ship?"ship:"+dest.member_user_id:"mule:"+email;
+        if(!groups.has(key))groups.set(key,{key,method:o.fulfillment_method,name:o.fb_full_name,destination:ship?d:null,count:0,orders:[]});
+        const g=groups.get(key);g.count+=count;g.orders.push({ref,barrelId:o.barrel_id,current:qty,prior:lines.map(p=>({id:p.prior_pick_id,quantity:p.quantity})),handoff:o.handoff_notes});
+      }
+      const rows=[...groups.values()].sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key));
+      return {rows,issues,blocked,eligible:seen.size,ship:rows.filter(g=>g.method==="Ship").reduce((n,g)=>n+g.count,0),mule:rows.filter(g=>g.method==="Mule/Proxy").reduce((n,g)=>n+g.count,0)};
+    }
+    async function validateFulfillmentRev01(button){
+      if(userRole!=="admin"||!supabaseSession)return;
+      const sessionId=supabaseSession.user.id;button.disabled=true;
+      try{
+        async function read(table,columns,filter){const rows=[];for(let offset=0;;offset+=200){let q=supabaseClient.from(table).select(columns).order(table==="oot_consolidated_shipment_orders"?"order_id":"id").range(offset,offset+199);if(filter)q=filter(q);const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<200)return rows;}}
+        const orders=await read("oot_requests","id,order_reference,barrel_id,bottles_requested,paid_status,shipment_status,fulfillment_method,email,fb_full_name,handoff_notes",q=>q.eq("paid_status","Paid").in("shipment_status",["Pending","Held"]).in("fulfillment_method",["Ship","Mule/Proxy"]));
+        const prior=await read("oot_request_prior_picks","id,oot_request_id,prior_pick_id,quantity");
+        const links=await read("oot_consolidated_shipment_orders","order_id,shipment_id",q=>q); // link table uses order_id ordering below
+        const shipments=await read("oot_consolidated_shipments","id,member_user_id,destination,confirmed_at,closed_at");
+        if(userRole!=="admin"||supabaseSession?.user?.id!==sessionId)return;
+        const result=buildFulfillmentSnapshot(orders,prior,links,shipments);
+        alert(["Feature 021 Rev01 — validation only",`Eligible orders: ${result.eligible}`,`Shipping bottles: ${result.ship}`,`Mule/Proxy bottles: ${result.mule}`,`Blocked bottles: ${result.blocked.reduce((n,g)=>n+g.count,0)}`,...result.rows.map(g=>`${g.method}: ${g.count} bottles — ${g.orders.map(o=>o.ref).join(", ")}`),...result.issues].join("\n"));
+      }catch(e){showToast("Fulfillment validation failed: "+e.message,"warning");}finally{button.disabled=false;}
+    }
+
     function exportCSVManifest() {
       const b = getActiveBarrel();
       const orders = opsOrders();
@@ -7268,6 +7315,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "reset-edit-modal-delete":
             resetEditModalDeleteZone();
+            break;
+          case "validate-fulfillment-rev01":
+            void validateFulfillmentRev01(btn);
             break;
           case "export-oot-manifest":
             exportCSVManifest();
