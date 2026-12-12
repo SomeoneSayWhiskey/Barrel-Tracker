@@ -4181,9 +4181,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         }).join('');
         const paymentButton=isUnpaid
           ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="bg-amber-500 hover:bg-amber-400 text-oak-950 rounded-lg px-3 py-2 font-semibold text-xs">Verify ${first.combinedOrderId?'Group ':''}Payment</button>`
-          : panel==='pending'
-            ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="border border-rose-500/40 text-rose-300 hover:bg-rose-950/30 rounded-lg px-3 py-2 font-semibold text-xs">Mark ${first.combinedOrderId?'Group ':''}Unpaid</button>`
-            : '';
+          : panel==='pending' && !first.combinedOrderId
+            ? `<button type="button" data-action="toggle-oot-paid" data-order-id="${escapeHTML(first.id)}" class="border border-rose-500/40 text-rose-300 hover:bg-rose-950/30 rounded-lg px-3 py-2 font-semibold text-xs">Correct Payment…</button>`
+            : panel==='pending' && first.combinedOrderId
+              ? `<span class="text-[11px] text-stone-400">Combined payment corrections require manual reconciliation.</span>`
+              : '';
         // Prominent per-order cancellation action in the payment-group main pane.
         // Mixed/multi-release groups retain distinct order identifiers to avoid ambiguity.
         const mainCancelControls = isUnpaid && userRole === 'admin'
@@ -4353,28 +4355,63 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       showToast(`Removed ${memberName}'s OOT request. Regular barrel bottles are available again, and bundled prior picks were restored to their original retailer's inventory.`, "info");
     }
 
+    // Feature 020 Rev5: payment correction is a separate, audited, server-guarded path.
+    // No direct Paid -> Unpaid update or combined-group payment reversal is permitted.
     async function toggleOOTPaidStatus(orderId) {
-      const b = barrelsStore.find(b => (b.ootRequests || []).some(o => o.id === orderId));
-      if (!b) return;
-      const order = (b.ootRequests || []).find(o => o.id === orderId);
-      if (!order) return;
-      if (order.combinedOrderId) { await updateCombinedOOT(order,"paid_status",combinedMembers(order).every(x=>x.paidStatus === "Paid") ? "Unpaid" : "Paid"); return; }
-      const nextPaid = !order.paid;
-      if (!nextPaid && !confirm(`Mark ${order.fbName || 'this member'}'s order ${order.orderReference || ''} as Unpaid? This reverses payment verification; existing shipment and pickup protections still apply.`)) return;
-
-      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(orderId)) {
-        const { error } = await supabaseClient
-          .from("oot_requests")
-          .update({ paid_status: nextPaid ? "Paid" : "Unpaid", paid_verified_at: nextPaid ? new Date().toISOString() : null })
-          .eq("id", orderId);
-        if (error) { showToast(error.message, "warning"); return; }
-        await syncAllFromSupabase();
+      if (userRole !== "admin" || !supabaseClient || !supabaseSession || bulkOOTBusy) return;
+      const order = allOOTOrders().find(o => o.id === orderId);
+      if (!order) { showToast("Order changed. Refresh and retry.", "warning"); return; }
+      if (order.combinedOrderId && order.paidStatus === "Paid") {
+        showToast("Combined paid orders require separate reconciliation; no bulk payment reversal is available.", "warning");
         return;
       }
-      order.paid = nextPaid;
-      order.paidStatus = nextPaid ? "Paid" : "Unpaid";
-      renderOOTPortalTable();
-      recalculateAll();
+      if (order.paidStatus === "Paid") {
+        if (order.shipmentStatus !== "Pending" || order.combinedOrderId) {
+          showToast("Only individual Paid/Pending orders may use payment correction.", "warning");
+          return;
+        }
+        const answer=prompt(`Reason for reversing payment verification on ${order.orderReference || 'this order'} (10–1000 characters):`);
+        if (answer===null) return;
+        const reason=answer.trim();
+        if (reason.length<10 || reason.length>1000) {
+          showToast("Payment correction reason must be 10–1000 characters.","warning");
+          return;
+        }
+        if (!confirm(`Correct ${order.orderReference || 'this order'} from Paid to Unpaid? The reason will be permanently audited. This does not delete the order or change inventory.`)) return;
+        bulkOOTBusy=true;
+        let committed=false;
+        try {
+          const {data,error}=await supabaseClient.rpc("admin_reverse_oot_payment",{
+            p_order_id:order.id,p_expected_reference:order.orderReference,p_reason:reason
+          });
+          if(error)throw error;
+          if(data?.result!=="reversed" || data?.order_reference!==order.orderReference || data?.audit_recorded!==true)
+            throw new Error("Unexpected payment correction response; check order history before retrying.");
+          committed=true;
+          try {
+            await syncAllFromSupabase({preserveView:true});
+            showToast(`Payment correction recorded for ${order.orderReference}.`,"success");
+          }catch(refreshErr){
+            showToast("Payment correction committed, but refresh failed. Refresh manually; do not retry the reversal.","warning");
+          }
+        }catch(err){
+          showToast(`Payment correction not confirmed: ${err.message}. Check order history before retrying.`,"warning");
+        }finally{bulkOOTBusy=false;if(!committed)renderOOTPortalTable();}
+        return;
+      }
+      if (order.paidStatus !== "Unpaid") return;
+      if (order.combinedOrderId) {
+        await updateCombinedOOT(order,"paid_status","Paid");
+        return;
+      }
+      const {data,error}=await supabaseClient.from("oot_requests")
+        .update({paid_status:"Paid"}).eq("id",order.id).eq("paid_status","Unpaid")
+        .select("id,paid_status").single();
+      if(error || data?.paid_status!=="Paid"){
+        showToast(error?.message||"Payment verification not confirmed.","warning");return;
+      }
+      try{await syncAllFromSupabase({preserveView:true});showToast("Payment verified.","success");}
+      catch(err){showToast("Payment verified; refresh the page to view it.","warning");}
     }
 
     async function toggleOOTShipmentStatus(orderId, button) {
