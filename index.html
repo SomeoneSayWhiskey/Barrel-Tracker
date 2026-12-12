@@ -1363,6 +1363,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let memberPriorPicks = [];
     let memberPriorPicksError = false;
     let ootRequests = [];
+    // Fail-closed: cancellation visibility requires a successful server history lookup.
+    let ootPaidHistoryIds = null;
+    let ootCorrectedUnpaidIds = null;
 
     let allBarrelsFilter = "all";
     let armedBarrelDeleteId = null;
@@ -1896,6 +1899,25 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         refreshRetailerSelects();
       }
       applyRoleVisibility();
+
+      // Feature 020 Rev8: SC-confirmed correction and audit-aware cancellation eligibility.
+      // Only a corrected Unpaid order with an audited SC resolution may be cancelled.
+      // If either RPC fails, hide all cancellation controls (fail closed).
+      ootPaidHistoryIds = null;
+      ootCorrectedUnpaidIds = null;
+      if (userRole === "admin") {
+        const [historyResult, correctedResult] = await Promise.all([
+          supabaseClient.rpc("admin_oot_paid_history_flags"),
+          supabaseClient.rpc("admin_oot_correction_cancel_flags")
+        ]);
+        if (historyResult.error || correctedResult.error) {
+          console.error("OOT payment correction eligibility unavailable:", historyResult.error || correctedResult.error);
+          showToast("Payment history verification unavailable. Cancellation controls disabled.", "warning");
+        } else {
+          ootPaidHistoryIds = new Set((historyResult.data || []).map(row => row.order_id));
+          ootCorrectedUnpaidIds = new Set((correctedResult.data || []).map(row => row.order_id));
+        }
+      }
 
       // Load Admin Profiles (Admins only)
       if (userRole === "admin") {
@@ -4188,8 +4210,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               : '';
         // Prominent per-order cancellation action in the payment-group main pane.
         // Mixed/multi-release groups retain distinct order identifiers to avoid ambiguity.
-        const mainCancelControls = isUnpaid && userRole === 'admin'
-          ? visible.filter(o => o.paidStatus === 'Unpaid' && o.shipmentStatus === 'Pending')
+        const mainCancelControls = isUnpaid && userRole === 'admin' && ootPaidHistoryIds !== null && ootCorrectedUnpaidIds !== null
+          ? visible.filter(o => o.paidStatus === 'Unpaid' && o.shipmentStatus === 'Pending' && (!ootPaidHistoryIds.has(o.id) || ootCorrectedUnpaidIds.has(o.id)))
               .map(o => `<button type="button" data-action="cancel-unpaid-oot" data-order-id="${escapeHTML(o.id)}" class="border border-amber-500/50 text-amber-300 hover:bg-amber-950/30 rounded-lg px-3 py-2 font-semibold text-xs" title="Cancel ${escapeHTML(o.barrelCode)} — ${escapeHTML(o.orderReference || 'order')}">Cancel unpaid order${visible.length > 1 ? ' · ' + escapeHTML(o.barrelCode) : ''}…</button>`)
               .join('')
           : '';
@@ -4269,6 +4291,19 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         showToast("This order is not eligible for an unpaid cancellation. Refresh the page.", "warning");
         return;
       }
+      if (ootPaidHistoryIds === null || ootCorrectedUnpaidIds === null ||
+          (ootPaidHistoryIds.has(target.id) && !ootCorrectedUnpaidIds.has(target.id))) {
+        showToast("Payment history is unverified or needs reconciliation before cancellation.", "warning");
+        return;
+      }
+      // Status correction is completed first. Cancellation never processes money.
+      // For a corrected order, the SC has confirmed either no funds were received
+      // or any member refund was completed outside the tracker.
+      if (!window.confirm(
+        `Confirm payment is resolved for ${target.orderReference}:\n\n` +
+        `Either no payment was received, or the Shipping Coordinator has confirmed any refund was completed directly with the member.\n\n` +
+        `The tracker does not process payments or refunds. Continue to cancellation?`
+      )) return;
       const reason = window.prompt(
         `Reason for cancelling ${target.orderReference || "this order"}?\n\nThis is an audited action and the reserved inventory will be released.`,
         ""
@@ -4286,10 +4321,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       let cancellationCommitted = false;
       let releasedBottles = 0;
       try {
-        const { data, error } = await supabaseClient.rpc("admin_cancel_unpaid_oot", {
+        const { data, error } = await supabaseClient.rpc("admin_cancel_unpaid_oot_rev8", {
           p_order_id: target.id,
           p_expected_reference: target.orderReference,
-          p_reason: trimmedReason
+          p_reason: trimmedReason,
+          p_payment_resolved: true
         });
         if (error || data?.result !== "cancelled" || data?.audit_recorded !== true) {
           throw new Error(error?.message || "Cancellation response was not confirmed. Check order history before retrying.");
@@ -4355,6 +4391,53 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       showToast(`Removed ${memberName}'s OOT request. Regular barrel bottles are available again, and bundled prior picks were restored to their original retailer's inventory.`, "info");
     }
 
+    // Rev8: separate payment correction from cancellation; no financial amounts are recorded.
+    // Refund is completed by the Shipping Coordinator outside this website.
+    function requestOOTCorrectionReason(orderReference) {
+      return new Promise(resolve => {
+        const host = document.createElement("div");
+        host.setAttribute("role", "dialog");
+        host.setAttribute("aria-modal", "true");
+        host.setAttribute("aria-label", "Correct payment status");
+        host.style.cssText = "position:fixed;inset:0;z-index:10010;background:rgba(0,0,0,.83);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto";
+        host.innerHTML = `
+          <form style="max-width:520px;width:100%;background:#292524;color:#fafaf9;border:1px solid #a16207;border-radius:14px;padding:24px;display:grid;gap:14px">
+            <h2 style="font-size:20px;font-weight:700">Correct Payment — ${escapeHTML(orderReference || "Order")}</h2>
+            <p style="font-size:13px;color:#d6d3d1">The Shipping Coordinator handles all payments and refunds directly with the member. This website only records status and accountability.</p>
+            <label style="display:flex;gap:10px;align-items:start"><input type="radio" name="ootCorrectionReason" value="mistaken_paid" checked style="margin-top:4px"/><span>Accidentally marked as Paid — no payment received</span></label>
+            <label style="display:flex;gap:10px;align-items:start"><input type="radio" name="ootCorrectionReason" value="sc_refund_confirmed" style="margin-top:4px"/><span>OOT member requested refund prior to shipping</span></label>
+            <label data-refund-confirm style="display:none;padding:10px;border:1px solid #78716c;border-radius:8px;gap:10px;align-items:start"><input type="checkbox" name="scRefundConfirmed" style="margin-top:4px"/><span style="font-size:13px">I confirm the Shipping Coordinator has completed the refund with the member through the original payment method.</span></label>
+            <label style="display:grid;gap:6px;font-size:13px">Reason / notes for audit (10–1000 characters)
+              <textarea name="correctionNotes" required minlength="10" maxlength="1000" rows="3" style="width:100%;border-radius:8px;padding:10px;background:#1c1917;color:#fafaf9;border:1px solid #78716c" placeholder="Briefly describe why payment status is being corrected"></textarea>
+            </label>
+            <p data-error style="font-size:12px;color:#fda4af" role="alert"></p>
+            <div style="display:flex;gap:12px;justify-content:flex-end"><button type="button" data-decline style="padding:9px 14px;border:1px solid #78716c;border-radius:8px">Keep Paid</button><button type="submit" style="background:#f59e0b;color:#1c1917;padding:9px 14px;border-radius:8px;font-weight:700">Review correction</button></div>
+          </form>`;
+        document.body.appendChild(host);
+        const form = host.querySelector("form");
+        const notes = form.elements.correctionNotes;
+        const refundCheckbox = form.elements.scRefundConfirmed;
+        const refundLabel = host.querySelector("[data-refund-confirm]");
+        const errorNode = host.querySelector("[data-error]");
+        let finished = false;
+        const finish = (result) => { if(finished)return;finished=true;host.remove();resolve(result); };
+        const update = () => {const refund=form.elements.ootCorrectionReason.value === "sc_refund_confirmed";refundLabel.style.display=refund?"flex":"none";if(!refund)refundCheckbox.checked=false;errorNode.textContent="";};
+        form.querySelectorAll('input[name="ootCorrectionReason"]').forEach(input=>input.addEventListener("change",update));
+        host.querySelector("[data-decline]").addEventListener("click",()=>finish(null));
+        host.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();finish(null);}});
+        form.addEventListener("submit",event=>{
+          event.preventDefault();
+          const reasonCode=form.elements.ootCorrectionReason.value;
+          const reason=notes.value.trim();
+          const scConfirmed=reasonCode==="sc_refund_confirmed" && refundCheckbox.checked;
+          if(reason.length<10 || reason.length>1000){errorNode.textContent="Please enter an audit note of 10–1000 characters.";return;}
+          if(reasonCode==="sc_refund_confirmed" && !scConfirmed){errorNode.textContent="Shipping Coordinator refund completion must be confirmed first.";return;}
+          finish({reason,reasonCode,scConfirmed});
+        });
+        notes.focus();
+      });
+    }
+
     // Feature 020 Rev5: payment correction is a separate, audited, server-guarded path.
     // No direct Paid -> Unpaid update or combined-group payment reversal is permitted.
     async function toggleOOTPaidStatus(orderId) {
@@ -4370,19 +4453,19 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           showToast("Only individual Paid/Pending orders may use payment correction.", "warning");
           return;
         }
-        const answer=prompt(`Reason for reversing payment verification on ${order.orderReference || 'this order'} (10–1000 characters):`);
-        if (answer===null) return;
-        const reason=answer.trim();
-        if (reason.length<10 || reason.length>1000) {
-          showToast("Payment correction reason must be 10–1000 characters.","warning");
-          return;
-        }
-        if (!confirm(`Correct ${order.orderReference || 'this order'} from Paid to Unpaid? The reason will be permanently audited. This does not delete the order or change inventory.`)) return;
+        const correction = await requestOOTCorrectionReason(order.orderReference);
+        if (!correction) return;
+        const {reason, reasonCode, scConfirmed} = correction;
+        const summary = reasonCode === "mistaken_paid"
+          ? "Paid was selected by mistake; no payment was received."
+          : "Shipping Coordinator confirms the member refund has been completed through the original payment method.";
+        if (!confirm(`Correct ${order.orderReference || 'this order'} from Paid to Unpaid?\n\n${summary}\n\nThe change and reason will be audited. This does not cancel the order or release any bottles.`)) return;
         bulkOOTBusy=true;
         let committed=false;
         try {
-          const {data,error}=await supabaseClient.rpc("admin_reverse_oot_payment",{
-            p_order_id:order.id,p_expected_reference:order.orderReference,p_reason:reason
+          const {data,error}=await supabaseClient.rpc("admin_correct_oot_payment_rev8",{
+            p_order_id:order.id,p_expected_reference:order.orderReference,p_reason:reason,
+            p_reason_code:reasonCode,p_sc_refund_confirmed:scConfirmed
           });
           if(error)throw error;
           if(data?.result!=="reversed" || data?.order_reference!==order.orderReference || data?.audit_recorded!==true)
