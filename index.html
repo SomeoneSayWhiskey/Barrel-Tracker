@@ -4299,11 +4299,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       // Status correction is completed first. Cancellation never processes money.
       // For a corrected order, the SC has confirmed either no funds were received
       // or any member refund was completed outside the tracker.
-      if (!window.confirm(
-        `Confirm payment is resolved for ${target.orderReference}:\n\n` +
-        `Either no payment was received, or the Shipping Coordinator has confirmed any refund was completed directly with the member.\n\n` +
-        `The tracker does not process payments or refunds. Continue to cancellation?`
-      )) return;
       const reason = window.prompt(
         `Reason for cancelling ${target.orderReference || "this order"}?\n\nThis is an audited action and the reserved inventory will be released.`,
         ""
@@ -4315,7 +4310,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         return;
       }
       if (!window.confirm(
-        `Confirm cancellation of ${target.orderReference}?\n\n${Number(target.qty) || 0} current-barrel bottle(s) will be released if the database confirms eligibility. This action is audited and cannot be undone through the website.`
+        `Confirm cancellation of ${target.orderReference}?\n\nBy confirming, you attest that payment is resolved: no funds were received, or the Shipping Coordinator completed any refund directly with the member.\n\n${Number(target.qty) || 0} current-barrel bottle(s) will be released if the database confirms eligibility. This action is audited and cannot be undone through the website.`
       )) return;
       bulkOOTBusy = true;
       let cancellationCommitted = false;
