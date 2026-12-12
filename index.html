@@ -4164,8 +4164,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         const lines=visible.map(o=>{
           const fullStreet=[o.street,o.unit,o.city,o.state,o.zip].filter(Boolean).join(', ');
           const selected='';
-          const armed=armedOOTDeleteId===o.id;
-          const deleteControl=armed?`<span class="text-rose-300 text-[11px]">Confirm deletion? Inventory may be restored if permitted.</span><button type="button" data-action="execute-delete-oot" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 underline text-[11px]">Confirm Delete</button><button type="button" data-action="cancel-oot-delete" class="text-[11px] underline">Cancel</button>`:`<button type="button" data-action="arm-oot-delete" data-order-id="${escapeHTML(o.id)}" class="text-rose-300 text-[11px] underline">${o.combinedOrderId?'Delete Combined Order':'Delete Order'}</button>`;
+          // Feature 020 Rev4: no normal delete control in any OOT Operations panel.
+          // Eligible Unpaid/Pending orders use the audited cancellation RPC instead.
           return `<div class="border-t border-oak-700 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 text-xs">
             <div><div class="font-semibold text-stone-100">${escapeHTML(o.barrelCode)} · ${Number(o.qty)||0} bottle(s)</div>
               <div class="text-stone-400 mt-1">${escapeHTML(o.shipFirst||'')} ${escapeHTML(o.shipLast||'')} · ${escapeHTML(o.method)}</div>
@@ -4176,7 +4176,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <div class="mt-1">${reservationDetailsButton(o.id)}</div></div>
             <div><div class="text-stone-400">Saved release total</div><div class="font-semibold font-mono">${fmtAmount(o.orderTotal)}</div>
               <div class="text-[11px] text-stone-400 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></div>
-            <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div>${isUnpaid && userRole === 'admin' ? '' : deleteControl}</div>
+            <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div></div>
           </div>`;
         }).join('');
         const paymentButton=isUnpaid
