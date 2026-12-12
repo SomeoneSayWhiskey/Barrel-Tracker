@@ -642,6 +642,16 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <span>Zelle: <strong id="oot-coord-zelle" class="text-stone-200">—</strong></span>
             </div>
           </div>
+          <!-- Feature 023: hidden until authenticated server-side Sandbox allowlist returns true. -->
+          <div id="oot-sandbox-023-controls" class="hidden border border-sky-700/60 rounded-xl p-3 space-y-2 bg-sky-950/40" hidden>
+            <p class="text-xs font-bold text-sky-300">Feature 023 — Synthetic Member Test</p>
+            <p class="text-[11px] text-stone-300">Sandbox only. Uses your authenticated admin session; no normal member OTP.</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-action="oot-sandbox-023-preflight" class="rounded-lg border border-sky-500 px-3 py-2 text-sky-200 text-xs font-semibold">Verify Sandbox Access</button>
+              <button type="button" data-action="oot-sandbox-023-provision" class="rounded-lg bg-sky-700 px-3 py-2 text-white text-xs font-semibold" disabled>Create Synthetic Test Member</button>
+            </div>
+            <p id="oot-sandbox-023-status" class="text-[11px] text-stone-300" role="status" aria-live="polite">Access not checked.</p>
+          </div>
           <button type="button" data-action="validate-fulfillment-rev01" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">Validate Fulfillment (Rev01)</button>
           <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
             Export Shipping Manifest CSV
@@ -1437,6 +1447,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // NAVIGATION & ROLE VISIBILITY
     // -------------------------------------------------------------------------
     function applyRoleVisibility() {
+      if (userRole !== "admin") hideOOTSandbox023Controls();
       const adminTabs = document.querySelectorAll(".admin-only");
       const storeTabs = document.querySelectorAll(".store-only");
       const adminOrStoreTabs = document.querySelectorAll(".admin-or-store");
@@ -1461,6 +1472,97 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           roleBadge.textContent = "Public Drop Intake";
           roleBadge.className = "hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30";
         }
+      }
+    }
+
+    // Feature 023 checkpoint 03C-04C: ONLY show controls after the server-owned
+    // feature switch and exact authenticated admin allowlist return true.
+    // Hiding is a UX safeguard; the Edge endpoint enforces JWT + admin + switch.
+    let sandbox023AccessEpoch = 0;
+    let sandbox023AccessApproved = false;
+    let sandbox023PreflightApproved = false;
+    let sandbox023Busy = false;
+    function hideOOTSandbox023Controls() {
+      sandbox023AccessEpoch++;
+      sandbox023AccessApproved = false;
+      sandbox023PreflightApproved = false;
+      const panel = document.getElementById("oot-sandbox-023-controls");
+      if (panel) { panel.hidden = true; panel.classList.add("hidden"); }
+      const button = document.querySelector('[data-action="oot-sandbox-023-provision"]');
+      if (button) button.disabled = true;
+      const status = document.getElementById("oot-sandbox-023-status");
+      if (status) status.textContent = "Access not checked.";
+    }
+    async function refreshOOTSandbox023Controls() {
+      hideOOTSandbox023Controls();
+      if (userRole !== "admin" || !supabaseClient || !supabaseSession?.user || currentView !== "oot") return;
+      const epoch = sandbox023AccessEpoch;
+      const userId = supabaseSession.user.id;
+      try {
+        const { data, error } = await supabaseClient.rpc("oot_sandbox_test_submission_allowed");
+        if (epoch !== sandbox023AccessEpoch || userRole !== "admin" || currentView !== "oot" ||
+            userId !== supabaseSession?.user?.id || error || data !== true) return;
+        sandbox023AccessApproved = true;
+        const panel = document.getElementById("oot-sandbox-023-controls");
+        if (panel) { panel.hidden = false; panel.classList.remove("hidden"); }
+      } catch (error) {
+        console.warn("Feature 023 Sandbox availability check failed:", error?.message || "unavailable");
+      }
+    }
+    async function performOOTSandbox023Action(action, button) {
+      if (!sandbox023AccessApproved || sandbox023Busy || userRole !== "admin" ||
+          currentView !== "oot" || !supabaseClient || !supabaseSession?.user) return;
+      if (action === "provision" && !sandbox023PreflightApproved) return;
+      const status = document.getElementById("oot-sandbox-023-status");
+      if (!status) return;
+      if (action === "provision" && !confirm("Create ONE synthetic Feature 023 member in the TEST database? No test order, payment, or email will be created by this action.")) return;
+      sandbox023Busy = true;
+      button.disabled = true;
+      const provisionButton = document.querySelector('[data-action="oot-sandbox-023-provision"]');
+      if (provisionButton) provisionButton.disabled = true;
+      status.textContent = action === "preflight" ? "Checking authenticated administrator..." : "Requesting one synthetic member...";
+      try {
+        // Re-read the current authorization state for every request.
+        const { data: allowed, error: accessError } = await supabaseClient.rpc("oot_sandbox_test_submission_allowed");
+        if (accessError || allowed !== true) {
+          hideOOTSandbox023Controls();
+          return;
+        }
+        let requestKey;
+        if (action === "provision") {
+          const storageKey = "ssw_feature023_pending_member_request";
+          requestKey = sessionStorage.getItem(storageKey);
+          if (!requestKey) {
+            requestKey = crypto.randomUUID();
+            sessionStorage.setItem(storageKey, requestKey);
+          }
+        }
+        const body = action === "preflight" ? { action: "preflight" } : { action: "provision", request_key: requestKey };
+        const { data, error } = await supabaseClient.functions.invoke("oot-sandbox-provision-member", { body });
+        if (error || !data?.ok) {
+          const code = data?.code || "SANDBOX_REQUEST_REJECTED";
+          status.textContent = "Sandbox request blocked: " + String(code) + ".";
+          sandbox023PreflightApproved = false;
+          return;
+        }
+        if (action === "preflight" && data.code === "ADMIN_PREFLIGHT_OK") {
+          sandbox023PreflightApproved = true;
+          status.textContent = "Access verified. You may create one synthetic member for this test.";
+        } else if (action === "provision" && data.code === "SYNTHETIC_IDENTITY_READY") {
+          sandbox023PreflightApproved = false;
+          sessionStorage.removeItem("ssw_feature023_pending_member_request");
+          status.textContent = "Synthetic member provisioned: " + String(data.member_email || "(email unavailable)") + ".";
+          showToast("Synthetic Feature 023 member created for testing.", "success");
+        } else {
+          status.textContent = "Unexpected Sandbox response. No further action taken.";
+        }
+      } catch (error) {
+        sandbox023PreflightApproved = false;
+        status.textContent = "Sandbox request failed. Retry using the same saved request identifier.";
+      } finally {
+        sandbox023Busy = false;
+        if (sandbox023AccessApproved && button) button.disabled = false;
+        if (provisionButton) provisionButton.disabled = !sandbox023AccessApproved || !sandbox023PreflightApproved;
       }
     }
 
@@ -1567,6 +1669,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         return;
       }
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
+      if (view !== "oot") hideOOTSandbox023Controls();
       currentView = view;
       updateOOTQueueBadge();
       ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull"].forEach(v => {
@@ -1593,6 +1696,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       } else if (view === "barrels") {
         renderAllBarrelsReport();
       } else if (view === "oot") {
+        void refreshOOTSandbox023Controls();
         renderOOTPortalTable();
         refreshShipmentReversalReadiness();
         loadOOTSundayReview();
@@ -7315,6 +7419,12 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "reset-edit-modal-delete":
             resetEditModalDeleteZone();
+            break;
+          case "oot-sandbox-023-preflight":
+            void performOOTSandbox023Action("preflight", btn);
+            break;
+          case "oot-sandbox-023-provision":
+            void performOOTSandbox023Action("provision", btn);
             break;
           case "validate-fulfillment-rev01":
             void validateFulfillmentRev01(btn);
