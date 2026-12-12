@@ -651,6 +651,20 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <button type="button" data-action="oot-sandbox-023-provision" class="rounded-lg bg-sky-700 px-3 py-2 text-white text-xs font-semibold" disabled>Create Synthetic Test Member</button>
             </div>
             <p id="oot-sandbox-023-status" class="text-[11px] text-stone-300" role="status" aria-live="polite">Access not checked.</p>
+            <button type="button" data-action="sandbox-order-open" class="rounded-lg bg-sky-700 px-3 py-2 text-white text-xs">Open Sandbox Order Entry</button>
+            <fieldset id="sandbox-order-form" class="hidden space-y-3 border-t border-sky-700 pt-3">
+              <p class="font-bold text-sky-300">[SANDBOX TEST] Order Entry</p><p id="sandbox-order-member" class="text-xs"></p>
+              <p class="text-xs">Active releases — enter quantity (0 excludes)</p><div id="sandbox-order-releases" class="space-y-1 max-h-60 overflow-auto"></div>
+              <p class="text-xs">Prior Picks — optional</p><div id="sandbox-order-priors" class="space-y-1 max-h-48 overflow-auto"></div>
+              <label class="block text-xs">Fulfillment <select id="sandbox-order-method" class="bg-oak-950 border rounded p-2"><option>Ship</option><option>Mule/Proxy</option></select></label>
+              <label class="block text-xs">Payment <select id="sandbox-order-payment" class="bg-oak-950 border rounded p-2"><option>Venmo</option><option>Zelle</option><option>PayPal</option><option>Cash App</option></select></label>
+              <label class="block text-xs"><input type="checkbox" id="sandbox-order-medallion" checked> Include medallion</label>
+              <button type="button" data-action="sandbox-order-review" class="bg-sky-700 rounded p-2 text-xs">Review Sandbox Order</button>
+              <div id="sandbox-order-summary" class="text-xs space-y-1" aria-live="polite"></div>
+              <label class="block text-xs"><input type="checkbox" id="sandbox-order-confirm"> Confirm synthetic destination and test order</label>
+              <button type="button" data-action="sandbox-order-submit" class="bg-sky-700 rounded p-2 text-xs disabled:opacity-40" disabled>Submit Sandbox Order</button>
+              <p id="sandbox-order-message" class="text-xs" role="status" aria-live="polite"></p>
+            </fieldset>
           </div>
           <button type="button" data-action="validate-fulfillment-rev01" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">Validate Fulfillment (Rev01)</button>
           <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
@@ -1482,7 +1496,31 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let sandbox023AccessApproved = false;
     let sandbox023PreflightApproved = false;
     let sandbox023Busy = false;
+    let sandboxOrderMember=null, sandboxOrderQuote=null, sandboxOrderBusy=false;
+    const soEl=id=>document.getElementById("sandbox-order-"+id);
+    function sandboxOrderReset(){sandboxOrderMember=null;sandboxOrderQuote=null;soEl("form")?.classList.add("hidden");if(soEl("summary"))soEl("summary").replaceChildren();if(soEl("message"))soEl("message").textContent="";if(soEl("confirm"))soEl("confirm").checked=false;const b=document.querySelector('[data-action="sandbox-order-submit"]');if(b)b.disabled=true;}
+    function sandboxOrderPayload(){const collect=(id,key)=>Array.from(soEl(id).querySelectorAll("input")).filter(e=>Number(e.value)!==0).map(e=>{const quantity=Number(e.value);if(!Number.isSafeInteger(quantity)||quantity<1||!e.checkValidity())throw Error("Invalid bottle quantity");return {[key]:e.dataset.id,quantity};});return {p_registry_id:sandboxOrderMember.id,p_releases:collect("releases","barrel_id"),p_prior_picks:collect("priors","prior_pick_id"),p_method:soEl("method").value};}
+    async function sandboxOrderAction(action){
+      if(!sandbox023AccessApproved||sandboxOrderBusy||userRole!=="admin"||currentView!=="oot")return;
+      const epoch=sandbox023AccessEpoch, uid=supabaseSession?.user?.id, valid=()=>epoch===sandbox023AccessEpoch&&uid===supabaseSession?.user?.id&&sandbox023AccessApproved&&currentView==="oot";
+      const msg=soEl("message"), submit=document.querySelector('[data-action="sandbox-order-submit"]');sandboxOrderBusy=true;submit.disabled=true;
+      try{const gate=await supabaseClient.rpc("oot_sandbox_test_submission_allowed");if(!valid())return;if(gate.error||gate.data!==true){hideOOTSandbox023Controls();return;}
+        if(action==="open"){
+          sandboxOrderReset();const r=await supabaseClient.rpc("oot_sandbox_get_member");if(!valid())return;if(r.error||!r.data)throw Error(r.error?.message||"Provision the synthetic member first.");sandboxOrderMember=r.data;
+          soEl("member").textContent=r.data.name+" | "+r.data.destination;
+          const fill=(id,rows)=>{soEl(id).replaceChildren();for(const x of rows){const label=document.createElement("label");label.className="flex justify-between gap-2 text-xs";const t=document.createElement("span");t.textContent=x.code+" — "+x.name;const n=document.createElement("input");n.type="number";n.min="0";n.step="1";n.value="0";if(x.max!=null)n.max=String(x.max);n.dataset.id=x.id;n.className="w-20 bg-oak-950 border rounded p-1";label.append(t,n);soEl(id).append(label);}if(!rows.length)soEl(id).textContent="None available.";};
+          fill("releases",barrelsStore.filter(b=>b.status==="active").map(b=>({...b,max:b.maxBottles})));
+          fill("priors",priorPicks.map(p=>({...p,max:Number(p.stock?.[barrelsStore.find(b=>b.id===p.sourceBarrelId)?.primaryRetailer]||0)})).filter(p=>p.max>0));
+          soEl("method").value="Ship";soEl("payment").value="Venmo";soEl("medallion").checked=true;soEl("form").classList.remove("hidden");return;
+        }
+        if(!sandboxOrderMember)throw Error("Open order entry first.");const payload=sandboxOrderPayload();if(!payload.p_releases.length)throw Error("Select at least one release.");
+        const prefs={p_payment_platform:soEl("payment").value,p_include_medallion:soEl("medallion").checked};const fingerprint=JSON.stringify({...payload,...prefs});
+        if(action==="review"){sandboxOrderQuote=null;soEl("confirm").checked=false;soEl("summary").replaceChildren();const r=await supabaseClient.rpc("oot_sandbox_review_order",payload);if(!valid())return;if(r.error)throw r.error;const q=r.data;const money=n=>"$"+Number(n).toFixed(2);const lines=[...q.lines.map(l=>l.name+" — "+l.quantity+" × "+money(l.unit_price)+" = "+money(l.subtotal)),"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total: "+money(q.order_total),"Payment: "+prefs.p_payment_platform,"Destination: "+sandboxOrderMember.destination];for(const t of lines){const p=document.createElement("p");p.textContent=t;soEl("summary").append(p);}sandboxOrderQuote={q,fingerprint};msg.textContent="Review complete. Confirm and submit.";}
+        if(action==="submit"){if(!sandboxOrderQuote||sandboxOrderQuote.fingerprint!==fingerprint)throw Error("Selections changed; review again.");if(!soEl("confirm").checked)throw Error("Confirm the test order first.");if(!confirm("Create this sandbox order and reserve test inventory?"))return;const key="ssw023_order_"+uid;let pending=JSON.parse(sessionStorage.getItem(key)||"null");if(pending&&pending.fingerprint!==fingerprint)throw Error("An unresolved submission exists. Retry the original selections before starting another order.");if(!pending){pending={fingerprint,id:crypto.randomUUID()};sessionStorage.setItem(key,JSON.stringify(pending));}const r=await supabaseClient.rpc("oot_sandbox_submit_order",{...payload,...prefs,p_request_key:pending.id,p_accepted_quote:sandboxOrderQuote.q,p_address_confirmed:true});if(r.error)throw r.error;if(!r.data)throw Error("No order ID returned; retry same selections.");sessionStorage.removeItem(key);sandboxOrderQuote=null;if(!valid())return;showToast("Sandbox order created: "+r.data,"success");await syncAllFromSupabase({preserveView:true});if(valid())msg.textContent="Sandbox order created: "+r.data;}
+      }catch(e){if(valid()){soEl("form").classList.remove("hidden");msg.textContent=e.message||"Sandbox request failed.";}}finally{sandboxOrderBusy=false;if(valid())submit.disabled=!sandboxOrderQuote;}
+    }
     function hideOOTSandbox023Controls() {
+      sandboxOrderReset();
       sandbox023AccessEpoch++;
       sandbox023AccessApproved = false;
       sandbox023PreflightApproved = false;
@@ -7420,6 +7458,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           case "reset-edit-modal-delete":
             resetEditModalDeleteZone();
             break;
+          case "sandbox-order-open": void sandboxOrderAction("open"); break;
+          case "sandbox-order-review": void sandboxOrderAction("review"); break;
+          case "sandbox-order-submit": void sandboxOrderAction("submit"); break;
           case "oot-sandbox-023-preflight":
             void performOOTSandbox023Action("preflight", btn);
             break;
