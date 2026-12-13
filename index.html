@@ -667,6 +667,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </fieldset>
           </div>
           <button type="button" data-action="validate-fulfillment-rev01" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">Validate Fulfillment (Rev01)</button>
+          <button type="button" data-action="preview-fulfillment-manifest-021" class="px-4 py-2 rounded-xl border border-emerald-500 text-emerald-300 text-xs">Shipping Manifest (021-03 Preview)</button>
           <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
             Export Shipping Manifest CSV
           </button>
@@ -4711,6 +4712,130 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       }catch(e){showToast("Fulfillment validation failed: "+e.message,"warning");}finally{button.disabled=false;}
     }
 
+
+    // Feature 021-03 — read-only recipient manifest. All output is derived from
+    // the same approved Rev01 eligibility/consolidation snapshot.
+    let manifest021Snapshot = null;
+    async function previewFulfillmentManifest021(button) {
+      if(userRole!=="admin"||!supabaseSession)return;
+      const sessionId=supabaseSession.user.id;
+      button.disabled=true;
+      try {
+        async function page(table, columns, filter) {
+          const rows=[];
+          for(let offset=0;;offset+=200) {
+            let query=supabaseClient.from(table).select(columns).order(table==="oot_consolidated_shipment_orders"?"order_id":"id").range(offset,offset+199);
+            if(filter)query=filter(query);
+            const {data,error}=await query;
+            if(error)throw error;
+            rows.push(...data);
+            if(data.length<200)return rows;
+          }
+        }
+        const orders=await page("oot_requests","id,order_reference,barrel_id,bottles_requested,paid_status,shipment_status,fulfillment_method,email,phone,fb_full_name,ship_first_name,ship_last_name,handoff_notes",q=>q.eq("paid_status","Paid").in("shipment_status",["Pending","Held"]).in("fulfillment_method",["Ship","Mule/Proxy"]));
+        const prior=await page("oot_request_prior_picks","id,oot_request_id,prior_pick_id,quantity");
+        const links=await page("oot_consolidated_shipment_orders","order_id,shipment_id");
+        const shipments=await page("oot_consolidated_shipments","id,member_user_id,destination,confirmed_at,closed_at");
+        const barrels=await page("barrels","id,code,name");
+        const picks=await page("prior_picks","id,code,name");
+        if(userRole!=="admin"||supabaseSession?.user?.id!==sessionId)return;
+        const snapshot=buildFulfillmentSnapshot(orders,prior,links,shipments);
+        const ordersById=new Map(orders.map(o=>[o.order_reference,o]));
+        const barrelById=new Map(barrels.map(b=>[b.id,b]));
+        const pickById=new Map(picks.map(p=>[p.id,p]));
+        const rows=snapshot.rows.map(g=>{
+          const primary=ordersById.get(g.orders[0].ref);
+          const d=g.destination||{};
+          const details=[];
+          for(const item of g.orders){
+            const o=ordersById.get(item.ref);
+            const b=barrelById.get(item.barrelId);
+            details.push(item.ref+" · "+String(b?.name||b?.code||"Unknown barrel")+" · "+item.current+" bottle(s)");
+            for(const p of item.prior){
+              const pick=pickById.get(p.id);
+              details.push(item.ref+" · Prior Pick: "+String(pick?.name||pick?.code||"Unknown prior pick")+" · "+p.quantity+" bottle(s)");
+            }
+          }
+          return {method:g.method,count:g.count,name:g.method==="Ship"?
+            [d.first_name,d.last_name].filter(Boolean).join(" "):
+            (primary?.fb_full_name||"Unknown member"),
+            street:String(d.street||""),unit:String(d.unit||""),city:String(d.city||""),state:String(d.state||""),zip:String(d.zip||""),
+            email:String(primary?.email||""),phone:String(primary?.phone||""),
+            references:g.orders.map(o=>o.ref).join(", "),details:details.join("; "),
+            handoff:g.orders.map(o=>o.handoff).filter(Boolean).join("; ")};
+        });
+        manifest021Snapshot={rows,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
+        renderFulfillmentManifest021();
+      }catch(e){showToast("Shipping manifest preview failed: "+e.message,"warning");}
+      finally{button.disabled=false;}
+    }
+    function manifest021Csv(){
+      if(!manifest021Snapshot)throw Error("No manifest snapshot");
+      const columns=["Method","Recipient","Street","Suite","City","State","ZIP","Email","Phone","Bottles","Order References","Bottle Details","Handoff Notes"];
+      return [columns.map(sanitizeCSVCell).join(","),...manifest021Snapshot.rows.map(r=>[
+        r.method,r.name,r.street,r.unit,r.city,r.state,r.zip,r.email,r.phone,r.count,r.references,r.details,r.handoff
+      ].map(sanitizeCSVCell).join(","))].join("\r\n");
+    }
+    function manifest021Export(){
+      if(!manifest021Snapshot)return;
+      const file=new Blob(["\uFEFF"+manifest021Csv()],{type:"text/csv;charset=utf-8"});
+      const url=URL.createObjectURL(file);
+      const a=document.createElement("a");a.href=url;
+      a.download="ssw_shipping_manifest_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function manifest021Printable(){
+      const s=manifest021Snapshot;
+      if(!s)return "";
+      const escape=escapeHTML;
+      const lines=s.rows.map(r=>"<tr>"+[
+        r.method,r.name,[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),
+        r.email,r.phone,r.count,r.references,r.details,r.handoff
+      ].map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
+      const warnings=s.issues.length?"<p><strong>Blocked (excluded):</strong> "+escape(s.issues.join("; "))+"</p>":"";
+      return '<!doctype html><html><head><meta charset="utf-8"><title>SSW Shipping Manifest</title>'+
+        '<style>body{font:12px Arial,sans-serif;margin:20px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}tr{break-inside:avoid}@page{size:landscape;margin:12mm}</style></head><body>'+
+        '<h1>Someone Say Whiskey — Fulfillment Manifest</h1><p>Snapshot: '+escape(s.generated)+' · '+s.rows.length+' recipients · '+s.rows.reduce((n,r)=>n+r.count,0)+' bottles. Read-only; no labels or fulfillment actions.</p>'+
+        warnings+'<table><thead><tr>'+["Method","Recipient","Confirmed destination","Email","Phone","Bottles","SSW references","Bottle details","Handoff"].map(x=>"<th>"+x+"</th>").join("")+
+        '</tr></thead><tbody>'+lines+'</tbody></table></body></html>';
+    }
+    function manifest021Print(){
+      if(!manifest021Snapshot)return;
+      const w=window.open("","_blank");
+      if(!w){showToast("Allow popups to print or save the manifest as PDF.","warning");return;}
+      w.document.open();w.document.write(manifest021Printable());w.document.close();
+      w.focus();w.print();
+    }
+    function renderFulfillmentManifest021(){
+      document.getElementById("ssw-manifest-021-dialog")?.remove();
+      const s=manifest021Snapshot;
+      if(!s)return;
+      const dialog=document.createElement("dialog");
+      dialog.id="ssw-manifest-021-dialog";
+      dialog.className="rounded-2xl bg-oak-950 text-stone-100 border border-amber-600 p-5 max-w-5xl w-[95vw] max-h-[85vh] overflow-auto";
+      const head=document.createElement("h2");head.textContent="Feature 021 — Shipping Manifest (Preview)";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
+      const summary=document.createElement("p");summary.className="text-xs mb-3";summary.textContent=
+        s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Excludes unpaid and blocked orders. No fulfillment changes.";dialog.appendChild(summary);
+      if(s.issues.length){const warning=document.createElement("p");warning.className="text-amber-300 text-xs mb-3";warning.textContent="Excluded / blocked: "+s.issues.join("; ");dialog.appendChild(warning);}
+      const table=document.createElement("table");table.className="w-full text-xs border-collapse mb-4";
+      const headers=["Method","Recipient / Destination","Bottles","SSW references","Bottle details"];
+      const tr=document.createElement("tr");
+      for(const h of headers){const th=document.createElement("th");th.textContent=h;th.className="border border-stone-600 p-2 text-left";tr.appendChild(th);}
+      const thead=document.createElement("thead");thead.appendChild(tr);table.appendChild(thead);
+      const tbody=document.createElement("tbody");
+      for(const r of s.rows){const row=document.createElement("tr");
+        for(const value of [r.method,r.name+" — "+[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),String(r.count),r.references,r.details]){
+          const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top";row.appendChild(td);}
+        tbody.appendChild(row);}
+      table.appendChild(tbody);dialog.appendChild(table);
+      const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
+      for(const [label,fn] of [["Download CSV",manifest021Export],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
+        const b=document.createElement("button");b.type="button";b.textContent=label;b.className="border border-amber-500 rounded-lg px-4 py-2 text-xs";b.addEventListener("click",fn);buttons.appendChild(b);}
+      dialog.appendChild(buttons);dialog.addEventListener("close",()=>dialog.remove());
+      document.body.appendChild(dialog);dialog.showModal();
+    }
+
     function exportCSVManifest() {
       const b = getActiveBarrel();
       const orders = opsOrders();
@@ -7469,6 +7594,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "validate-fulfillment-rev01":
             void validateFulfillmentRev01(btn);
+            break;
+          case "preview-fulfillment-manifest-021":
+            void previewFulfillmentManifest021(btn);
             break;
           case "export-oot-manifest":
             exportCSVManifest();
