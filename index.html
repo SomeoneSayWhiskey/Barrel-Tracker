@@ -653,7 +653,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p id="oot-sandbox-023-status" class="text-[11px] text-stone-300" role="status" aria-live="polite">Access not checked.</p>
             <button type="button" data-action="sandbox-order-open" class="rounded-lg bg-sky-700 px-3 py-2 text-white text-xs">Open Sandbox Order Entry</button>
             <fieldset id="sandbox-order-form" class="hidden space-y-3 border-t border-sky-700 pt-3">
-              <p class="font-bold text-sky-300">[SANDBOX TEST] Order Entry</p><p id="sandbox-order-member" class="text-xs"></p>
+              <p class="font-bold text-sky-300">[SANDBOX TEST] Order Entry</p><label class="block text-xs">Test Member <select id="sandbox-order-member-select" class="block w-full bg-oak-950 border rounded p-2 mt-1"></select></label><p id="sandbox-order-member" class="text-xs"></p>
               <p class="text-xs">Active releases — enter quantity (0 excludes)</p><div id="sandbox-order-releases" class="space-y-1 max-h-60 overflow-auto"></div>
               <p class="text-xs">Prior Picks — optional</p><div id="sandbox-order-priors" class="space-y-1 max-h-48 overflow-auto"></div>
               <label class="block text-xs">Fulfillment <select id="sandbox-order-method" class="bg-oak-950 border rounded p-2"><option>Ship</option><option>Mule/Proxy</option></select></label>
@@ -1507,8 +1507,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const msg=soEl("message"), submit=document.querySelector('[data-action="sandbox-order-submit"]');sandboxOrderBusy=true;submit.disabled=true;
       try{const gate=await supabaseClient.rpc("oot_sandbox_test_submission_allowed");if(!valid())return;if(gate.error||gate.data!==true){hideOOTSandbox023Controls();return;}
         if(action==="open"){
-          sandboxOrderReset();const r=await supabaseClient.rpc("oot_sandbox_get_member");if(!valid())return;if(r.error||!r.data)throw Error(r.error?.message||"Provision the synthetic member first.");sandboxOrderMember=r.data;
-          soEl("member").textContent=r.data.name+" | "+r.data.destination;
+          sandboxOrderReset();const r=await supabaseClient.rpc("oot_sandbox_list_members");if(!valid())return;if(r.error)throw r.error;const members=Array.isArray(r.data)?r.data:[];if(!members.length)throw Error("Provision a synthetic member first.");
+          const memberSelect=soEl("member-select");memberSelect.replaceChildren();for(const m of members){const opt=document.createElement("option");opt.value=m.id;opt.textContent=m.name;memberSelect.append(opt);}
+          const chooseMember=()=>{sandboxOrderMember=members.find(m=>m.id===memberSelect.value)||null;sandboxOrderQuote=null;soEl("confirm").checked=false;soEl("summary").replaceChildren();soEl("message").textContent="";submit.disabled=true;soEl("member").textContent=sandboxOrderMember?sandboxOrderMember.name+" | "+sandboxOrderMember.destination:"Select a test member.";};
+          memberSelect.onchange=chooseMember;memberSelect.value=members[members.length-1].id;chooseMember();
           const fill=(id,rows)=>{soEl(id).replaceChildren();for(const x of rows){const label=document.createElement("label");label.className="flex justify-between gap-2 text-xs";const t=document.createElement("span");t.textContent=x.code+" — "+x.name;const n=document.createElement("input");n.type="number";n.min="0";n.step="1";n.value="0";if(x.max!=null)n.max=String(x.max);n.dataset.id=x.id;n.className="w-20 bg-oak-950 border rounded p-1";label.append(t,n);soEl(id).append(label);}if(!rows.length)soEl(id).textContent="None available.";};
           fill("releases",barrelsStore.filter(b=>b.status==="active").map(b=>({...b,max:b.maxBottles})));
           fill("priors",priorPicks.map(p=>({...p,max:Number(p.stock?.[barrelsStore.find(b=>b.id===p.sourceBarrelId)?.primaryRetailer]||0)})).filter(p=>p.max>0));
