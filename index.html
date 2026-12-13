@@ -4863,11 +4863,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const items=x.entries.map(e=>"<tr><td>"+esc(e.name)+"</td><td>"+esc(e.quantity)+"</td><td>"+esc(e.notes)+"</td></tr>").join("");
       const html='<!doctype html><html><head><meta charset="utf-8"><title>SSW Packaging Supply List</title>'+
         '<style>@page{size:letter portrait;margin:0.6in}body{font:11pt Arial,sans-serif;color:#111}h1{font-size:18pt}'+
-        'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}'+
+        'table{width:100%;border-collapse:collapse;table-layout:fixed}col.supply{width:39%}col.quantity{width:17%}col.notes{width:44%}th,td{border:1px solid #999;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word}th{background:#eee}tr{break-inside:avoid}'+
         'p{font-size:10pt}</style></head><body><h1>Someone Say Whiskey — Packaging Supply List</h1>'+
         '<p>Snapshot: '+esc(manifest021Snapshot.generated)+' | '+x.packages+' shipping packages | '+x.bottles+' shipping bottles</p>'+
         '<p>Based on approved six-bottle maximum and existing shipping cartons. Mule/Proxy excluded. Peanut and tape stock guidance is estimated.</p>'+
-        '<table><thead><tr><th>Supply</th><th>Quantity / guidance</th><th>Notes</th></tr></thead><tbody>'+items+'</tbody></table></body></html>';
+        '<table><colgroup><col class="supply"><col class="quantity"><col class="notes"></colgroup><thead><tr><th>Supply</th><th>Quantity / guidance</th><th>Notes</th></tr></thead><tbody>'+items+'</tbody></table></body></html>';
       const w=window.open("","_blank");
       if(!w){showToast("Allow popups to print or save the supply list as PDF.","warning");return;}
       w.document.open();w.document.write(html);w.document.close();
