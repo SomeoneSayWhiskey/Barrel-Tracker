@@ -4793,11 +4793,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         r.method,r.name,[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),
         r.email,r.phone,r.count,r.references,r.details,r.handoff
       ].map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
-      const warnings=s.issues.length?"<p><strong>Blocked (excluded):</strong> "+escape(s.issues.join("; "))+"</p>":"";
       return '<!doctype html><html><head><meta charset="utf-8"><title>SSW Shipping Manifest</title>'+
         '<style>body{font:12px Arial,sans-serif;margin:20px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}tr{break-inside:avoid}@page{size:landscape;margin:12mm}</style></head><body>'+
         '<h1>Someone Say Whiskey — Fulfillment Manifest</h1><p>Snapshot: '+escape(s.generated)+' · '+s.rows.length+' recipients · '+s.rows.reduce((n,r)=>n+r.count,0)+' bottles. Read-only; no labels or fulfillment actions.</p>'+
-        warnings+'<table><thead><tr>'+["Method","Recipient","Confirmed destination","Email","Phone","Bottles","SSW references","Bottle details","Handoff"].map(x=>"<th>"+x+"</th>").join("")+
+        '<table><thead><tr>'+ ["Method","Recipient","Confirmed destination","Email","Phone","Bottles","SSW references","Bottle details","Handoff"].map(x=>"<th>"+x+"</th>").join("")+
         '</tr></thead><tbody>'+lines+'</tbody></table></body></html>';
     }
     function manifest021Print(){
@@ -4816,8 +4815,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       dialog.className="rounded-2xl bg-oak-950 text-stone-100 border border-amber-600 p-5 max-w-5xl w-[95vw] max-h-[85vh] overflow-auto";
       const head=document.createElement("h2");head.textContent="Feature 021 — Shipping Manifest (Preview)";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
       const summary=document.createElement("p");summary.className="text-xs mb-3";summary.textContent=
-        s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Excludes unpaid and blocked orders. No fulfillment changes.";dialog.appendChild(summary);
-      if(s.issues.length){const warning=document.createElement("p");warning.className="text-amber-300 text-xs mb-3";warning.textContent="Excluded / blocked: "+s.issues.join("; ");dialog.appendChild(warning);}
+        s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Paid/Pending or Paid/Held only; Ship and Mule/Proxy. No fulfillment changes.";dialog.appendChild(summary);
       const table=document.createElement("table");table.className="w-full text-xs border-collapse mb-4";
       const headers=["Method","Recipient / Destination","Bottles","SSW references","Bottle details"];
       const tr=document.createElement("tr");
