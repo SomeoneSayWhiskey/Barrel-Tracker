@@ -4987,11 +4987,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       supplyInfo.textContent=supplies.packages+" shipping boxes / "+supplies.bottles+" shipping bottles. Peanut and tape estimates are stock guidance, not precise consumption.";
       dialog.appendChild(supplyInfo);
       const supplyTable=document.createElement("table");supplyTable.className="w-full text-xs border-collapse mb-4";
+      supplyTable.style.tableLayout="fixed";
+      const supplyColumns=document.createElement("colgroup");
+      for(const width of ["32%","16%","52%"]){const col=document.createElement("col");col.style.width=width;supplyColumns.appendChild(col);}
+      supplyTable.appendChild(supplyColumns);
       const supplyHeader=document.createElement("tr");
       for(const title of ["Supply","Quantity / guidance","Notes"]){const th=document.createElement("th");th.textContent=title;th.className="border border-stone-600 p-2 text-left";supplyHeader.appendChild(th);}
       const supplyHead=document.createElement("thead");supplyHead.appendChild(supplyHeader);supplyTable.appendChild(supplyHead);
       const supplyBody=document.createElement("tbody");
-      for(const e of supplies.entries){const tr=document.createElement("tr");for(const value of [e.name,e.quantity,e.notes]){const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top";tr.appendChild(td);}supplyBody.appendChild(tr);}
+      for(const e of supplies.entries){const tr=document.createElement("tr");for(const value of [e.name,e.quantity,e.notes]){const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top whitespace-normal break-words";td.style.overflowWrap="anywhere";tr.appendChild(td);}supplyBody.appendChild(tr);}
       supplyTable.appendChild(supplyBody);dialog.appendChild(supplyTable);
       const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
       for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Download Supply List CSV (021-06)",supplies021Export],["Print Supply List / PDF",supplies021Print],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
