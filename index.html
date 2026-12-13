@@ -4764,6 +4764,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             references:g.orders.map(o=>o.ref).join(", "),details:details.join("; "),
             handoff:g.orders.map(o=>o.handoff).filter(Boolean).join("; ")};
         });
+        rows.sort((a,b)=>(a.method==="Ship"?0:1)-(b.method==="Ship"?0:1)||b.count-a.count||a.name.localeCompare(b.name));
         manifest021Snapshot={rows,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
         renderFulfillmentManifest021();
       }catch(e){showToast("Shipping manifest preview failed: "+e.message,"warning");}
@@ -4789,12 +4790,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const s=manifest021Snapshot;
       if(!s)return "";
       const escape=escapeHTML;
-      const lines=s.rows.map(r=>"<tr>"+[
+      const lines=s.rows.map((r,i)=>(i===0||s.rows[i-1].method!==r.method?'<tr class="section"><td colspan="9">'+(r.method==="Ship"?"SHIPPING — PACK BY RECIPIENT / DESTINATION":"MULE / PROXY — SORT FOR HANDOFF")+"</td></tr>":"")+"<tr>"+[
         r.method,r.name,[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),
         r.email,r.phone,r.count,r.references,r.details,r.handoff
       ].map(v=>"<td>"+escape(v)+"</td>").join("")+"</tr>").join("");
       return '<!doctype html><html><head><meta charset="utf-8"><title>SSW Shipping Manifest</title>'+
-        '<style>body{font:12px Arial,sans-serif;margin:20px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}tr{break-inside:avoid}@page{size:landscape;margin:12mm}</style></head><body>'+
+        '<style>body{font:12px Arial,sans-serif;margin:20px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}tr{break-inside:avoid}.section td{font-weight:bold;background:#ddd;font-size:13px;padding:9px}@page{size:landscape;margin:12mm}</style></head><body>'+
         '<h1>Someone Say Whiskey — Fulfillment Manifest</h1><p>Snapshot: '+escape(s.generated)+' · '+s.rows.length+' recipients · '+s.rows.reduce((n,r)=>n+r.count,0)+' bottles. Read-only; no labels or fulfillment actions.</p>'+
         '<table><thead><tr>'+ ["Method","Recipient","Confirmed destination","Email","Phone","Bottles","SSW references","Bottle details","Handoff"].map(x=>"<th>"+x+"</th>").join("")+
         '</tr></thead><tbody>'+lines+'</tbody></table></body></html>';
@@ -4822,8 +4823,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       for(const h of headers){const th=document.createElement("th");th.textContent=h;th.className="border border-stone-600 p-2 text-left";tr.appendChild(th);}
       const thead=document.createElement("thead");thead.appendChild(tr);table.appendChild(thead);
       const tbody=document.createElement("tbody");
-      for(const r of s.rows){const row=document.createElement("tr");
-        for(const value of [r.method,r.name+" — "+[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),String(r.count),r.references,r.details]){
+      let previousMethod=null;
+      for(const r of s.rows){
+        if(previousMethod!==r.method){const labelRow=document.createElement("tr");const labelCell=document.createElement("td");labelCell.colSpan=5;labelCell.textContent=r.method==="Ship"?"SHIPPING — PACK BY RECIPIENT / DESTINATION":"MULE / PROXY — SORT FOR HANDOFF";labelCell.className="border border-amber-600 bg-oak-900 text-amber-200 p-2 font-bold";labelRow.appendChild(labelCell);tbody.appendChild(labelRow);previousMethod=r.method;}
+        const row=document.createElement("tr");
+        for(const value of [r.method,r.name+" — "+[r.street,r.unit,r.city,r.state,r.zip].filter(Boolean).join(", "),String(r.count),r.references,r.details+(r.handoff?" — Handoff: "+r.handoff:"")]){
           const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top";row.appendChild(td);}
         tbody.appendChild(row);}
       table.appendChild(tbody);dialog.appendChild(table);
