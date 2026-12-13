@@ -4756,7 +4756,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               details.push(item.ref+" · Prior Pick: "+String(pick?.name||pick?.code||"Unknown prior pick")+" · "+p.quantity+" bottle(s)");
             }
           }
-          return {method:g.method,count:g.count,name:g.method==="Ship"?
+          return {method:g.method,count:g.count,firstName:String(d.first_name||""),lastName:String(d.last_name||""),name:g.method==="Ship"?
             [d.first_name,d.last_name].filter(Boolean).join(" "):
             (primary?.fb_full_name||"Unknown member"),
             street:String(d.street||""),unit:String(d.unit||""),city:String(d.city||""),state:String(d.state||""),zip:String(d.zip||""),
@@ -4765,10 +4765,62 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             handoff:g.orders.map(o=>o.handoff).filter(Boolean).join("; ")};
         });
         rows.sort((a,b)=>(a.method==="Ship"?0:1)-(b.method==="Ship"?0:1)||b.count-a.count||a.name.localeCompare(b.name));
-        manifest021Snapshot={rows,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
+        const packages=buildShipmentPackages021(rows);
+        manifest021Snapshot={rows,packages,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
         renderFulfillmentManifest021();
       }catch(e){showToast("Shipping manifest preview failed: "+e.message,"warning");}
       finally{button.disabled=false;}
+    }
+    // Feature 021-05 — approved deterministic package allocation.
+    // Each eligible Ship recipient contributes one label row per physical box.
+    // Mule/Proxy recipients do not contribute shipping packages.
+    function buildShipmentPackages021(rows){
+      const sizes={
+        1:{length:14,width:6,height:6},
+        2:{length:14,width:10,height:6},
+        3:{length:14,width:10,height:10},
+        4:{length:14,width:10,height:10},
+        5:{length:16,width:14,height:10},
+        6:{length:16,width:14,height:10}
+      };
+      const packages=[];
+      for(const recipient of rows.filter(r=>r.method==="Ship")){
+        if(!Number.isSafeInteger(recipient.count)||recipient.count<1)throw Error("Invalid recipient bottle total");
+        if(![recipient.firstName,recipient.lastName,recipient.street,recipient.city,recipient.state,recipient.zip].every(v=>typeof v==="string"&&v.trim()))throw Error("Shipping label destination incomplete for "+recipient.name);
+        let remaining=recipient.count;
+        const totalPackages=Math.ceil(remaining/6);
+        for(let index=1;remaining>0;index++){
+          const bottles=Math.min(6,remaining);
+          const dimensions=sizes[bottles];
+          packages.push({
+            ...recipient,
+            packageNumber:index,packageCount:totalPackages,bottles,
+            weightLb:3.5*bottles+0.5,
+            ...dimensions
+          });
+          remaining-=bottles;
+        }
+      }
+      return packages;
+    }
+    function manifest021LabelsCsv(){
+      if(!manifest021Snapshot)throw Error("No label snapshot");
+      const headers=["First Name","Last Name","Street Address","Suite","City","State","Zip","Email","Phone Number","Weight","Width","Length","Height"];
+      return [headers.map(sanitizeCSVCell).join(","),...manifest021Snapshot.packages.map(p=>[
+        p.firstName,p.lastName,p.street,p.unit,p.city,p.state,p.zip,p.email,p.phone,
+        p.weightLb.toFixed(1),p.width,p.length,p.height
+      ].map(sanitizeCSVCell).join(","))].join("\r\n");
+    }
+    function manifest021LabelsExport(){
+      if(!manifest021Snapshot)return;
+      if(!manifest021Snapshot.packages.length){showToast("No eligible shipping packages for label import.","warning");return;}
+      const csv=manifest021LabelsCsv();
+      const file=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+      const url=URL.createObjectURL(file);
+      const a=document.createElement("a");
+      a.href=url;a.download="ssw_shipping_label_import_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function manifest021Csv(){
       if(!manifest021Snapshot)throw Error("No manifest snapshot");
@@ -4855,8 +4907,30 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top";row.appendChild(td);}
         tbody.appendChild(row);}
       table.appendChild(tbody);dialog.appendChild(table);
+      const packageTitle=document.createElement("h3");
+      packageTitle.className="font-bold mb-2 text-amber-200";
+      packageTitle.textContent="Shipping Label Packages — 021-05";
+      dialog.appendChild(packageTitle);
+      const packageNote=document.createElement("p");packageNote.className="text-xs mb-3";
+      packageNote.textContent=s.packages.length+" shipping package(s), "+s.packages.reduce((n,p)=>n+p.bottles,0)+" bottles. Weight in pounds; dimensions in inches. One CSV row per physical box; no Mule/Proxy labels.";
+      dialog.appendChild(packageNote);
+      const packageTable=document.createElement("table");packageTable.className="w-full text-xs border-collapse mb-4";
+      const pHead=document.createElement("thead"),pHeader=document.createElement("tr");
+      for(const name of ["Recipient","Package","Bottles","Size L × W × H (in)","Weight (lb)"]){
+        const th=document.createElement("th");th.textContent=name;th.className="border border-stone-600 p-2 text-left";pHeader.appendChild(th);
+      }
+      pHead.appendChild(pHeader);packageTable.appendChild(pHead);
+      const pBody=document.createElement("tbody");
+      for(const p of s.packages){
+        const row=document.createElement("tr");
+        for(const value of [p.name,p.packageNumber+" of "+p.packageCount,String(p.bottles),p.length+" × "+p.width+" × "+p.height,p.weightLb.toFixed(1)]){
+          const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2";row.appendChild(td);
+        }
+        pBody.appendChild(row);
+      }
+      packageTable.appendChild(pBody);dialog.appendChild(packageTable);
       const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
-      for(const [label,fn] of [["Download CSV",manifest021Export],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
+      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
         const b=document.createElement("button");b.type="button";b.textContent=label;b.className="border border-amber-500 rounded-lg px-4 py-2 text-xs";b.addEventListener("click",fn);buttons.appendChild(b);}
       dialog.appendChild(buttons);dialog.addEventListener("close",()=>dialog.remove());
       document.body.appendChild(dialog);dialog.showModal();
