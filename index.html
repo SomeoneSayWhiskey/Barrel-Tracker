@@ -5004,7 +5004,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       for(const e of supplies.entries){const tr=document.createElement("tr");for(const value of [e.name,e.quantity,e.notes]){const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top whitespace-normal break-words";td.style.overflowWrap="anywhere";tr.appendChild(td);}supplyBody.appendChild(tr);}
       supplyTable.appendChild(supplyBody);dialog.appendChild(supplyTable);
       const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
-      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Download Supply List CSV (021-06)",supplies021Export],["Print Supply List / PDF",supplies021Print],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
+      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Download Supply List CSV (021-06)",supplies021Export],["Print Supply List / PDF",supplies021Print],["Print / Save Shipping Manifest PDF",manifest021Print],["Close",()=>dialog.close()]]){
         const b=document.createElement("button");b.type="button";b.textContent=label;b.className="border border-amber-500 rounded-lg px-4 py-2 text-xs";b.addEventListener("click",fn);buttons.appendChild(b);}
       dialog.appendChild(buttons);dialog.addEventListener("close",()=>dialog.remove());
       document.body.appendChild(dialog);dialog.showModal();
