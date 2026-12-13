@@ -667,9 +667,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </fieldset>
           </div>
           <button type="button" data-action="preview-fulfillment-manifest-021" class="px-4 py-2 rounded-xl border border-emerald-500 text-emerald-300 text-xs">Shipping Manifest (021-03 Preview)</button>
-          <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
-            Export Shipping Manifest CSV
-          </button>
         </div>
 
         <label class="block text-xs text-stone-300">Search reference, member, or email<input id="oot-reference-search" type="search" placeholder="Name, email, or SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
@@ -4993,30 +4990,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.body.appendChild(dialog);dialog.showModal();
     }
 
-    function exportCSVManifest() {
-      const b = getActiveBarrel();
-      const orders = opsOrders();
-      if (!orders.length) {
-        showToast("No OOT orders to export.", "warning");
-        return;
-      }
-      const headers = ["Order Reference", "Barrel", "Payment & Shipping Coordinator", "Paid Status", "Shipment Status", "FB Name", "Email", "Phone", "Ship Name", "Street", "Unit", "City", "State", "ZIP", "Bottles", "Method", "Platform", "Prior Picks", "Current Unit Price", "Current Subtotal", "Prior Pick Pricing", "Prior Pick Subtotal", "Shipping", "Order Total"];
-      const rows = orders.map(o => [
-        o.orderReference, o.barrelCode, coordinatorName(o), o.paidStatus, o.method !== "Ship" && o.shipmentStatus === "Shipped" ? "Delivered" : o.shipmentStatus, o.fbName, o.email, o.phone,
-        `${o.shipFirst} ${o.shipLast}`, o.street, o.unit, o.city, o.state, o.zip,
-        o.qty, o.method, o.platform, o.priorPicksList, savedMoney(o.currentBottleUnitPrice), savedMoney(savedPricing(o).current), savedPricing(o).lines, savedMoney(savedPricing(o).prior), savedMoney(o.shippingTotal), savedMoney(o.orderTotal)
-      ].map(v => sanitizeCSVCell(v)).join(","));
-
-      const csv = [headers.join(","), ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ssw_oot_manifest_all_drops_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
     // -------------------------------------------------------------------------
     // OOT MEMBER PURCHASE HISTORY & CROSS-DROP REPORTING
     // -------------------------------------------------------------------------
@@ -7751,9 +7724,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "preview-fulfillment-manifest-021":
             void previewFulfillmentManifest021(btn);
-            break;
-          case "export-oot-manifest":
-            exportCSVManifest();
             break;
           case "toggle-oot-shipment":
             toggleOOTShipmentStatus(btn.dataset.orderId, btn);
