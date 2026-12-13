@@ -4795,7 +4795,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           packages.push({
             ...recipient,
             packageNumber:index,packageCount:totalPackages,bottles,
-            weightLb:3.5*bottles+0.5,
+            weightLb:Math.ceil(3.5*bottles+0.5),
             ...dimensions
           });
           remaining-=bottles;
@@ -4808,7 +4808,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const headers=["First Name","Last Name","Street Address","Suite","City","State","Zip","Email","Phone Number","Weight","Width","Length","Height"];
       return [headers.map(sanitizeCSVCell).join(","),...manifest021Snapshot.packages.map(p=>[
         p.firstName,p.lastName,p.street,p.unit,p.city,p.state,p.zip,p.email,p.phone,
-        p.weightLb.toFixed(1),p.width,p.length,p.height
+        p.weightLb.toFixed(0),p.width,p.length,p.height
       ].map(sanitizeCSVCell).join(","))].join("\r\n");
     }
     function manifest021LabelsExport(){
@@ -4923,7 +4923,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const pBody=document.createElement("tbody");
       for(const p of s.packages){
         const row=document.createElement("tr");
-        for(const value of [p.name,p.packageNumber+" of "+p.packageCount,String(p.bottles),p.length+" × "+p.width+" × "+p.height,p.weightLb.toFixed(1)]){
+        for(const value of [p.name,p.packageNumber+" of "+p.packageCount,String(p.bottles),p.length+" × "+p.width+" × "+p.height,p.weightLb.toFixed(0)]){
           const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2";row.appendChild(td);
         }
         pBody.appendChild(row);
