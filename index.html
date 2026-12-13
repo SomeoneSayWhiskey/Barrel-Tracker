@@ -4763,7 +4763,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             (primary?.fb_full_name||"Unknown member"),
             street:String(d.street||""),unit:String(d.unit||""),city:String(d.city||""),state:String(d.state||""),zip:String(d.zip||""),
             email:String(primary?.email||""),phone:String(primary?.phone||""),
-            references:g.orders.map(o=>o.ref).join(", "),details:details.join("; "),
+            references:[...new Set(g.orders.map(o=>o.ref))].join(", "),details:details.join("; "),
             handoff:g.orders.map(o=>o.handoff).filter(Boolean).join("; ")};
         });
         rows.sort((a,b)=>(a.method==="Ship"?0:1)-(b.method==="Ship"?0:1)||b.count-a.count||a.name.localeCompare(b.name));
