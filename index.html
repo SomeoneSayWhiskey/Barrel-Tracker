@@ -4950,6 +4950,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const head=document.createElement("h2");head.textContent="Feature 021 — Shipping Manifest (Preview)";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
       const summary=document.createElement("p");summary.className="text-xs mb-3";summary.textContent=
         s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Paid/Pending or Paid/Held only; Ship and Mule/Proxy. No fulfillment changes.";dialog.appendChild(summary);
+      const blockedCount=s.blocked.reduce((n,b)=>n+b.count,0);
+      const check=document.createElement("p");check.className=blockedCount?"text-xs mb-3 text-amber-300 border border-amber-600 rounded p-2":"text-xs mb-3 text-emerald-300";
+      check.setAttribute("role","status");
+      check.textContent=blockedCount?"Fulfillment check: "+s.blocked.length+" eligible order line(s) blocked ("+blockedCount+" bottle(s)) and excluded. "+s.issues.join("; "):"Fulfillment check: no eligible orders blocked.";
+      dialog.appendChild(check);
       const table=document.createElement("table");table.className="w-full text-xs border-collapse mb-4";
       const headers=["Method","Recipient / Destination","Bottles","Bottle details"];
       const tr=document.createElement("tr");
