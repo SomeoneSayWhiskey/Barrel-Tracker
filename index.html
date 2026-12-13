@@ -666,7 +666,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <p id="sandbox-order-message" class="text-xs" role="status" aria-live="polite"></p>
             </fieldset>
           </div>
-          <button type="button" data-action="validate-fulfillment-rev01" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">Validate Fulfillment (Rev01)</button>
           <button type="button" data-action="preview-fulfillment-manifest-021" class="px-4 py-2 rounded-xl border border-emerald-500 text-emerald-300 text-xs">Shipping Manifest (021-03 Preview)</button>
           <button type="button" data-action="export-oot-manifest" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs cursor-pointer shrink-0">
             Export Shipping Manifest CSV
@@ -4699,22 +4698,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const rows=[...groups.values()].sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key));
       return {rows,issues,blocked,eligible:seen.size,ship:rows.filter(g=>g.method==="Ship").reduce((n,g)=>n+g.count,0),mule:rows.filter(g=>g.method==="Mule/Proxy").reduce((n,g)=>n+g.count,0)};
     }
-    async function validateFulfillmentRev01(button){
-      if(userRole!=="admin"||!supabaseSession)return;
-      const sessionId=supabaseSession.user.id;button.disabled=true;
-      try{
-        async function read(table,columns,filter){const rows=[];for(let offset=0;;offset+=200){let q=supabaseClient.from(table).select(columns).order(table==="oot_consolidated_shipment_orders"?"order_id":"id").range(offset,offset+199);if(filter)q=filter(q);const {data,error}=await q;if(error)throw error;rows.push(...data);if(data.length<200)return rows;}}
-        const orders=await read("oot_requests","id,order_reference,barrel_id,bottles_requested,paid_status,shipment_status,fulfillment_method,email,fb_full_name,handoff_notes",q=>q.eq("paid_status","Paid").in("shipment_status",["Pending","Held"]).in("fulfillment_method",["Ship","Mule/Proxy"]));
-        const prior=await read("oot_request_prior_picks","id,oot_request_id,prior_pick_id,quantity");
-        const links=await read("oot_consolidated_shipment_orders","order_id,shipment_id",q=>q); // link table uses order_id ordering below
-        const shipments=await read("oot_consolidated_shipments","id,member_user_id,destination,confirmed_at,closed_at");
-        if(userRole!=="admin"||supabaseSession?.user?.id!==sessionId)return;
-        const result=buildFulfillmentSnapshot(orders,prior,links,shipments);
-        alert(["Feature 021 Rev01 — validation only",`Eligible orders: ${result.eligible}`,`Shipping bottles: ${result.ship}`,`Mule/Proxy bottles: ${result.mule}`,`Blocked bottles: ${result.blocked.reduce((n,g)=>n+g.count,0)}`,...result.rows.map(g=>`${g.method}: ${g.count} bottles — ${g.orders.map(o=>o.ref).join(", ")}`),...result.issues].join("\n"));
-      }catch(e){showToast("Fulfillment validation failed: "+e.message,"warning");}finally{button.disabled=false;}
-    }
-
-
     // Feature 021-03 — read-only recipient manifest. All output is derived from
     // the same approved Rev01 eligibility/consolidation snapshot.
     let manifest021Snapshot = null;
@@ -4950,11 +4933,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       const head=document.createElement("h2");head.textContent="Feature 021 — Shipping Manifest (Preview)";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
       const summary=document.createElement("p");summary.className="text-xs mb-3";summary.textContent=
         s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Paid/Pending or Paid/Held only; Ship and Mule/Proxy. No fulfillment changes.";dialog.appendChild(summary);
-      const blockedCount=s.blocked.reduce((n,b)=>n+b.count,0);
-      const check=document.createElement("p");check.className=blockedCount?"text-xs mb-3 text-amber-300 border border-amber-600 rounded p-2":"text-xs mb-3 text-emerald-300";
-      check.setAttribute("role","status");
-      check.textContent=blockedCount?"Fulfillment check: "+s.blocked.length+" eligible order line(s) blocked ("+blockedCount+" bottle(s)) and excluded. "+s.issues.join("; "):"Fulfillment check: no eligible orders blocked.";
-      dialog.appendChild(check);
       const table=document.createElement("table");table.className="w-full text-xs border-collapse mb-4";
       const headers=["Method","Recipient / Destination","Bottles","Bottle details"];
       const tr=document.createElement("tr");
@@ -7770,9 +7748,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "oot-sandbox-023-provision":
             void performOOTSandbox023Action("provision", btn);
-            break;
-          case "validate-fulfillment-rev01":
-            void validateFulfillmentRev01(btn);
             break;
           case "preview-fulfillment-manifest-021":
             void previewFulfillmentManifest021(btn);
