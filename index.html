@@ -4822,6 +4822,57 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
+    // Feature 021-06: packaging supply list uses the exact shipping package snapshot.
+    // Peanut/tape estimates are explicitly non-quantified because measured consumption
+    // and bag/roll sizes have not been approved.
+    function supplies021Data(){
+      if(!manifest021Snapshot)throw Error("No supply snapshot");
+      const packages=manifest021Snapshot.packages;
+      const bottles=packages.reduce((n,p)=>n+p.bottles,0);
+      const counts=new Map();
+      for(const p of packages){
+        const key=p.bottles+"-bottle box ("+p.length+" x "+p.width+" x "+p.height+" in)";
+        counts.set(key,(counts.get(key)||0)+1);
+      }
+      const entries=[...counts].map(([name,quantity])=>({name,quantity:String(quantity),notes:"Exterior dimensions; one box per label row"}));
+      if(bottles){
+        entries.push({name:"Bubble wrap",quantity:String(bottles*4)+" linear feet",notes:"4 feet per shipped bottle"});
+        entries.push({name:"Bubble wrap rolls",quantity:String(Math.ceil(bottles/20))+" roll(s)",notes:"Conservative planning: approximately 1 roll per 20 bottles; assumed 100-ft roll, verify stock"});
+      }
+      if(packages.length){
+        entries.push({name:"Packing peanuts",quantity:"Check stock",notes:"Layer on bottom, place wrapped bottles, fill remaining voids. One large bag historically lasts 3–4 typical drops; bag size unknown."});
+        entries.push({name:"Packing tape",quantity:"Check stock",notes:"Typical 25–30-package drop uses about 1–2 rolls. Keep 2 rolls available for a typical drop; adapt to actual volume."});
+      }
+      return {entries,packages:packages.length,bottles};
+    }
+    function supplies021Csv(){
+      const x=supplies021Data();
+      return [["Supply","Quantity / guidance","Notes"].map(sanitizeCSVCell).join(","),...x.entries.map(e=>[e.name,e.quantity,e.notes].map(sanitizeCSVCell).join(","))].join("\r\n");
+    }
+    function supplies021Export(){
+      if(!manifest021Snapshot)return;
+      const file=new Blob(["\uFEFF"+supplies021Csv()],{type:"text/csv;charset=utf-8"});
+      const url=URL.createObjectURL(file);
+      const a=document.createElement("a");a.href=url;
+      a.download="ssw_packaging_supplies_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function supplies021Print(){
+      const x=supplies021Data(), esc=escapeHTML;
+      const items=x.entries.map(e=>"<tr><td>"+esc(e.name)+"</td><td>"+esc(e.quantity)+"</td><td>"+esc(e.notes)+"</td></tr>").join("");
+      const html='<!doctype html><html><head><meta charset="utf-8"><title>SSW Packaging Supply List</title>'+
+        '<style>@page{size:letter portrait;margin:0.6in}body{font:11pt Arial,sans-serif;color:#111}h1{font-size:18pt}'+
+        'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px;text-align:left;vertical-align:top}th{background:#eee}tr{break-inside:avoid}'+
+        'p{font-size:10pt}</style></head><body><h1>Someone Say Whiskey — Packaging Supply List</h1>'+
+        '<p>Snapshot: '+esc(manifest021Snapshot.generated)+' | '+x.packages+' shipping packages | '+x.bottles+' shipping bottles</p>'+
+        '<p>Based on approved six-bottle maximum and existing shipping cartons. Mule/Proxy excluded. Peanut and tape stock guidance is estimated.</p>'+
+        '<table><thead><tr><th>Supply</th><th>Quantity / guidance</th><th>Notes</th></tr></thead><tbody>'+items+'</tbody></table></body></html>';
+      const w=window.open("","_blank");
+      if(!w){showToast("Allow popups to print or save the supply list as PDF.","warning");return;}
+      w.document.open();w.document.write(html);w.document.close();
+      w.addEventListener("load",()=>{w.focus();w.print();},{once:true});
+    }
     function manifest021Csv(){
       if(!manifest021Snapshot)throw Error("No manifest snapshot");
       const columns=["Method","Recipient","Street","Suite","City","State","ZIP","Email","Phone","Bottles","Order References","Bottle Details","Handoff Notes"];
@@ -4929,8 +4980,21 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         pBody.appendChild(row);
       }
       packageTable.appendChild(pBody);dialog.appendChild(packageTable);
+      const supplies=supplies021Data();
+      const supplyTitle=document.createElement("h3");supplyTitle.className="font-bold mb-2 text-amber-200";
+      supplyTitle.textContent="Packaging Supply List — 021-06";dialog.appendChild(supplyTitle);
+      const supplyInfo=document.createElement("p");supplyInfo.className="text-xs mb-2";
+      supplyInfo.textContent=supplies.packages+" shipping boxes / "+supplies.bottles+" shipping bottles. Peanut and tape estimates are stock guidance, not precise consumption.";
+      dialog.appendChild(supplyInfo);
+      const supplyTable=document.createElement("table");supplyTable.className="w-full text-xs border-collapse mb-4";
+      const supplyHeader=document.createElement("tr");
+      for(const title of ["Supply","Quantity / guidance","Notes"]){const th=document.createElement("th");th.textContent=title;th.className="border border-stone-600 p-2 text-left";supplyHeader.appendChild(th);}
+      const supplyHead=document.createElement("thead");supplyHead.appendChild(supplyHeader);supplyTable.appendChild(supplyHead);
+      const supplyBody=document.createElement("tbody");
+      for(const e of supplies.entries){const tr=document.createElement("tr");for(const value of [e.name,e.quantity,e.notes]){const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top";tr.appendChild(td);}supplyBody.appendChild(tr);}
+      supplyTable.appendChild(supplyBody);dialog.appendChild(supplyTable);
       const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
-      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
+      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Download Supply List CSV (021-06)",supplies021Export],["Print Supply List / PDF",supplies021Print],["Print / Save PDF",manifest021Print],["Close",()=>dialog.close()]]){
         const b=document.createElement("button");b.type="button";b.textContent=label;b.className="border border-amber-500 rounded-lg px-4 py-2 text-xs";b.addEventListener("click",fn);buttons.appendChild(b);}
       dialog.appendChild(buttons);dialog.addEventListener("close",()=>dialog.remove());
       document.body.appendChild(dialog);dialog.showModal();
