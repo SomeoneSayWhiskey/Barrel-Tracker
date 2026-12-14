@@ -2280,6 +2280,11 @@ function setupContextHowto(){
       }
 
       if (barrelsData) {
+        const artworkByBrand=new Map();
+        if(userRole==="admin"){
+          const {data,error}=await supabaseClient.from("distilleries").select("id,logo_path").not("logo_path","is",null);
+          if(!error)(data||[]).forEach(d=>artworkByBrand.set(d.id,d.logo_path));
+        }
         const barrelIds = barrelsData.map(b => b.id);
         let splitsByBarrel = {};
         let splitRecordsByBarrel = {};
@@ -2442,7 +2447,7 @@ function setupContextHowto(){
             code: b.code,
             name: b.name,
             distillery: b.distillery,
-            distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
+            brandLogoPath:b.brand_logo_path??artworkByBrand.get(b.distillery_id)??null, distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
 
             product_name:b.product_name||"", proof:b.proof??null, age_statement:b.age_statement||"unknown", age_years:b.age_years??null, age_months:b.age_months??null,
             hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
@@ -2636,7 +2641,7 @@ function setupContextHowto(){
       const artworkPanel = document.getElementById("admin-barrel-sticker");
       if (artworkPanel) {
         const artwork = stickerMarkup(b);
-        artworkPanel.innerHTML = `<div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Tater Sticker</div>${artwork || '<p class="text-xs text-stone-400 mt-2">No artwork uploaded</p>'}<button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${escapeHTML(b.id)}" class="block mx-auto mt-2 px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-xs cursor-pointer">${artwork ? 'Manage Tater Sticker' : 'Upload Tater Sticker'}</button>`;
+        artworkPanel.innerHTML = `<div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Release Artwork</div>${artwork || '<p class="text-xs text-stone-400 mt-2">No artwork uploaded</p>'}<button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${escapeHTML(b.id)}" class="block mx-auto mt-2 px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 text-xs cursor-pointer">${b.hasSticker && stickerURL(b.stickerImageUrl) ? 'Manage Tater Sticker' : 'Manage Release Artwork'}</button>`;
       }
       document.getElementById("barrel-meta-pill").textContent = `${b.distillery} • ${barrelDetails(b)} • Host: ${b.primaryRetailer}`;
       document.getElementById("inp-primary-retailer").value = b.primaryRetailer;
@@ -3255,10 +3260,25 @@ function setupContextHowto(){
     function stickerURL(value) {
       try { const u = new URL(value); return u.origin === "https://eaaawoedrgtwplpsqmtr.supabase.co" && u.pathname.startsWith("/storage/v1/object/public/tater-stickers/") ? u.href : ""; } catch { return ""; }
     }
-    function stickerMarkup(b) {
-      const url = stickerURL(b.stickerImageUrl);
-      return url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img src="${escapeHTML(url)}" alt="Tater sticker artwork (open full size)" class="max-h-32 max-w-full rounded-lg border border-oak-700" loading="lazy"></a>` : "";
+    function releaseArtworkChoices(b) {
+      const choices=[];
+      const sticker=b.hasSticker?stickerURL(b.stickerImageUrl):"";
+      if(sticker)choices.push({url:sticker,label:"Tater sticker"});
+      const path=b.brandLogoPath;
+      if(typeof path==="string"&&/^[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp)$/.test(path))choices.push({url:supabaseClient.storage.from("brand-logos").getPublicUrl(path).data.publicUrl,label:"Brand logo"});
+      choices.push({url:supabaseClient.storage.from("ssw-branding").getPublicUrl("ssw-logo.png").data.publicUrl,label:"Someone Say Whiskey logo"});
+      return choices;
     }
+    function stickerMarkup(b) {
+      const choices=releaseArtworkChoices(b),first=choices[0];
+      return `<a href="${escapeHTML(first.url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img data-release-artwork="${escapeHTML(JSON.stringify(choices))}" src="${escapeHTML(first.url)}" alt="${escapeHTML(first.label)}" class="max-h-32 max-w-full object-contain rounded-lg border border-oak-700" loading="lazy"></a>`;
+    }
+    document.addEventListener("error",e=>{
+      const img=e.target;if(!(img instanceof HTMLImageElement)||!img.dataset.releaseArtwork)return;
+      const choices=JSON.parse(img.dataset.releaseArtwork),next=Number(img.dataset.artworkIndex||0)+1;
+      if(next>=choices.length){img.closest("a").hidden=true;return;}
+      img.dataset.artworkIndex=String(next);img.alt=choices[next].label;img.closest("a").href=choices[next].url;img.src=choices[next].url;
+    },true);
     const stickerSelections = new Map();
     function stickerFileError(file) {
       return !file || !["image/png","image/jpeg","image/webp"].includes(file.type) || !file.size || file.size>5242880 ? "Choose a PNG, JPEG or WebP up to 5 MB." : "";
