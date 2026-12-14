@@ -629,10 +629,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex flex-wrap gap-1.5">
             <button type="button" data-action="filter-barrels" data-filter="all" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-oak-950 cursor-pointer">All</button>
-            <button type="button" data-action="filter-barrels" data-filter="active" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Active</button>
+            <button type="button" data-action="filter-barrels" data-filter="picked" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Picked</button>
             <button type="button" data-action="filter-barrels" data-filter="upcoming" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Upcoming</button>
+            <button type="button" data-action="filter-barrels" data-filter="active" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Active</button>
             <button type="button" data-action="filter-barrels" data-filter="completed" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Completed</button>
             <button type="button" data-action="filter-barrels" data-filter="archived" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Archived</button>
+            <button type="button" data-action="filter-barrels" data-filter="cancelled" class="barrel-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-oak-900 text-stone-300 border border-oak-700 cursor-pointer">Cancelled</button>
           </div>
           <input id="all-barrels-search" type="text" placeholder="Search code, pick name, distillery, store..."
             class="bg-oak-950 border border-oak-700 rounded-xl px-3 py-1.5 text-xs text-stone-100 w-full sm:w-64">
@@ -1086,81 +1088,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
   <div id="new-barrel-modal" class="overflow-y-auto hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-card rounded-2xl max-w-3xl max-h-[90vh] overflow-y-auto w-full p-6 space-y-4 border border-amber-500/30">
       <div class="flex items-center justify-between border-b border-oak-700 pb-3">
-        <h3 class="font-display font-bold text-base text-amber-400">Create New Single Barrel Release</h3>
+        <h3 class="font-display font-bold text-base text-amber-400">Create New Barrel Pick</h3>
         <button type="button" data-action="close-new-barrel-modal" class="text-stone-400 hover:text-white cursor-pointer">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <form id="new-barrel-form" class="space-y-3 text-xs">
-<fieldset class="space-y-2 border border-oak-700 rounded-xl p-3"><legend class="text-amber-400 font-bold">Release information (member-facing)</legend><label class="block text-stone-400" for="nb-tasting-notes">Tasting Notes (optional)</label><textarea id="nb-tasting-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea><label class="block text-stone-400" for="nb-other-notes">Other Notes (optional)</label><textarea id="nb-other-notes" maxlength="5000" rows="4" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3 text-stone-100"></textarea></fieldset>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-stone-400 mb-1">SSW Barrel Code (automatic)</label>
-            <input id="nb-code" type="text" readonly placeholder="Assigned on save" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 font-mono">
-          </div>
-          <div>
-            <label class="block text-stone-400 mb-1">Primary Host Store *</label>
-            <select id="nb-retailer" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-              <option value="G&G">G&amp;G</option>
-              <option value="Liberty">Liberty</option>
-              <option value="Bethany">Bethany</option>
-              <option value="Apollo">Apollo</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-stone-400 mb-1">Single Barrel Pick Name *</label>
-          <input id="nb-name" type="text" required placeholder="e.g. Russell's Reserve Private Barrel" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-stone-400 mb-1">Producer / Distillery *</label>
-            <input id="nb-distillery" type="text" list="nb-distillery-list" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><datalist id="nb-distillery-list"></datalist><div id="nb-directory-fields" class="space-y-2 mt-2"><p id="nb-distributor-summary" class="text-xs text-stone-400"></p><div id="nb-new-distillery-fields" class="hidden"><label>New distillery abbreviation<input id="nb-distillery-abbreviation" minlength="2" maxlength="5" pattern="[A-Za-z0-9]{2,5}" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label></div><div id="nb-distributor-fields" class="hidden"><label>Distributor<select id="nb-distributor" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></select></label><div id="nb-new-distributor-fields" class="hidden space-y-2"><label>Distributor name<input id="nb-new-distributor-name" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label><label>Distributor abbreviation<input id="nb-new-distributor-abbreviation" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label></div></div></div><label class="block text-stone-400 mt-2 mb-1">Original Distillery Barrel Number (optional)</label><input id="nb-original-number" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-          </div>
-          <div>
-            <label class="block text-stone-400">Product Name<input id="nb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="nb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="nb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="nb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="nb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="nb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="block text-stone-400 mb-1">Drop Date</label>
-            <input id="nb-date" type="date" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-          </div>
-          <div>
-            <label class="block text-stone-400 mb-1">Retailer Yield (Btls)</label>
-            <input id="nb-btls" type="number" min="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div>
-          <div>
-            <label class="block text-stone-400 mb-1">Retail Price ($)</label>
-            <input id="nb-price" type="number" step="0.01" min="0" value="79.99" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div><div class="space-y-1"><label class="block text-xs text-stone-400">Max bottles per member<input id="nb-limit" type="number" min="1" step="1" required value="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="flex items-center gap-2 text-xs text-stone-300"><input id="nb-unlimited" type="checkbox"> No Limit</label><p class="text-xs text-stone-400">Subject to available sellable inventory.</p></div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-stone-400 mb-1">OOT Form Opens (Optional)</label>
-            <input id="nb-oot-open" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-          </div>
-          <div>
-            <label class="block text-stone-400 mb-1">OOT Form Closes (Optional)</label>
-            <input id="nb-oot-close" type="datetime-local" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-          </div>
-        </div>
-        <p class="text-xs text-stone-400">Upcoming releases may have unknown dates (TBD). Activate after retailer receipt and confirmed release schedule using Edit All.</p><label>Barrel Status<select id="nb-status" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option></select></label><div class="grid grid-cols-2 gap-3"><label>Producer Yield<input required id="nb-producer" type="number" min="0" step="1" value="150" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Sales Tax %<input required id="nb-tax" type="number" min="0" step="0.01" value="8.25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>First Bottle Shipping<input required id="nb-first" type="number" min="0" step="0.01" value="25" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Additional Bottle Shipping<input required id="nb-additional" type="number" min="0" step="0.01" value="5" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Store Holdback<input required id="nb-store" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Artist Holdback<input required id="nb-artists" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label>Gift Holdback<input required id="nb-gifts" type="number" min="0" step="1" value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Retailer Allocations</legend><label class="block text-sm mb-2">Initial distributor-held bottles<input id="nb-distributor-held" type="number" min="0" step="1" required value="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"></label><p class="text-xs text-stone-400">Upcoming barrels only. These bottles are excluded from retailer allocations until received. Positive quantities are temporarily blocked by the database during development.</p><div id="nb-splits"></div><p id="nb-remaining" aria-live="polite"></p></fieldset><fieldset class="border border-oak-700 rounded-xl p-3"><legend class="text-amber-400">Coordinator Assignments</legend><div id="nb-coordinators"></div></fieldset><fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Tater Sticker</legend>
-<label><input type="checkbox" id="nb-sticker"> Tater sticker available</label>
-<div id="nb-art-zone" tabindex="0" role="group" aria-label="Tater sticker image upload" class="border-2 border-dashed border-oak-700 rounded-xl p-3 space-y-2 focus:outline-none focus:ring-2 focus:ring-amber-400">
-<p class="text-stone-300">Drag and drop an image here, or click here and paste a copied image (Ctrl+V / Cmd+V).</p>
-<label class="block text-stone-300">Browse for image<input type="file" id="nb-art" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs"></label>
-<p id="nb-art-status" role="status" aria-live="polite" class="text-stone-400">No new image selected.</p>
-<button type="button" id="nb-art-clear" class="hidden text-amber-300 underline">Clear selected image</button>
-</div>
-<img id="nb-preview" alt="Sticker preview" class="hidden max-h-32 rounded-lg">
-<label><input type="checkbox" id="nb-remove"> Remove saved artwork</label>
-<p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
-        <div class="pt-2 flex justify-end gap-2">
-          <button type="button" data-action="close-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Create Barrel</button>
-        </div>
-      </form>
+<form id="new-barrel-form" class="space-y-3 text-xs"><label class="block text-stone-400">Pick Date *<input id="nb-date" type="date" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400" for="nb-distillery">Distillery / Brand *</label><input id="nb-distillery" type="text" list="nb-distillery-list" required placeholder="Wild Turkey" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><datalist id="nb-distillery-list"></datalist><div id="nb-directory-fields" class="space-y-2 mt-2"><p id="nb-distributor-summary" class="text-xs text-stone-400"></p><div id="nb-new-distillery-fields" class="hidden"><label>New distillery abbreviation<input id="nb-distillery-abbreviation" minlength="2" maxlength="5" pattern="[A-Za-z0-9]{2,5}" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label></div><div id="nb-distributor-fields" class="hidden"><label>Distributor<select id="nb-distributor" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></select></label><div id="nb-new-distributor-fields" class="hidden space-y-2"><label>Distributor name<input id="nb-new-distributor-name" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label><label>Distributor abbreviation<input id="nb-new-distributor-abbreviation" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label></div></div></div><label class="block text-stone-400">Product Name *<input id="nb-product" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Pick Name *<input id="nb-name" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Original Distillery Barrel Number (optional)<input id="nb-original-number"  class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Tasting Proof (optional)<input id="nb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Estimated Bottles (optional)<input id="nb-estimated" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement *<select id="nb-age-statement" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="nas">Unstated</option><option value="stated">Stated</option></select></label><div id="nb-age-fields" class="hidden grid grid-cols-2 gap-3"><label class="block text-stone-400">Years<input id="nb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Months<input id="nb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label></div><label class="block text-stone-400">Tasting Notes (optional)<textarea id="nb-tasting-notes" rows="3" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></textarea></label><label class="block text-stone-400">Other Notes (optional)<textarea id="nb-other-notes" rows="3" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></textarea></label><label class="block text-stone-400">Pick Team — non-administrator names, one per line (optional)<textarea id="nb-members" rows="3" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></textarea></label><fieldset class="border border-oak-700 rounded-xl p-3 space-y-1"><legend class="text-amber-400">Automatic assignments</legend><p>Status: PICKED · Code assigned on save</p><p>Barrel Coordinator: current administrator</p><p>Tater Sticker Coordinator: Alex Milano</p><p>Provisional host: Bethany</p><p>Actual inventory: 0 bottles</p></fieldset><div class="flex justify-end gap-2"><button type="button" data-action="close-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800">Cancel</button><button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 text-oak-950 font-bold">Create PICKED Barrel</button></div></form>
     </div>
   </div>
 
@@ -1198,7 +1131,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <input id="eb-distillery" type="text" list="eb-distillery-list" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><datalist id="eb-distillery-list"></datalist><label class="block text-stone-400 mt-2 mb-1">Original Distillery Barrel Number (optional)</label><input id="eb-original-number" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
           </div>
           <div>
-            <label class="block text-stone-400">Product Name<input id="eb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="eb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="eb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="unknown">Unknown</option><option value="stated">Stated</option><option value="nas">No Age Statement (NAS)</option></select></label><label class="block text-stone-400">Age — Years<input id="eb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="eb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Legacy Specs (optional)<input id="eb-specs" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-400">Product Name<input id="eb-product" type="text" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Proof<input id="eb-proof" type="number" min="0.000001" max="200" step="any" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age Statement<select id="eb-age-statement" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="nas">Unstated</option><option value="stated">Stated</option></select></label><label class="block text-stone-400">Age — Years<input id="eb-age-years" type="number" min="0" max="2147483647" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label><label class="block text-stone-400">Age — Months<input id="eb-age-months" type="number" min="0" max="11" step="1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
           </div>
           <div>
             <label class="block text-stone-400 mb-1">Release Status</label>
@@ -1297,11 +1230,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 <label><input type="checkbox" id="eb-remove"> Remove saved artwork</label>
 <p class="text-stone-400">PNG, JPEG or WebP, maximum 5 MB. Changes apply when saved.</p></fieldset>
         <div class="pt-3 border-t border-oak-700 flex items-center justify-between gap-2">
-          <div id="eb-delete-zone">
-            <button type="button" data-action="arm-edit-modal-delete" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer">
-              Delete Barrel
-            </button>
-          </div>
+          <div></div>
           <div class="flex items-center gap-2">
             <button type="button" data-action="close-edit-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer">Cancel</button>
             <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold cursor-pointer">Save Changes</button>
@@ -1443,8 +1372,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let ootCorrectedUnpaidIds = null;
 
     let allBarrelsFilter = "all";
-    let armedBarrelDeleteId = null;
-    let armedBarrelDeleteTimer = null;
     let armedOOTDeleteId = null;
     let armedOOTDeleteTimer = null;
 
@@ -1471,7 +1398,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
     function getActiveBarrel() {
       if (!barrelsStore.length) return null;
-      return barrelsStore.find(b => b.id === activeBarrelId) || barrelsStore.find(b => b.status === "active") || barrelsStore[0];
+      const operational = barrelsStore.filter(b => b.status !== "picked");
+      return operational.find(b => b.id === activeBarrelId) || operational.find(b => b.status === "active") || operational[0] || null;
     }
 
     function getPublicDropBarrel() {
@@ -2515,9 +2443,10 @@ function setupContextHowto(){
             name: b.name,
             distillery: b.distillery,
             distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
-            specs: b.specs,
+
             product_name:b.product_name||"", proof:b.proof??null, age_statement:b.age_statement||"unknown", age_years:b.age_years??null, age_months:b.age_months??null,
             hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
+            pickDate: b.pick_date || "", estimatedBottles: b.estimated_bottles ?? null, tastingProof: b.tasting_proof ?? null,
             dropDate: b.drop_date || "",
             status: b.status || "active",
             primaryRetailer: primaryName,
@@ -2682,7 +2611,8 @@ function setupContextHowto(){
       const workspace = document.getElementById("admin-ops-workspace");
       const selector = document.getElementById("barrel-selector");
 
-      if (!barrelsStore.length) {
+      const operational = barrelsStore.filter(b => b.status !== "picked");
+      if (!operational.length) {
         if (emptyBox) emptyBox.classList.remove("hidden");
         if (workspace) workspace.classList.add("hidden");
         if (selector) selector.innerHTML = `<option value="">No barrels in DB</option>`;
@@ -2693,7 +2623,7 @@ function setupContextHowto(){
       if (workspace) workspace.classList.remove("hidden");
 
       if (selector) {
-        selector.innerHTML = barrelsStore.map(b =>
+        selector.innerHTML = operational.map(b =>
           `<option value="${escapeHTML(b.id)}" ${b.id === activeBarrelId ? "selected" : ""}>${escapeHTML(b.name)} (${escapeHTML(b.code)}) [${escapeHTML((b.status || "").toUpperCase())}]</option>`
         ).join("");
       }
@@ -2952,7 +2882,7 @@ function setupContextHowto(){
         code: b.code,
         name: b.name,
         distillery: b.distillery,
-        specs: b.specs,
+
         drop_date: b.dropDate || null,
         primary_retailer_id: rRow.id,
         retail_cost: b.retailCost,
@@ -3103,6 +3033,7 @@ function setupContextHowto(){
     }
 
     function allBarrelInventory(b) {
+      if (b.status === "picked") return {stock:null,total:null,label:"Not received"};
       const stock = Object.fromEntries(RETAILERS.map(r => [r, Number(b.splits?.[r]) || 0]));
       let extra = 0;
       if (b.status === "active") {
@@ -3118,7 +3049,7 @@ function setupContextHowto(){
         for (const r of RETAILERS) stock[r] = Number(pp?.stock?.[r]) || 0;
         extra = Number(pp?.unmappedTotal) || 0;
       } else if (b.status !== "upcoming") {
-        return { stock: null, total: null, label: "Archived" };
+        return { stock: null, total: null, label: b.status === "cancelled" ? "Cancelled" : "Archived" };
       }
       return { stock, total: Object.values(stock).reduce((a,v) => a+v,0)+extra, extra, label: b.status === "upcoming" ? "Planned" : "Available" };
     }
@@ -3171,8 +3102,9 @@ function setupContextHowto(){
       document.getElementById("master-kpi-active").textContent = activeB.map(b=>b.code).join(", ") || "None Active";
       const totalYield = barrelsStore.reduce((s, b) => s + (Number(b.retailerBottles) || 0), 0);
       document.getElementById("master-kpi-yield").textContent = totalYield;
-      const avgTaxed = barrelsStore.length
-        ? barrelsStore.reduce((s, b) => s + computeBarrelMetrics(b).taxedPrice, 0) / barrelsStore.length
+      const priced = barrelsStore.filter(b => !["picked", "cancelled"].includes(b.status));
+      const avgTaxed = priced.length
+        ? priced.reduce((s, b) => s + computeBarrelMetrics(b).taxedPrice, 0) / priced.length
         : 0;
       document.getElementById("master-kpi-avg-price").textContent = `$${avgTaxed.toFixed(2)}`;
 
@@ -3188,19 +3120,16 @@ function setupContextHowto(){
         );
       });
 
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-stone-400">No Single Barrels match your current filter.</td></tr>`;
-        return;
-      }
-
       const statusStyles = {
+        picked: "bg-violet-500/15 text-violet-300 border-violet-500/30",
         active: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
         upcoming: "bg-amber-500/15 text-amber-300 border-amber-500/30",
         completed: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-        archived: "bg-stone-800 text-stone-400 border-stone-600"
+        archived: "bg-stone-800 text-stone-400 border-stone-600",
+        cancelled: "bg-rose-500/15 text-rose-300 border-rose-500/30"
       };
 
-      tbody.innerHTML = filtered.map(b => {
+      const renderRow = b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
         const safeId = escapeHTML(b.id);
@@ -3215,12 +3144,12 @@ function setupContextHowto(){
               <div class="text-[11px] text-stone-400">${escapeHTML(barrelDetails(b))}</div>
             </td>
             <td class="py-3 px-3">
-              <div class="text-stone-200">${escapeHTML(b.dropDate || "TBD")}</div>
-              <div class="text-[11px] text-sky-300">Host: ${escapeHTML(b.primaryRetailer)} (${Number(b.retailerBottles) || 0} btls)</div>
+              <div class="text-stone-200">${escapeHTML(b.status === "picked" ? "Picked: " + (b.pickDate || "—") : b.dropDate || "TBD")}</div>
+              <div class="text-[11px] text-sky-300">Host: ${escapeHTML(b.primaryRetailer)} (${b.status === "picked" ? "provisional" : (Number(b.retailerBottles) || 0) + " btls"})</div>
             </td>
             <td class="py-3 px-3 text-right font-mono">
-              <div class="text-stone-200">$${Number(b.retailCost).toFixed(2)}</div>
-              <div class="text-[10px] text-emerald-400">$${m.taxedPrice.toFixed(2)} w/ tax</div>
+              <div class="text-stone-200">${b.status === "picked" ? "—" : "$"+Number(b.retailCost).toFixed(2)}</div>
+              <div class="text-[10px] text-emerald-400">${b.status === "picked" ? "Not priced" : "$"+m.taxedPrice.toFixed(2)+" w/ tax"}</div>
             </td>
             <td class="py-3 px-3">
               <div class="grid grid-cols-4 gap-1.5 min-w-[230px]">
@@ -3244,18 +3173,17 @@ function setupContextHowto(){
             <td class="py-3 px-3 text-right">
               <div class="inline-flex items-center justify-end gap-1.5">
                 <button type="button" data-action="barrel-more-info" data-barrel-id="${safeId}" class="px-2 py-1 rounded-lg border border-oak-700 text-amber-300">More Info</button>
-                <button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer">
-                  Edit All
-                </button>
-                ${
-                  armedBarrelDeleteId === b.id
-                    ? `<button type="button" data-action="delete-barrel-by-id" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">Confirm</button>`
-                    : `<button type="button" data-action="arm-barrel-delete" data-barrel-id="${safeId}" class="px-2 py-1 rounded-lg bg-oak-900 hover:bg-rose-950/70 border border-oak-700 text-stone-400 hover:text-rose-300 cursor-pointer">Delete</button>`
-                }
+                <button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer">Edit All</button>
               </div>
             </td>
           </tr>
         `;
+      };
+      const order = ["picked", "upcoming", "active", "completed", "archived", "cancelled"];
+      const sections = allBarrelsFilter === "all" ? order : order.filter(status => status === allBarrelsFilter);
+      tbody.innerHTML = sections.map(status => {
+        const rows = filtered.filter(b => b.status === status);
+        return `<tr class="bg-oak-900 border-t-2 border-oak-700"><th scope="rowgroup" colspan="9" class="px-3 py-3 text-left"><span class="inline-block px-3 py-1 rounded-lg border font-bold tracking-wide uppercase ${statusStyles[status]}">${status}</span><span class="ml-3 text-stone-400 font-normal">${rows.length} ${rows.length === 1 ? "barrel" : "barrels"}</span></th></tr>` + (rows.length ? rows.map(renderRow).join("") : `<tr><td colspan="9" class="px-3 py-4 text-stone-400">No ${status} barrels${q ? " match your search" : ""}.</td></tr>`);
       }).join("");
     }
 
@@ -3322,90 +3250,6 @@ function setupContextHowto(){
         showToast(`Prior-pick inventory sync failed: ${error.message}`, "warning");
         return false;
       }
-    }
-
-    function armBarrelDelete(barrelId) {
-      armedBarrelDeleteId = barrelId;
-      if (armedBarrelDeleteTimer) clearTimeout(armedBarrelDeleteTimer);
-      armedBarrelDeleteTimer = setTimeout(() => {
-        armedBarrelDeleteId = null;
-        renderAllBarrelsReport();
-      }, 5000);
-      renderAllBarrelsReport();
-    }
-
-    function armEditModalDelete() {
-      const barrelId = document.getElementById("eb-id").value;
-      const zone = document.getElementById("eb-delete-zone");
-      if (!zone) return;
-      zone.replaceChildren();
-
-      const wrapper = document.createElement("div");
-      wrapper.className = "inline-flex items-center gap-2";
-
-      const confirmBtn = document.createElement("button");
-      confirmBtn.type = "button";
-      confirmBtn.dataset.action = "delete-barrel-by-id";
-      confirmBtn.dataset.barrelId = barrelId;
-      confirmBtn.className = "px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer";
-      confirmBtn.textContent = "Yes, Permanently Delete";
-
-      const keepBtn = document.createElement("button");
-      keepBtn.type = "button";
-      keepBtn.dataset.action = "reset-edit-modal-delete";
-      keepBtn.className = "px-3 py-2 rounded-xl bg-oak-800 text-stone-300 cursor-pointer";
-      keepBtn.textContent = "Keep";
-
-      wrapper.append(confirmBtn, keepBtn);
-      zone.appendChild(wrapper);
-    }
-
-    function resetEditModalDeleteZone() {
-      const zone = document.getElementById("eb-delete-zone");
-      if (!zone) return;
-      zone.replaceChildren();
-
-      const deleteBtn = document.createElement("button");
-      deleteBtn.type = "button";
-      deleteBtn.dataset.action = "arm-edit-modal-delete";
-      deleteBtn.className = "px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer";
-      deleteBtn.textContent = "Delete Barrel";
-
-      zone.appendChild(deleteBtn);
-    }
-
-    function resetEditModalDeleteZone() {
-      const zone = document.getElementById("eb-delete-zone");
-      if (!zone) return;
-      zone.innerHTML = `
-        <button type="button" data-action="arm-edit-modal-delete" class="px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-300 font-semibold cursor-pointer">
-          Delete Barrel
-        </button>
-      `;
-    }
-
-    async function deleteBarrelById(barrelId) {
-      const target = barrelsStore.find(b => b.id === barrelId);
-      if (!target) return;
-
-      if (supabaseClient && supabaseSession && /^[0-9a-f-]{36}$/i.test(barrelId)) {
-        const { error } = await supabaseClient.from("barrels").delete().eq("id", barrelId);
-        if (error) {
-          showToast(`Delete failed: ${error.message}`, "warning");
-          return;
-        }
-      }
-
-      barrelsStore = barrelsStore.filter(b => b.id !== barrelId);
-      if (activeBarrelId === barrelId) {
-        activeBarrelId = barrelsStore[0]?.id || null;
-      }
-      armedBarrelDeleteId = null;
-      closeEditBarrelModal();
-      await syncAllFromSupabase({ preserveView: true });
-      renderAllBarrelsReport();
-      loadBarrelIntoUI();
-      showToast(`Deleted barrel ${target.name} (${target.code}).`, "info");
     }
 
     function stickerURL(value) {
@@ -3508,18 +3352,22 @@ function setupContextHowto(){
       }
       return {has_sticker:hasSticker,sticker_image_url:url};
     }
+    function refreshEditAge(){
+      const el=k=>document.getElementById("eb-"+k), stated=el("age-statement").value==="stated";
+      for(const k of ["age-years","age-months"]){el(k).closest("label").classList.toggle("hidden",!stated);el(k).disabled=!stated;if(!stated)el(k).value="";}
+    }
     function structuredBarrelFields(prefix) {
       const val=k=>document.getElementById(prefix+"-"+k).value.trim();
       const num=k=>val(k)===""?null:Number(val(k));
       const age_statement=val("age-statement"), age_years=num("age-years"), age_months=num("age-months"), proof=num("proof");
       if(proof!==null&&(!Number.isFinite(proof)||proof<=0||proof>200)) throw new Error("Proof must be greater than 0 and no more than 200.");
-      if(age_statement==="stated" ? ((age_years===null&&age_months===null)||(age_years!==null&&(!Number.isInteger(age_years)||age_years<0||age_years>2147483647))||(age_months!==null&&(!Number.isInteger(age_months)||age_months<0||age_months>11))) : (age_years!==null||age_months!==null)) throw new Error("Enter a valid stated age, or clear years and months for Unknown/NAS.");
+      if(!["nas","stated"].includes(age_statement)) throw new Error("Select Stated or Unstated.");
+      if(age_statement==="stated" ? ((age_years===null&&age_months===null)||(age_years!==null&&(!Number.isInteger(age_years)||age_years<0||age_years>2147483647))||(age_months!==null&&(!Number.isInteger(age_months)||age_months<0||age_months>11))) : (age_years!==null||age_months!==null)) throw new Error("Enter a valid stated age, or clear years and months for Unstated.");
       return {product_name:val("product"),proof,age_statement,age_years,age_months};
     }
     function barrelDetails(b) {
       const age=b.age_statement==="nas"?"NAS":b.age_statement==="stated"?[b.age_years==null?"":`${b.age_years} yr`,b.age_months==null?"":`${b.age_months} mo`].filter(Boolean).join(" "):"";
-      const parts=[b.product_name,age,b.proof==null?"":`${b.proof} proof`].filter(Boolean);
-      if(b.specs && (b.age_statement==="unknown" || b.proof==null)) parts.push(b.specs);
+      const parts=[b.product_name,age,b.status==="picked"?(b.tastingProof==null?"":`${b.tastingProof} tasting proof`):(b.proof==null?"":`${b.proof} proof`)].filter(Boolean);
       return parts.join(" • ") || "Specifications not provided";
     }
     function refreshEditShipping(){
@@ -3552,10 +3400,24 @@ function setupContextHowto(){
         el.classList.toggle("opacity-60", managed);
       });
     }
+    function openPickedEditor(b){
+      if(userRole!=="admin"||!supabaseSession)return;
+      let dialog=document.getElementById("picked-edit-dialog");
+      if(!dialog){dialog=document.createElement("dialog");dialog.id="picked-edit-dialog";dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-2xl max-h-[85vh] overflow-auto";document.body.append(dialog);}
+      const input=(name,label,value,type="text",attrs="")=>`<label class="block text-xs">${label}<input name="${name}" type="${type}" value="${escapeHTML(String(value??""))}" ${attrs} class="w-full bg-oak-950 border border-oak-700 rounded p-2"></label>`;
+      const area=(name,label,value)=>`<label class="block text-xs">${label}<textarea name="${name}" class="w-full bg-oak-950 border border-oak-700 rounded p-2" rows="3">${escapeHTML(value||"")}</textarea></label>`;
+      dialog.innerHTML=`<form class="space-y-3"><div class="flex justify-between"><h2 class="text-lg font-bold text-amber-300">Edit All — ${escapeHTML(b.code)}</h2><button type="button" data-close>Close</button></div><div class="grid grid-cols-4 gap-1 text-center text-xs"><strong class="bg-violet-700 rounded p-2">PICKED</strong><span class="p-2">UPCOMING</span><span class="p-2">ACTIVE</span><span class="p-2">COMPLETED</span></div><p class="text-xs text-stone-400">Save pick information without changing lifecycle status.</p>${input("pick_date","Pick date",b.pickDate,"date","required")}${input("name","Pick name",b.name,"text","required")}${input("product_name","Product name",b.product_name,"text","required")}${input("original_barrel_number","Original barrel number",b.originalBarrelNumber)}<div class="text-sm">Brand: ${escapeHTML(b.distillery)}<br>Distributor: ${escapeHTML(distributorDirectory.find(d=>d.id===b.distributorId)?.name||"Assigned distributor")}</div>${input("tasting_proof","Tasting proof",b.tastingProof,"number",'min="0.01" max="200" step="any"')}${input("estimated_bottles","Estimated bottles",b.estimatedBottles,"number",'min="0" step="1"')}<label class="block text-xs">Age statement<select name="age_statement" class="w-full bg-oak-950 rounded p-2">${[["nas","Unstated"],["stated","Stated"]].map(([v,l])=>`<option value="${v}" ${(b.age_statement==="stated"?"stated":"nas")===v?"selected":""}>${l}</option>`).join("")}</select></label><div data-age class="grid grid-cols-2 gap-2">${input("age_years","Years",b.age_years,"number",'min="0" step="1"')}${input("age_months","Months",b.age_months,"number",'min="0" max="11" step="1"')}</div>${area("tasting_notes","Tasting notes",b.tastingNotes)}${area("other_notes","Other notes",b.otherNotes)}<p class="text-xs">Pick team, directory corrections and coordinator editing are pending integration.</p><button type="submit" class="w-full bg-amber-600 rounded p-2 font-bold">Save Changes</button><button type="button" disabled class="w-full border border-oak-700 rounded p-2 opacity-50">Advance to UPCOMING — pending transition rules</button></form>`;
+      const f=dialog.querySelector("form"), age=f.elements.age_statement;
+      const toggle=()=>{const stated=age.value==="stated";f.querySelector("[data-age]").classList.toggle("hidden",!stated);for(const k of ["age_years","age_months"]){f.elements[k].disabled=!stated;if(!stated)f.elements[k].value="";}};age.onchange=toggle;toggle();
+      dialog.querySelector("[data-close]").onclick=()=>dialog.close();
+      f.onsubmit=async e=>{e.preventDefault();if(editingBarrel||userRole!=="admin"||!supabaseSession)return;const v=Object.fromEntries(new FormData(f));for(const k of ["name","product_name"])if(!v[k].trim()){showToast("Required name missing","warning");return;}for(const k of ["tasting_proof","estimated_bottles","age_years","age_months"])v[k]=v[k]==null||v[k]===""?null:Number(v[k]);if(v.age_statement==="stated"&&v.age_years===null&&v.age_months===null){showToast("Enter stated age","warning");return;}editingBarrel=true;const btn=f.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.from("barrels").update(v).eq("id",b.id).eq("status","picked").select("id").single();if(error)throw error;saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Pick information saved","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
+      dialog.showModal();
+    }
     async function openEditBarrelModal(barrelId) {
       if(editingBarrel){showToast("A barrel save is currently in progress", "warning");return;}
       const b = barrelsStore.find(x => x.id === barrelId);
       if (!b){showToast("Barrel not found in current data. Refresh inventory and try again.", "warning");return;}
+      if(b.status==="picked"){openPickedEditor(b);return;}
       // Feature 015 Rev04: Open the editor synchronously. Directory networking must never gate UI visibility.
       const editDialog = document.getElementById("edit-barrel-modal");
       if (!editDialog){showToast("Edit Barrel form was not found. Reload the page.","warning");return;}
@@ -3571,8 +3433,9 @@ function setupContextHowto(){
       document.getElementById("eb-name").value = b.name;
       document.getElementById("eb-distillery").value = distilleryDirectory.find(d=>d.id===b.distilleryId)?.name||b.distillery;
       document.getElementById("eb-original-number").value=b.originalBarrelNumber||"";
-      document.getElementById("eb-specs").value = b.specs||"";
-      for(const [field,key] of Object.entries({product:"product_name",proof:"proof","age-statement":"age_statement","age-years":"age_years","age-months":"age_months"})) document.getElementById("eb-"+field).value=b[key]??(field==="age-statement"?"unknown":"");
+      for(const [field,key] of Object.entries({product:"product_name",proof:"proof","age-statement":"age_statement","age-years":"age_years","age-months":"age_months"})) document.getElementById("eb-"+field).value=field==="age-statement"?(b[key]==="stated"?"stated":"nas"):(b[key]??"");
+      document.getElementById("eb-age-statement").onchange=refreshEditAge;
+      refreshEditAge();
       document.getElementById("eb-tasting-notes").value=b.tastingNotes||"";
       document.getElementById("eb-other-notes").value=b.otherNotes||"";
       document.getElementById("eb-status").value = b.status;
@@ -3610,7 +3473,6 @@ function setupContextHowto(){
       const {data: savedCutoffs,error: cutoffLoadError}=await supabaseClient.rpc("oot_payment_cutoffs_admin");
       if(cutoffLoadError)throw cutoffLoadError;
       document.getElementById("eb-payment-cutoff-date").value=(savedCutoffs||[]).find(x=>x.barrel_id===b.id)?.cutoff_date||"";
-      resetEditModalDeleteZone();
       document.getElementById('eb-coordinators').innerHTML=COORDINATOR_ROLES.map(r=>{const current=b.coordinators?.[r.key]||'';return `<label class="block text-stone-400">${escapeHTML(r.title)}<select id="eb-role-${r.key}" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-2 text-stone-100"><option value="">Unassigned</option>${[...new Set([...ADMIN_ROSTER,...(current?[current]:[])])].map(n=>`<option value="${escapeHTML(n)}" ${n===current?'selected':''}>${escapeHTML(n)}</option>`).join('')}</select></label>`;}).join('');
       refreshEditShipping();
       document.getElementById('eb-status').onchange=refreshEditShipping;
@@ -3674,7 +3536,6 @@ function setupContextHowto(){
       b.name = document.getElementById("eb-name").value.trim();
       if (!distributorManaged) b.distillery = resolveDistillery(document.getElementById("eb-distillery").value).name;
       b.distilleryId=structured.distillery_id; b.originalBarrelNumber=structured.original_barrel_number;
-      b.specs = document.getElementById("eb-specs").value.trim();
       Object.assign(b,structured);
       b.status = newStatus;
       b.dropDate = document.getElementById("eb-drop-date").value;
@@ -3707,7 +3568,7 @@ function setupContextHowto(){
           code: b.code,
           name: b.name,
           distillery: b.distillery,
-          specs: b.specs,
+
           status: b.status,
           drop_date: b.dropDate || null,
           primary_retailer_id: rRow.id,
@@ -3778,12 +3639,12 @@ function setupContextHowto(){
         showToast("No barrels to export.", "warning");
         return;
       }
-      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Legacy Specs", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis", ...COORDINATOR_ROLES.map(r=>r.title)];
+      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis", ...COORDINATOR_ROLES.map(r=>r.title)];
       const rows = barrelsStore.map(b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
         return [
-          b.code, b.originalBarrelNumber||"", b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.specs, b.status, b.dropDate, b.primaryRetailer,
+          b.code, b.originalBarrelNumber||"", b.name, b.distillery, b.product_name, b.proof??"", b.age_statement, b.age_years??"", b.age_months??"", b.status, b.dropDate, b.primaryRetailer,
           Number(b.retailCost).toFixed(2), m.taxedPrice.toFixed(2), b.retailerBottles,
           ...RETAILERS.map(r => inv.stock?.[r] ?? ""), inv.total ?? "", inv.label, ...COORDINATOR_ROLES.map(r=>b.coordinators?.[r.key]||"")
         ].map(v => sanitizeCSVCell(v)).join(",");
@@ -4156,49 +4017,38 @@ function setupContextHowto(){
       const fresh=needs&&el("distributor").value==="new";el("new-distributor-fields").classList.toggle("hidden",!fresh);
       for(const k of ["name","abbreviation"]){const f=el("new-distributor-"+k);f.disabled=!fresh;f.required=fresh&&["name","abbreviation"].includes(k);}
     }
-    async function openNewBarrelModal() {
-      try { await loadDistilleryDirectory(); } catch(err){showToast(err.message,"warning");return;}
-      refreshRetailerSelects();
-      const newPrimary=document.getElementById("nb-retailer");
-      newPrimary.innerHTML=RETAILERS.filter(retailerActive).map(n=>`<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join("");
-      if (!newPrimary.options.length) {showToast("No active retailer locations are available","warning");return;}
-      const form=document.getElementById("new-barrel-form"); form.reset(); syncBottleLimit("nb"); resetSticker("nb"); document.getElementById("nb-distributor").innerHTML=distributorOptions(null)+'<option value="new">+ Add New Distributor</option>'; refreshNewBarrelDirectory();
-      document.getElementById("nb-splits").innerHTML=RETAILERS.filter(retailerActive).map((r,i)=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r)}<input class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto" type="number" min="0" step="1" required value="0" id="nb-split-${i}"></label>`).join("");
-      document.getElementById("nb-coordinators").innerHTML=COORDINATOR_ROLES.map(r=>`<label class="flex items-center gap-3 my-2">${escapeHTML(r.title)}<select id="nb-role-${r.key}" class="bg-oak-950 border border-oak-700 rounded p-2 ml-auto"><option value="">Unassigned</option>${ADMIN_ROSTER.map(n=>`<option value="${escapeHTML(adminPaymentProfiles[n]?.id||"")}">${escapeHTML(n)}</option>`).join("")}</select></label>`).join("");
-      form.oninput=()=>{updateNewBarrelAllocation();refreshNewShipping();refreshNewBarrelDirectory();}; form.onchange=refreshNewBarrelDirectory; updateNewBarrelAllocation();refreshNewShipping();
-      document.getElementById("new-barrel-modal").classList.remove("hidden");
-      document.getElementById("new-barrel-form").scrollTop = 0; safeRefreshIcons();
+    function refreshPickedAge(){
+      const el=k=>document.getElementById("nb-"+k), stated=el("age-statement").value==="stated";
+      el("age-fields").classList.toggle("hidden",!stated);
+      for(const k of ["age-years","age-months"]){el(k).disabled=!stated;if(!stated)el(k).value="";}
     }
-    function updateNewBarrelAllocation(){
-      const el=k=>document.getElementById("nb-"+k), num=k=>Number(el(k).value); let remaining=num("btls")-num("store")-num("artists")-num("gifts")-num("distributor-held");
-      const activeNames=RETAILERS.filter(retailerActive);
-      activeNames.forEach((r,i)=>{const f=el("split-"+i); f.disabled=r===el("retailer").value; if(!f.disabled) remaining-=Number(f.value);});
-      activeNames.forEach((r,i)=>{if(r===el("retailer").value)el("split-"+i).value=remaining;});
-      el("remaining").textContent="Primary retailer allocation: "+remaining; return remaining;
+    async function openNewBarrelModal(){
+      try{await loadDistilleryDirectory();}catch(err){showToast(err.message,"warning");return;}
+      const form=document.getElementById("new-barrel-form");form.reset();
+      const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+      const part=k=>parts.find(x=>x.type===k).value;
+      document.getElementById("nb-date").value=`${part("year")}-${part("month")}-${part("day")}`;
+      document.getElementById("nb-distributor").innerHTML=distributorOptions(null)+'<option value="new">+ Add New Distributor</option>';
+      form.oninput=()=>{refreshNewBarrelDirectory();refreshPickedAge();};form.onchange=form.oninput;form.oninput();
+      document.getElementById("new-barrel-modal").classList.remove("hidden");form.scrollTop=0;safeRefreshIcons();
     }
     function closeNewBarrelModal(){if(!creatingBarrel)document.getElementById("new-barrel-modal").classList.add("hidden");}
     async function handleCreateNewBarrel(e){
-      e.preventDefault(); if(creatingBarrel)return;
-      const el=k=>document.getElementById("nb-"+k), val=k=>el(k).value.trim(), num=k=>Number(val(k));
+      e.preventDefault();if(creatingBarrel)return;
       if(userRole!=="admin"||!supabaseClient||!supabaseSession){showToast("Administrator login required","warning");return;}
-      if(val("status")==="active"){showToast("Create the barrel as Upcoming, then configure its cutoff and activate it in Edit All.","warning");return;}
-      if(!Number.isSafeInteger(num("distributor-held"))||num("distributor-held")<0||(num("distributor-held")>0&&val("status")!=="upcoming")){showToast("Distributor inventory requires an upcoming barrel and a whole nonnegative quantity","warning");return;}
-      if(updateNewBarrelAllocation()<0||num("producer")<num("btls")){showToast("Check yield and allocations","warning");return;}
-
-      creatingBarrel=true; const btn=e.target.querySelector('button[type="submit"]');btn.disabled=true; let saved=false;
+      const form=e.currentTarget,el=k=>document.getElementById("nb-"+k),val=k=>el(k).value.trim();
+      if(!form.reportValidity())return;
+      creatingBarrel=true;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;let saved=false;
       try{
-        const {data:rows,error:re}=await supabaseClient.from("retailers").select("id,name");if(re)throw re;
-        const primary=rows.find(r=>r.name===val("retailer"));if(!primary)throw new Error("Primary retailer missing");
-        const splits={},coordinators={}; RETAILERS.filter(retailerActive).forEach((r,i)=>{if(r!==primary.name){const row=rows.find(x=>x.name===r);if(!row)throw new Error("Retailer missing: "+r);splits[row.id]=num("split-"+i);}});
-        COORDINATOR_ROLES.forEach(r=>{if(val("role-"+r.key))coordinators[r.key]=val("role-"+r.key);});
-        const structured=structuredBarrelFields("nb");
-        const d=distilleryDirectory.find(x=>x.name.toLowerCase()===val("distillery").toLowerCase()); structured.distillery_id=d?.id||null; structured.original_barrel_number=val("original-number");
-        const directory={distillery_name:val("distillery"),distillery_abbreviation:val("distillery-abbreviation").toUpperCase(),distributor_bottles_initial:num("distributor-held")};
-        if(!d?.distributor_id){if(!val("distributor"))throw new Error("Select a distributor");if(val("distributor")==="new"){directory.new_distributor=Object.fromEntries(["name","abbreviation"].map(k=>[k,val("new-distributor-"+k)]));}else directory.distributor_id=val("distributor");}
-        const p={...structured,tasting_notes:val("tasting-notes"),other_notes:val("other-notes"),max_bottles_per_member:readBottleLimit("nb"),code:"",name:val("name"),distillery:d?.name||val("distillery"),specs:val("specs"),drop_date:val("date")||null,primary_retailer_id:primary.id,status:val("status"),retail_cost:num("price"),tax_rate_pct:num("tax"),shipping_fee_first_bottle:num("first"),shipping_fee_additional_bottle:num("additional"),bottles_per_producer:num("producer"),bottles_per_retailer:num("btls"),holdback_store:num("store"),holdback_artists:num("artists"),holdback_gifts:num("gifts"),oot_window_open:val("oot-open")?new Date(val("oot-open")).toISOString():null,oot_window_close:val("oot-close")?new Date(val("oot-close")).toISOString():null};
-        const art=await stickerPayload("nb"); Object.assign(p,art);
-        const {data:id,error}=await supabaseClient.rpc("create_barrel_with_directory",{p,splits,coordinators,directory});if(error){if(stickerSaveRejected(error))await cleanupSticker(art.sticker_image_url);throw error;}saved=true;
-        document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("Barrel created: "+p.name,"success");
+        const {proof,...structured}=structuredBarrelFields("nb");
+        const d=distilleryDirectory.find(x=>x.name.toLowerCase()===val("distillery").toLowerCase());
+        const directory={distillery_name:val("distillery"),distillery_abbreviation:val("distillery-abbreviation").toUpperCase()};
+        if(!d?.distributor_id){if(!val("distributor"))throw new Error("Select a distributor");if(val("distributor")==="new"){directory.new_distributor={name:val("new-distributor-name"),abbreviation:val("new-distributor-abbreviation").toUpperCase()};if(!directory.new_distributor.name||!directory.new_distributor.abbreviation)throw new Error("Distributor name and abbreviation required");}else directory.distributor_id=val("distributor");}
+        const p={...structured,distillery_id:d?.id||null,name:val("name"),pick_date:val("date"),original_barrel_number:val("original-number"),tasting_proof:proof,estimated_bottles:val("estimated")===""?null:Number(val("estimated")),tasting_notes:val("tasting-notes"),other_notes:val("other-notes")};
+        const members=val("members").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+        if(new Set(members.map(x=>x.toLowerCase())).size!==members.length)throw new Error("Duplicate pick team name");
+        const {error}=await supabaseClient.rpc("create_picked_barrel",{p,directory,members});if(error)throw error;saved=true;
+        document.getElementById("new-barrel-modal").classList.add("hidden");await syncAllFromSupabase({preserveView:true});showToast("PICKED barrel created: "+p.name,"success");
       }catch(err){showToast(saved?"Barrel saved; refresh to view it.":"Create barrel error: "+err.message,"warning");}finally{creatingBarrel=false;btn.disabled=false;}
     }
 
@@ -7259,7 +7109,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if (titleEl) titleEl.textContent = `${store} — Store Allocation & Prior Pick Stock`;
 
       const barrelCards = barrelsStore.length
-        ? barrelsStore.filter(b => b.status !== "completed").map(b => {
+        ? barrelsStore.filter(b => ["upcoming","active"].includes(b.status)).map(b => {
             const split = b.retailerSplitRecords?.[store] || null;
             const allocated = userRole === "retailer" && b.effectiveAllocatedBottles != null
               ? b.effectiveAllocatedBottles
@@ -7409,7 +7259,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       field.disabled=unlimited; field.required=!unlimited;
     }
     function readBottleLimit(prefix){return document.getElementById(prefix+"-unlimited").checked ? null : Number(document.getElementById(prefix+"-limit").value);}
-    for(const prefix of ["nb","eb"]) document.getElementById(prefix+"-unlimited").addEventListener("change",()=>syncBottleLimit(prefix));
+    for(const prefix of ["eb"]) document.getElementById(prefix+"-unlimited").addEventListener("change",()=>syncBottleLimit(prefix));
     function openMemberReleases(){if(extendedPreview())return barrelsStore.filter(b=>["active","upcoming"].includes(b.status));const now=new Date();return barrelsStore.filter(b=>b.status==="active"&&!!b.ootWindowOpen&&!!b.ootWindowClose&&now>=new Date(b.ootWindowOpen)&&now<new Date(b.ootWindowClose));}
     let sharedReleaseStock=new Map(), sharedStockRequest=0;
     function effectiveMemberLimit(b){
@@ -7455,6 +7305,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const b=barrelsStore.find(x=>x.id===id); if(!b|| (edit&&userRole!=="admin"))return;
       const d=document.getElementById("release-info-dialog"), body=document.getElementById("release-info-body");
       document.getElementById("release-info-title").textContent=b.name+" ("+b.code+")";
+      if(b.status==="picked"){if(userRole!=="admin")return;body.innerHTML=`<p>${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))}</p><p>Pick date: ${escapeHTML(b.pickDate||"—")}</p><p>Estimated bottles: ${escapeHTML(String(b.estimatedBottles??"Not entered"))}</p><p>Provisional host: ${escapeHTML(b.primaryRetailer)}</p>${releaseNotesMarkup(b)||""}`;d.showModal();return;}
       body.innerHTML=`<p class="text-stone-300">${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))} • ${escapeHTML(b.status)} • ${escapeHTML(b.primaryRetailer)}</p>`+(edit?`<form id="release-notes-only-form" class="space-y-3"><p class="text-xs text-stone-400">Both fields are member-facing.</p><label class="block">Tasting Notes<textarea id="rn-tasting" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><label class="block">Other Notes<textarea id="rn-other" maxlength="5000" rows="5" class="w-full bg-oak-950 border border-oak-700 rounded p-2"></textarea></label><button type="submit" class="bg-amber-500 text-oak-950 rounded px-4 py-2 font-bold">Save Notes</button></form>`:releaseNotesMarkup(b)||'<p class="text-stone-400">No release notes entered.</p>');
       if(edit){document.getElementById("rn-tasting").value=b.tastingNotes||"";document.getElementById("rn-other").value=b.otherNotes||"";document.getElementById("release-notes-only-form").onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const notes={tasting_notes:document.getElementById("rn-tasting").value.trim(),other_notes:document.getElementById("rn-other").value.trim()};const {data,error}=await supabaseClient.from("barrels").update(notes).eq("id",id).select("id,tasting_notes,other_notes").single();if(error||!data)throw error||new Error("Save not confirmed");b.tastingNotes=data.tasting_notes;b.otherNotes=data.other_notes;d.close();loadBarrelIntoUI();showToast("Release notes saved","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}};}
       d.showModal();
@@ -7952,18 +7803,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           case "close-edit-barrel-modal":
             closeEditBarrelModal();
             break;
-          case "arm-barrel-delete":
-            armBarrelDelete(btn.dataset.barrelId);
-            break;
-          case "delete-barrel-by-id":
-            deleteBarrelById(btn.dataset.barrelId);
-            break;
-          case "arm-edit-modal-delete":
-            armEditModalDelete();
-            break;
-          case "reset-edit-modal-delete":
-            resetEditModalDeleteZone();
-            break;
           case "sandbox-order-open": void sandboxOrderAction("open"); break;
           case "sandbox-order-review": void sandboxOrderAction("review"); break;
           case "sandbox-order-submit": void sandboxOrderAction("submit"); break;
@@ -8073,7 +7912,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
-      for(const prefix of ["nb","eb"]) bindStickerUpload(prefix);
+      bindStickerUpload("eb");
       document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
       document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
     }
