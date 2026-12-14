@@ -182,6 +182,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button id="tab-oot-pull" type="button" data-action="switch-view" data-view="oot-pull" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i><span>OOT Pull Sheet</span>
             </button>
+            <button id="tab-howto" type="button" data-action="switch-view" data-view="howto" class="hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>SSW How-To</span></button>
           </nav>
 
           <button id="retailer-account-open" type="button" class="admin-only hidden bg-oak-900 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Accounts</button>
@@ -956,6 +957,16 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       </div>
     </section>
 
+    <!-- Feature 022 C-4: authenticated documentation framework -->
+    <section id="view-howto" class="hidden space-y-5" aria-labelledby="howto-heading">
+      <div class="glass-card rounded-xl p-5 space-y-3">
+        <h1 id="howto-heading" class="font-display text-2xl text-amber-400">SSW How-To Center</h1>
+        <p class="text-sm text-stone-300">Approved guidance for using the SSW Barrel Tracker.</p>
+        <button id="howto-refresh" type="button" data-action="howto-refresh" class="border border-oak-700 rounded-lg px-3 py-2 text-sm text-amber-400">Refresh documentation</button>
+        <p id="howto-status" role="status" aria-live="polite" class="text-sm text-stone-300"></p>
+        <div id="howto-categories" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
   </main>
 
   <!-- ======================================================================= -->
@@ -1457,7 +1468,69 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // -------------------------------------------------------------------------
     // NAVIGATION & ROLE VISIBILITY
     // -------------------------------------------------------------------------
+    // Feature 022 C-4: no persistent documentation cache; server authorization is authoritative.
+    let howtoEpoch = 0;
+    let howtoAuthorized = false;
+    function howtoEligible() {
+      return !!supabaseClient && !!supabaseSession?.user?.id && ["admin", "retailer"].includes(userRole);
+    }
+    function clearHowto({hideTab = false, message = ""} = {}) {
+      ++howtoEpoch;
+      document.getElementById("howto-categories").replaceChildren();
+      document.getElementById("howto-status").textContent = message;
+      document.getElementById("view-howto").removeAttribute("aria-busy");
+      if (hideTab) {
+        howtoAuthorized = false;
+        document.getElementById("tab-howto").classList.add("hidden");
+      }
+    }
+    async function refreshHowto(loadCatalog = false) {
+      clearHowto({hideTab: true, message: loadCatalog ? "Checking documentation access…" : ""});
+      if (!howtoEligible()) return;
+      const epoch = howtoEpoch, uid = supabaseSession.user.id, token = supabaseSession.access_token, role = userRole;
+      const valid = () => epoch === howtoEpoch && howtoEligible() && uid === supabaseSession.user.id && token === supabaseSession.access_token && role === userRole && (!loadCatalog || currentView === "howto");
+      const status = document.getElementById("howto-status");
+      const section = document.getElementById("view-howto");
+      if (loadCatalog) section.setAttribute("aria-busy", "true");
+      try {
+        const access = await supabaseClient.rpc("howto_get_access");
+        if (!valid()) return;
+        if (access.error || access.data?.[role] !== true) throw new Error("Access unavailable");
+        howtoAuthorized = true;
+        document.getElementById("tab-howto").classList.remove("hidden");
+        if (!loadCatalog) return;
+        const result = await supabaseClient.rpc("howto_list_articles");
+        if (!valid()) return;
+        if (result.error || !Array.isArray(result.data)) throw new Error("Catalog unavailable");
+        const groups = new Map();
+        for (const article of result.data) {
+          if (!article || typeof article.category !== "string" || typeof article.article_id !== "string") throw new Error("Invalid catalog");
+          if ((article.category === "sandbox" || article.article_id.startsWith("SB-")) && access.data.sandbox !== true) throw new Error("Unexpected restricted catalog");
+          groups.set(article.category, (groups.get(article.category) || 0) + 1);
+        }
+        const fragment = document.createDocumentFragment();
+        for (const [category, count] of groups) {
+          const card = document.createElement("div");
+          card.className = "bg-oak-950 border border-oak-700 rounded-xl p-4";
+          const heading = document.createElement("h2");
+          heading.className = "font-semibold text-amber-400 capitalize";
+          heading.textContent = category.replace(/[_-]/g, " ");
+          const detail = document.createElement("p");
+          detail.className = "text-sm text-stone-300 mt-1";
+          detail.textContent = `${count} approved article${count === 1 ? "" : "s"}`;
+          card.append(heading, detail); fragment.append(card);
+        }
+        document.getElementById("howto-categories").replaceChildren(fragment);
+        status.textContent = groups.size ? "Documentation categories available to your account." : "No published documentation yet. Approved documentation available to your account will appear here.";
+      } catch (_) {
+        if (valid()) clearHowto({hideTab: true, message: "Documentation access could not be verified. Refresh to try again."});
+      } finally {
+        if (valid()) section.removeAttribute("aria-busy");
+      }
+    }
     function applyRoleVisibility() {
+      if (!howtoEligible()) clearHowto({hideTab: true});
+      else void refreshHowto(currentView === "howto");
       if (userRole !== "admin") hideOOTSandbox023Controls();
       const adminTabs = document.querySelectorAll(".admin-only");
       const storeTabs = document.querySelectorAll(".store-only");
@@ -1697,6 +1770,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
 
     function switchView(view) {
+      if (view === "howto" && !howtoEligible()) return;
+      if (view !== "howto" && currentView === "howto") {
+        clearHowto();
+        void refreshHowto(false);
+      }
       if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview") && userRole !== "admin") {
         openSupabaseAuthModal();
         return;
@@ -1709,7 +1787,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if (view !== "oot") hideOOTSandbox023Controls();
       currentView = view;
       updateOOTQueueBadge();
-      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull"].forEach(v => {
+      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
@@ -1748,6 +1826,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         renderRetailerPortal();
       } else if (view === "oot-pull") {
         loadOOTPullSheet();
+      } else if (view === "howto") {
+        void refreshHowto(true);
       }
       safeRefreshIcons();
     }
@@ -1814,7 +1894,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       });
 
       supabaseClient.auth.onAuthStateChange((event, session) => {
+        const howtoSessionChanged = supabaseSession?.access_token !== session?.access_token;
+        if (howtoSessionChanged || event === "SIGNED_OUT") clearHowto({hideTab: true});
         supabaseSession = session || null;
+        if (howtoSessionChanged && session) setTimeout(() => { if (howtoEligible()) void refreshHowto(currentView === "howto"); }, 0);
+        if (!session && currentView === "howto") switchView("member");
         if (event === "SIGNED_OUT" || !session) {
           userRole = "public";
           if(adminPreview){resetAdminPreview(); document.getElementById("oot-member-form").classList.add("hidden"); document.getElementById("member-active-barrel-banner").textContent="Sign in again or refresh to view public releases.";}
@@ -1917,6 +2001,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     }
 
     async function handleSupabaseSignOut() {
+      clearHowto({hideTab: true});
       if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
       if (supabaseClient) {
         await supabaseClient.auth.signOut();
@@ -1947,6 +2032,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     async function syncAllFromSupabase({ preserveView = false, requireOrderId = null, requireSales = null } = {}) {
       if (!supabaseClient) return;
 
+      clearHowto({hideTab: true});
       await loadWebsiteAppearance();
       // Check session
       const { data: sessData } = await supabaseClient.auth.getSession();
@@ -7645,6 +7731,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "save-retailer-sales":
             saveRetailerSales(btn);
+            break;
+          case "howto-refresh":
+            if (currentView === "howto") void refreshHowto(true);
             break;
           case "switch-view":
             switchView(btn.dataset.view);
