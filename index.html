@@ -56,22 +56,22 @@
       opacity: 1;
     }
     @media print {
-      body * { visibility: hidden !important; }
-      #view-oot-pull, #view-oot-pull * { visibility: visible !important; }
-      #view-oot-pull { display: block !important; position: absolute; left: 0; top: 0; width: 100%; color: black !important; }
-      #view-oot-pull > .glass-card { display: none !important; }
-      #oot-print-output { display: block !important; position: absolute; left: 0; top: 0; width: 100%; visibility: visible !important; color: #111 !important; background: white !important; font: 12px Arial,sans-serif !important; }
-      #oot-print-output * { visibility: visible !important; color: #111 !important; }
-      #oot-print-output h1 {font-size:20px; font-weight:700; margin:8px 0 12px}
-      #oot-print-output h2 {font-size:15px; font-weight:700; margin:16px 0 5px; border-bottom:1px solid #999}
-      #oot-print-output table {border-collapse:collapse; width:100%; margin-bottom:5px}
-      #oot-print-output th, #oot-print-output td {border:1px solid #999; padding:6px; text-align:left}
-      #oot-print-output .sheet-total {text-align:right;font-weight:bold;margin:6px 0}
-      #oot-print-output .print-section {break-inside:avoid}
-      #view-oot-pull .glass-card { background: white !important; border: none !important; box-shadow: none !important; }
-      #oot-pull-table { width: 100%; border-collapse: collapse; }
-      #oot-pull-table th, #oot-pull-table td { border: 1px solid #999; color: black !important; }
-      #oot-pull-table thead, #oot-pull-table tfoot { background: white !important; }
+body.oot-pull-print-active * { visibility: hidden !important; }
+body.oot-pull-print-active #view-oot-pull, body.oot-pull-print-active #view-oot-pull * { visibility: visible !important; }
+body.oot-pull-print-active #view-oot-pull { display: block !important; position: absolute; left: 0; top: 0; width: 100%; color: black !important; }
+body.oot-pull-print-active #view-oot-pull > .glass-card { display: none !important; }
+body.oot-pull-print-active #oot-print-output { display: block !important; position: absolute; left: 0; top: 0; width: 100%; visibility: visible !important; color: #111 !important; background: white !important; font: 12px Arial,sans-serif !important; }
+body.oot-pull-print-active #oot-print-output * { visibility: visible !important; color: #111 !important; }
+body.oot-pull-print-active #oot-print-output h1 {font-size:20px; font-weight:700; margin:8px 0 12px}
+body.oot-pull-print-active #oot-print-output h2 {font-size:15px; font-weight:700; margin:16px 0 5px; border-bottom:1px solid #999}
+body.oot-pull-print-active #oot-print-output table {border-collapse:collapse; width:100%; margin-bottom:5px}
+body.oot-pull-print-active #oot-print-output th, body.oot-pull-print-active #oot-print-output td {border:1px solid #999; padding:6px; text-align:left}
+body.oot-pull-print-active #oot-print-output .sheet-total {text-align:right;font-weight:bold;margin:6px 0}
+body.oot-pull-print-active #oot-print-output .print-section {break-inside:avoid}
+body.oot-pull-print-active #view-oot-pull .glass-card { background: white !important; border: none !important; box-shadow: none !important; }
+body.oot-pull-print-active #oot-pull-table { width: 100%; border-collapse: collapse; }
+body.oot-pull-print-active #oot-pull-table th, body.oot-pull-print-active #oot-pull-table td { border: 1px solid #999; color: black !important; }
+body.oot-pull-print-active #oot-pull-table thead, body.oot-pull-print-active #oot-pull-table tfoot { background: white !important; }
     }
   </style>
 
@@ -1850,6 +1850,7 @@ async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=h
       }
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       if (view !== "oot") hideOOTSandbox023Controls();
+      if (view !== "oot-pull") clearOOTPullPrint();
       currentView = view;
       document.body.classList.toggle('howto-print-protected',view==='howto');
       updateOOTQueueBadge();
@@ -1964,7 +1965,8 @@ async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=h
         if (howtoSessionChanged || event === "SIGNED_OUT") clearHowto({hideTab: true});
         supabaseSession = session || null;
         if (howtoSessionChanged && session) setTimeout(() => { if (howtoEligible()) void refreshHowto(currentView === "howto"); }, 0);
-        if (!session && currentView === "howto") switchView("member");
+        if (!session) clearOOTPullPrint();
+        if (!session && ["howto","oot-pull"].includes(currentView)) switchView("member");
         if (event === "SIGNED_OUT" || !session) {
           userRole = "public";
           if(adminPreview){resetAdminPreview(); document.getElementById("oot-member-form").classList.add("hidden"); document.getElementById("member-active-barrel-banner").textContent="Sign in again or refresh to view public releases.";}
@@ -7035,6 +7037,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         <p class="text-[11px] text-stone-500">Custody expected with original SC; check pickup counts before physical handoff. Funds transferred are not yet recorded.</p>
       </div>`).join(""):'<p class="text-xs text-stone-400">No Paid/Held orders. Held records remain until marked Shipped in OOT Ops.</p>';
     }
+    function clearOOTPullPrint(){
+      document.body.classList.remove("oot-pull-print-active");
+      document.getElementById("oot-print-output")?.replaceChildren();
+    }
+    window.addEventListener("afterprint",clearOOTPullPrint);
     function printOOTPullSheet(kind){
       const view=document.getElementById("view-oot-pull");
       const out=document.getElementById("oot-print-output");
@@ -7091,7 +7098,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} bottles · ${ootMoney(purchaseTotal)} incl. tax</p>${heldBottles>0?`<p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p>`:""}<p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
       }
       out.innerHTML=html;
-      window.print();
+      document.body.classList.add("oot-pull-print-active");
+      try { window.print(); } finally { clearOOTPullPrint(); }
     }
     // -------------------------------------------------------------------------
     // PARTNER RETAILER PORTAL
