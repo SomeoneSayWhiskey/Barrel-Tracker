@@ -106,6 +106,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
    without covering the password-recovery modal (z-index: 9999). */
 #toast-container { z-index: 1000; }
 </style>
+<style>@media print {body.howto-print-protected > * {display:none!important} body.howto-print-protected::after {content:"SSW How-To documentation is available for authorized on-screen viewing only.";display:block!important;visibility:visible!important;color:black!important;background:white!important}}</style>
 </head>
 <body class="bg-oak-950 text-stone-100 font-sans antialiased min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
 
@@ -964,7 +965,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <p class="text-sm text-stone-300">Approved guidance for using the SSW Barrel Tracker.</p>
         <button id="howto-refresh" type="button" data-action="howto-refresh" class="border border-oak-700 rounded-lg px-3 py-2 text-sm text-amber-400">Refresh documentation</button>
         <p id="howto-status" role="status" aria-live="polite" class="text-sm text-stone-300"></p>
+        <div id="howto-search-panel" class="space-y-3 hidden">
+          <label for="howto-query" class="text-sm font-medium">Search documentation</label>
+          <input id="howto-query" type="search" maxlength="200" autocomplete="off" class="w-full bg-oak-950 border border-oak-700 rounded-lg p-3" placeholder="Search documentation..." />
+          <button id="howto-clear" type="button" class="border border-oak-700 rounded-lg px-3 py-2">Clear filters</button>
+        </div>
         <div id="howto-categories" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div id="howto-results" class="space-y-2"></div>
+        <article id="howto-article" class="hidden space-y-4"></article>
       </div>
     </section>
   </main>
@@ -1469,65 +1477,122 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     // NAVIGATION & ROLE VISIBILITY
     // -------------------------------------------------------------------------
     // Feature 022 C-4: no persistent documentation cache; server authorization is authoritative.
-    let howtoEpoch = 0;
-    let howtoAuthorized = false;
-    function howtoEligible() {
-      return !!supabaseClient && !!supabaseSession?.user?.id && ["admin", "retailer"].includes(userRole);
-    }
-    function clearHowto({hideTab = false, message = ""} = {}) {
-      ++howtoEpoch;
-      document.getElementById("howto-categories").replaceChildren();
-      document.getElementById("howto-status").textContent = message;
-      document.getElementById("view-howto").removeAttribute("aria-busy");
-      if (hideTab) {
-        howtoAuthorized = false;
-        document.getElementById("tab-howto").classList.add("hidden");
-      }
-    }
-    async function refreshHowto(loadCatalog = false) {
-      clearHowto({hideTab: true, message: loadCatalog ? "Checking documentation access…" : ""});
-      if (!howtoEligible()) return;
-      const epoch = howtoEpoch, uid = supabaseSession.user.id, token = supabaseSession.access_token, role = userRole;
-      const valid = () => epoch === howtoEpoch && howtoEligible() && uid === supabaseSession.user.id && token === supabaseSession.access_token && role === userRole && (!loadCatalog || currentView === "howto");
-      const status = document.getElementById("howto-status");
-      const section = document.getElementById("view-howto");
-      if (loadCatalog) section.setAttribute("aria-busy", "true");
-      try {
-        const access = await supabaseClient.rpc("howto_get_access");
-        if (!valid()) return;
-        if (access.error || access.data?.[role] !== true) throw new Error("Access unavailable");
-        howtoAuthorized = true;
-        document.getElementById("tab-howto").classList.remove("hidden");
-        if (!loadCatalog) return;
-        const result = await supabaseClient.rpc("howto_list_articles");
-        if (!valid()) return;
-        if (result.error || !Array.isArray(result.data)) throw new Error("Catalog unavailable");
-        const groups = new Map();
-        for (const article of result.data) {
-          if (!article || typeof article.category !== "string" || typeof article.article_id !== "string") throw new Error("Invalid catalog");
-          if ((article.category === "sandbox" || article.article_id.startsWith("SB-")) && access.data.sandbox !== true) throw new Error("Unexpected restricted catalog");
-          groups.set(article.category, (groups.get(article.category) || 0) + 1);
-        }
-        const fragment = document.createDocumentFragment();
-        for (const [category, count] of groups) {
-          const card = document.createElement("div");
-          card.className = "bg-oak-950 border border-oak-700 rounded-xl p-4";
-          const heading = document.createElement("h2");
-          heading.className = "font-semibold text-amber-400 capitalize";
-          heading.textContent = category.replace(/[_-]/g, " ");
-          const detail = document.createElement("p");
-          detail.className = "text-sm text-stone-300 mt-1";
-          detail.textContent = `${count} approved article${count === 1 ? "" : "s"}`;
-          card.append(heading, detail); fragment.append(card);
-        }
-        document.getElementById("howto-categories").replaceChildren(fragment);
-        status.textContent = groups.size ? "Documentation categories available to your account." : "No published documentation yet. Approved documentation available to your account will appear here.";
-      } catch (_) {
-        if (valid()) clearHowto({hideTab: true, message: "Documentation access could not be verified. Refresh to try again."});
-      } finally {
-        if (valid()) section.removeAttribute("aria-busy");
-      }
-    }
+const howtoLabels={GS:"Getting Started",BC:"Barrel Creation & Lifecycle",RT:"Inventory & Retailer Operations",SC:"Shipping Coordinator Operations",OT:"OOT Orders & Payments",AD:"Administration & Security",QR:"Quick Reference & Printing",SB:"Sandbox Operations"};
+function howtoNormalize(rows,sandbox){
+ if(!Array.isArray(rows))throw Error("Invalid catalog");
+ const seen=new Set();
+ return rows.map(a=>{
+ if(!a||typeof a.article_id!=="string"||! /^(GS|BC|RT|SC|OT|AD|QR|SB)-[0-9]{2}$/.test(a.article_id)||typeof a.category!=="string"||typeof a.title!=="string"||!a.title.trim()||typeof a.version!=="string"||seen.has(a.article_id))throw Error("Invalid catalog");
+ if((a.category==="sandbox"||a.article_id.startsWith("SB-"))&&sandbox!==true)throw Error("Restricted catalog");
+ if((a.category==="sandbox")!==a.article_id.startsWith("SB-"))throw Error("Invalid classification");
+ seen.add(a.article_id);
+ return {article_id:a.article_id,category:a.category,title:a.title,version:a.version,label:howtoLabels[a.article_id.split("-")[0]]};
+ });
+}
+function howtoFilter(rows,query,label){
+ const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ return rows.filter(a=>(!label||a.label===label)&&terms.every(t=>[a.article_id,a.title,a.category,a.label].join(" ").toLowerCase().includes(t)));
+}
+function howtoValidateArticle(a,selected,sandbox){
+ if(!a||a.article_id!==selected.article_id||a.category!==selected.category||a.version!==selected.version||a.title!==selected.title||typeof a.content!=="string"||typeof a.website_version!=="string"||typeof a.reviewed_at!=="string"||!Array.isArray(a.assets))throw Error("Article unavailable");
+ if((a.category==="sandbox"||a.article_id.startsWith("SB-"))&&sandbox!==true)throw Error("Article unavailable");
+ const seen=new Set();
+ for(const x of a.assets){
+ if(!x||typeof x.path!=="string"||! /^[A-Z]{2,3}-[0-9]{2}\/[a-f0-9]{64}\.(png|jpg|webp)$/.test(x.path)||!x.path.startsWith(a.article_id+"/")||typeof x.caption!=="string"||typeof x.alt_text!=="string"||seen.has(x.path))throw Error("Article unavailable");
+ seen.add(x.path);
+ }
+ return a;
+}
+function howtoRenderText(target,content,doc=document){
+ target.replaceChildren();
+ const nav=doc.createElement("nav");nav.setAttribute("aria-label","Article sections");nav.className="space-y-1";
+ const body=doc.createElement("div");body.className="space-y-2";let list=null,kind="",count=0;
+ for(const line of content.split(/\r?\n/)){
+ const heading=/^(#{1,3})\s+(.+)$/.exec(line),bullet=/^\s*[-*]\s+(.+)$/.exec(line),number=/^\s*(\d+)\.\s+(.+)$/.exec(line);
+ if(heading){list=null;kind="";const el=doc.createElement("h"+(heading[1].length+1));el.textContent=heading[2];el.id="howto-section-"+(++count);el.tabIndex=-1;el.className="font-semibold text-amber-400 mt-4";body.append(el);const button=doc.createElement("button");button.type="button";button.textContent=heading[2];button.className="block text-left underline text-amber-400";button.addEventListener("click",()=>{el.focus();el.scrollIntoView({block:"start"})});nav.append(button);continue}
+ if(bullet||number){const next=bullet?"ul":"ol";if(kind!==next||!list){list=doc.createElement(next);list.className=next==="ul"?"list-disc pl-6":"list-decimal pl-6";if(number)list.start=Number(number[1]);body.append(list);kind=next}const li=doc.createElement("li");li.textContent=bullet?bullet[1]:number[2];list.append(li);continue}
+ list=null;kind="";if(!line.trim())continue;const el=doc.createElement("p");el.textContent=line;el.className="whitespace-pre-wrap break-words";body.append(el);
+ }
+ if(count){const label=doc.createElement("p");label.textContent="In this article";label.className="font-semibold";nav.prepend(label);target.append(nav)}target.append(body);
+}
+let howtoEpoch=0, howtoRows=[], howtoQuery="", howtoCategory="", howtoSandbox=false, howtoAbort=null;
+const ht=id=>document.getElementById("howto-"+id);
+function howtoEligible(){return !!supabaseClient&&!!supabaseSession?.user?.id&&["admin","retailer"].includes(userRole)}
+function clearHowto({hideTab=false,message=""}={}){
+ ++howtoEpoch;howtoAbort?.abort();howtoAbort=null;howtoRows=[];howtoQuery="";howtoCategory="";howtoSandbox=false;
+ for(const id of ["categories","results","article"])ht(id).replaceChildren();
+ ht("query").value="";ht("article").classList.add("hidden");ht("search-panel").classList.add("hidden");ht("status").textContent=message;
+ document.getElementById("view-howto").removeAttribute("aria-busy");
+ if(hideTab)document.getElementById("tab-howto").classList.add("hidden");
+}
+function howtoGuard(epoch,requireView=true){
+ const uid=supabaseSession?.user?.id,token=supabaseSession?.access_token,role=userRole;
+ return ()=>epoch===howtoEpoch&&howtoEligible()&&uid===supabaseSession.user.id&&token===supabaseSession.access_token&&role===userRole&&(!requireView||currentView==="howto");
+}
+function htNode(tag,text,cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+function htButton(text,fn){const e=htNode("button",text,"border border-oak-700 rounded-lg p-3 text-left hover:bg-oak-800");e.type="button";e.addEventListener("click",fn);return e}
+function howtoShowResults(){
+ ht("article").replaceChildren();ht("article").classList.add("hidden");ht("search-panel").classList.remove("hidden");
+ ht("categories").replaceChildren();ht("results").replaceChildren();ht("query").value=howtoQuery;
+ const groups=new Map();for(const a of howtoRows)groups.set(a.label,(groups.get(a.label)||0)+1);
+ for(const [label,count] of [["",howtoRows.length],...groups]){
+ const b=htButton((label||"All categories")+" ("+count+")",()=>{howtoCategory=label;howtoShowResults()});b.setAttribute("aria-pressed",String(howtoCategory===label));ht("categories").append(b);
+ }
+ const results=howtoFilter(howtoRows,howtoQuery,howtoCategory);
+ for(const a of results)ht("results").append(htButton(a.article_id+" — "+a.title+" · "+a.version,()=>void howtoOpen(a)));
+ ht("status").textContent=!howtoRows.length?"No published documentation yet. Approved documentation available to your account will appear here.":results.length?results.length+" approved articles":"No matching articles.";
+ ht("query").oninput=()=>{howtoQuery=ht("query").value;howtoShowResults()};
+ ht("clear").onclick=()=>{howtoQuery="";howtoCategory="";howtoShowResults()};
+}
+async function refreshHowto(loadCatalog=false){
+ clearHowto({hideTab:true,message:loadCatalog?"Checking documentation access…":""});
+ if(!howtoEligible())return;
+ const valid=howtoGuard(howtoEpoch,loadCatalog);
+ try{
+ const access=await supabaseClient.rpc("howto_get_access");if(!valid())return;
+ if(access.error||typeof access.data?.[userRole]!=="boolean")throw Error("Access unavailable");
+ if(access.data[userRole]!==true){clearHowto({hideTab:true,message:"Documentation access unavailable."});return;}
+ document.getElementById("tab-howto").classList.remove("hidden");if(!loadCatalog)return;
+ const result=await supabaseClient.rpc("howto_list_articles");if(!valid())return;
+ if(result.error)throw Error("Catalog unavailable");
+ howtoSandbox=access.data.sandbox===true;howtoRows=howtoNormalize(result.data,howtoSandbox);howtoShowResults();
+ }catch(_){if(valid()){clearHowto({hideTab:false,message:"Documentation access could not be verified. Refresh to try again."});document.getElementById("tab-howto").classList.remove("hidden");}}
+}
+async function howtoReadBounded(res,limit=2097152){
+ const declared=res.headers.get("Content-Length");
+ if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>limit))throw Error("Attachment unavailable");
+ if(!res.body)throw Error("Attachment unavailable");
+ const reader=res.body.getReader(),chunks=[];let total=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit)throw Error("Attachment unavailable");chunks.push(value)}}
+ catch(e){try{await reader.cancel()}catch(_){}throw e}finally{reader.releaseLock()}
+ if(!total)throw Error("Attachment unavailable");
+ const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}return bytes.buffer;
+}
+async function howtoOpen(selected){
+ if(!howtoRows.includes(selected)||currentView!=="howto")return;
+ ++howtoEpoch;howtoAbort?.abort();howtoAbort=new AbortController();const signal=howtoAbort.signal,valid=howtoGuard(howtoEpoch);
+ ht("article").replaceChildren();ht("article").classList.add("hidden");ht("search-panel").classList.add("hidden");ht("categories").replaceChildren();ht("results").replaceChildren();ht("status").textContent="Checking article access…";
+ try{
+ const result=await supabaseClient.rpc("howto_get_article",{p_article:selected.article_id});if(!valid())return;if(result.error)throw Error("Unavailable");
+ const a=howtoValidateArticle(result.data,selected,howtoSandbox),target=ht("article");
+ target.append(htButton("Back to results",()=>{++howtoEpoch;howtoAbort?.abort();void refreshHowtoPreservingFilters()}),htNode("h2",a.title,"text-2xl text-amber-400"),htNode("p",a.article_id+" · Version "+a.version+" · Reviewed "+a.reviewed_at+" · Website "+a.website_version,"text-sm text-stone-300"));
+ const body=htNode("div","","space-y-2");howtoRenderText(body,a.content);target.append(body);
+ target.classList.remove("hidden");target.tabIndex=-1;target.focus();ht("status").textContent="Authorized on-screen viewing only.";
+ for(const x of a.assets){
+ const res=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/howto-asset-delivery",{method:"POST",headers:{Authorization:"Bearer "+supabaseSession.access_token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({article_id:a.article_id,path:x.path}),cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+ if(!valid())return;
+ const mime={png:"image/png",jpg:"image/jpeg",webp:"image/webp"}[x.path.split(".").pop()];
+ if(!res.ok||res.headers.get("Content-Type")!==mime)throw Error("Attachment unavailable");
+ const bytes=await howtoReadBounded(res);if(!valid())return;if(bytes.byteLength>2097152||!bytes.byteLength)throw Error("Attachment unavailable");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(!valid())return;if(hash!==x.path.split("/")[1].split(".")[0])throw Error("Attachment unavailable");
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:mime}))});if(!valid())return;
+ const fig=htNode("figure","","space-y-2"),img=document.createElement("img");img.alt=x.alt_text;img.src=data;img.className="max-w-full rounded-lg";img.draggable=false;fig.append(img,htNode("figcaption",x.caption,"text-sm"));target.append(fig);
+ }
+ const related=howtoRows.filter(x=>x!==selected&&x.label===selected.label);if(related.length){target.append(htNode("h3","Related articles","font-semibold"));for(const x of related)target.append(htButton(x.title,()=>void howtoOpen(x)))}
+ }catch(_){if(valid())clearHowto({message:"Article unavailable. Refresh documentation to try again."})}
+}
+async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=howtoCategory;const pending=refreshHowto(true),valid=howtoGuard(howtoEpoch);await pending;if(valid()&&!ht("search-panel").classList.contains("hidden")){howtoQuery=query;howtoCategory=howtoRows.some(a=>a.label===category)?category:"";howtoShowResults()}}
+
     function applyRoleVisibility() {
       if (!howtoEligible()) clearHowto({hideTab: true});
       else void refreshHowto(currentView === "howto");
@@ -1786,6 +1851,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       if (view !== "oot") hideOOTSandbox023Controls();
       currentView = view;
+      document.body.classList.toggle('howto-print-protected',view==='howto');
       updateOOTQueueBadge();
       ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
