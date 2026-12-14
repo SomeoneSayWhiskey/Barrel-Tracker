@@ -237,6 +237,39 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <p class="text-xs text-stone-400 mt-1">Complete all required fields below. Payment is due within 24 hours of bottle award confirmation.</p>
         </div>
 
+        <!-- Feature 022 PUB-01: public guidance, no form actions -->
+        <details id="public-oot-help" class="border border-oak-700 rounded-xl p-3">
+          <summary class="cursor-pointer font-semibold text-amber-400">Need help completing this form?</summary>
+          <div class="space-y-3 mt-3 text-sm text-stone-200">
+            <h3 class="font-display text-lg text-amber-400">OOT Member Request Guide</h3>
+            <p class="text-xs text-stone-400">PUB-01 · Version 1.0</p>
+            <h4 class="font-semibold text-amber-400">1. Verify your email</h4>
+            <p>Enter your email address and select Send verification code. Check your email for the six-digit code, enter it on the form and select Verify code. If you do not receive a code, check your spam or junk folder and confirm your email address is correct.</p>
+            <h4 class="font-semibold text-amber-400">2. Complete your member information</h4>
+            <p>Review and accept the required terms. Enter your Facebook full name exactly as it appears in the group, your confirmation email address and your mobile phone number. If you have previously ordered or purchased bottles, your saved information may automatically populate after email verification. Review the information for accuracy and update anything that has changed.</p>
+            <h4 class="font-semibold text-amber-400">3. Verify your shipping information</h4>
+            <p>Returning members should verify their automatically populated shipping information. New members should enter the recipient's first and last name, street address, city, two-letter state and ZIP code. Include an apartment, suite or unit number when applicable. Always confirm that your shipping information is current and accurate.</p>
+            <h4 class="font-semibold text-amber-400">4. Select your bottles</h4>
+            <p>Select one or more available releases and enter the quantity you wish to request. Availability is subject to confirmation.</p>
+            <h4 class="font-semibold text-amber-400">5. Choose your fulfillment method</h4>
+            <p>Ship: Standard shipping is $25 for the first bottle and $5 for each additional bottle. Reduced shipping charges may apply when consolidating with previously held bottles.</p>
+            <p>Mule / Local Proxy: No shipping and handling charges apply. You must enter your mule or proxy arrangements in the Mule / Proxy or Delivery Notes field. Review your calculated shipping charges before submitting your request.</p>
+            <h4 class="font-semibold text-amber-400">6. Choose your payment platform</h4>
+            <p>Select your preferred payment platform from the available options after selecting your releases. Payment is due within 24 hours of bottle award confirmation.</p>
+            <h4 class="font-semibold text-amber-400">7. Bundle available prior picks</h4>
+            <p>If available, select additional prior picks to combine with your request. Bundling is optional. Include any additional prior pick notes when needed.</p>
+            <h4 class="font-semibold text-amber-400">8. Review your request</h4>
+            <p>Select Review Order. Check your bottle selections, quantities, payment platform, destination and calculated total. Confirm the consolidated shipping destination when prompted. Select Edit order if corrections are needed.</p>
+            <h4 class="font-semibold text-amber-400">9. Submit your request</h4>
+            <p>When all information is correct, select Submit OOT request. Submitting is a binding request, but does not itself guarantee a bottle award. Review the required terms and follow the payment instructions provided upon award confirmation.</p>
+            <h4 class="font-semibold text-amber-400">10. Need additional assistance?</h4>
+            <p>Contact the SSW team via Facebook Messenger if you need assistance completing your request, correcting your information or understanding your fulfillment options. Never share your email verification code with anyone.</p>
+            <h4 class="font-semibold text-amber-400">Privacy and use of information</h4>
+            <p>Your personal information is collected to process your bottle requests, payments and shipping arrangements. SSW will never sell your personal information or share it for unrelated purposes. Information necessary to fulfill your request may be provided to authorized parties involved in processing and delivering your order.</p>
+          </div>
+        </details>
+<style>@media print {body.public-howto-print > *,body.context-howto-print > * {display:none!important} body.public-howto-print::after,body.context-howto-print::after {content:"SSW How-To documentation is available for on-screen viewing only.";display:block!important;visibility:visible!important;color:black!important;background:white!important} #public-oot-help,#context-howto-dialog,[data-context-howto-view] {display:none!important}}</style>
+
         <div id="mem-auth" class="space-y-3"><h3 class="text-amber-400 font-bold">1. Verify your email</h3><input id="mem-auth-email" type="email" placeholder="Email address" class="w-full bg-oak-950 border border-oak-700 rounded-xl p-3"><button type="button" id="mem-send-code" class="bg-amber-500 text-oak-950 rounded-xl p-3">Send verification code</button><div id="mem-code-wrap" class="hidden space-y-2"><input id="mem-code" inputmode="numeric" maxlength="6" placeholder="Six-digit code" class="bg-oak-950 border border-oak-700 rounded-xl p-3"><button type="button" id="mem-verify-code" class="bg-amber-500 text-oak-950 rounded-xl p-3">Verify code</button></div></div><p id="mem-status" role="status" class="text-sm text-amber-300"></p><button type="button" id="mem-restart" class="hidden text-xs text-amber-400">Change verified email</button><fieldset id="mem-details" disabled class="hidden space-y-6"><h3 class="text-amber-400 font-bold">2. Configure your order</h3>
         <!-- Mandatory Terms Agreement -->
         <label class="flex items-start gap-3 p-4 rounded-xl bg-amber-950/25 border border-amber-500/30 cursor-pointer">
@@ -976,6 +1009,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       </div>
     </section>
   </main>
+<dialog id="context-howto-dialog" aria-labelledby="context-howto-heading" aria-modal="true" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-2xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between items-center gap-3 mb-3"><h2 id="context-howto-heading" class="text-lg font-bold text-amber-400">Portal Help</h2><button id="context-howto-close" type="button" autofocus class="border border-oak-700 rounded-lg px-3 py-2">Close help</button></div><div id="context-howto-content" class="space-y-3" aria-live="polite"></div></dialog>
 
   <!-- ======================================================================= -->
   <!-- MODAL 1: SUPABASE AUTHENTICATION (ADMIN & STORE SIGN IN)                -->
@@ -1503,13 +1537,13 @@ function howtoValidateArticle(a,selected,sandbox){
  }
  return a;
 }
-function howtoRenderText(target,content,doc=document){
+function howtoRenderText(target,content,doc=document,sectionPrefix="howto-section-"){
  target.replaceChildren();
  const nav=doc.createElement("nav");nav.setAttribute("aria-label","Article sections");nav.className="space-y-1";
  const body=doc.createElement("div");body.className="space-y-2";let list=null,kind="",count=0;
  for(const line of content.split(/\r?\n/)){
  const heading=/^(#{1,3})\s+(.+)$/.exec(line),bullet=/^\s*[-*]\s+(.+)$/.exec(line),number=/^\s*(\d+)\.\s+(.+)$/.exec(line);
- if(heading){list=null;kind="";const el=doc.createElement("h"+(heading[1].length+1));el.textContent=heading[2];el.id="howto-section-"+(++count);el.tabIndex=-1;el.className="font-semibold text-amber-400 mt-4";body.append(el);const button=doc.createElement("button");button.type="button";button.textContent=heading[2];button.className="block text-left underline text-amber-400";button.addEventListener("click",()=>{el.focus();el.scrollIntoView({block:"start"})});nav.append(button);continue}
+ if(heading){list=null;kind="";const el=doc.createElement("h"+(heading[1].length+1));el.textContent=heading[2];el.id=sectionPrefix+(++count);el.tabIndex=-1;el.className="font-semibold text-amber-400 mt-4";body.append(el);const button=doc.createElement("button");button.type="button";button.textContent=heading[2];button.className="block text-left underline text-amber-400";button.addEventListener("click",()=>{el.focus();el.scrollIntoView({block:"start"})});nav.append(button);continue}
  if(bullet||number){const next=bullet?"ul":"ol";if(kind!==next||!list){list=doc.createElement(next);list.className=next==="ul"?"list-disc pl-6":"list-decimal pl-6";if(number)list.start=Number(number[1]);body.append(list);kind=next}const li=doc.createElement("li");li.textContent=bullet?bullet[1]:number[2];list.append(li);continue}
  list=null;kind="";if(!line.trim())continue;const el=doc.createElement("p");el.textContent=line;el.className="whitespace-pre-wrap break-words";body.append(el);
  }
@@ -1593,7 +1627,60 @@ async function howtoOpen(selected){
 }
 async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=howtoCategory;const pending=refreshHowto(true),valid=howtoGuard(howtoEpoch);await pending;if(valid()&&!ht("search-panel").classList.contains("hidden")){howtoQuery=query;howtoCategory=howtoRows.some(a=>a.label===category)?category:"";howtoShowResults()}}
 
+const contextHowtoMap=Object.freeze({admin:["BC","GS"],barrels:["BC","RT","QR"],oot:["OT","SC","QR"],history:["OT","QR"],profiles:["AD"],"store-overview":["RT"],"oot-pull":["SC","RT","QR"],retailer:["RT","GS","QR"]});
+let contextHowtoEpoch=0,contextHowtoAbort=null,contextHowtoTrigger=null;
+const ch=id=>document.getElementById("context-howto-"+id);
+function contextHowtoEligible(view=currentView){return howtoEligible()&&Object.hasOwn(contextHowtoMap,view)&& (userRole==="admin"||["retailer","oot-pull"].includes(view))}
+function contextHowtoFilter(rows,view){return rows.filter(a=>(contextHowtoMap[view]||[]).includes(a.article_id.split("-")[0]))}
+function closeContextHowto(restore=false){
+ ++contextHowtoEpoch;contextHowtoAbort?.abort();contextHowtoAbort=null;
+ const d=ch("dialog");if(d?.open)d.close();ch("content")?.replaceChildren();document.body.classList.remove("context-howto-print");
+ const trigger=contextHowtoTrigger;contextHowtoTrigger=null;if(restore&&trigger?.isConnected&&!trigger.hidden&&trigger.getClientRects().length&&contextHowtoEligible())trigger.focus();
+}
+async function openContextHowto(trigger,selectedId=null){
+ if(!contextHowtoEligible())return;
+ const view=currentView,uid=supabaseSession.user.id,token=supabaseSession.access_token,role=userRole;
+ ++contextHowtoEpoch;contextHowtoAbort?.abort();contextHowtoAbort=new AbortController();
+ const epoch=contextHowtoEpoch,signal=contextHowtoAbort.signal,d=ch("dialog"),target=ch("content");
+ contextHowtoTrigger=trigger;target.replaceChildren(htNode("p","Checking documentation access…"));
+ if(!d.open)d.showModal();document.body.classList.add("context-howto-print");ch("close").focus();
+ const valid=()=>epoch===contextHowtoEpoch&&d.open&&contextHowtoEligible(view)&&currentView===view&&supabaseSession?.user?.id===uid&&supabaseSession?.access_token===token&&userRole===role;
+ try{
+ const access=await supabaseClient.rpc("howto_get_access");if(!valid())return;
+ if(access.error||access.data?.[role]!==true)throw Error("Unavailable");
+ const catalog=await supabaseClient.rpc("howto_list_articles");if(!valid())return;if(catalog.error)throw Error("Unavailable");
+ const sandbox=access.data.sandbox===true,rows=contextHowtoFilter(howtoNormalize(catalog.data,sandbox),view);
+ target.replaceChildren();
+ if(!selectedId){if(!rows.length)target.append(htNode("p","No published documentation is available for this portal."));for(const a of rows)target.append(htButton(a.title,()=>void openContextHowto(trigger,a.article_id)));return;}
+ const selected=rows.find(a=>a.article_id===selectedId);if(!selected)throw Error("Unavailable");
+ target.append(htNode("p","Checking article access…"));
+ const result=await supabaseClient.rpc("howto_get_article",{p_article:selectedId});if(!valid())return;if(result.error)throw Error("Unavailable");
+ const a=howtoValidateArticle(result.data,selected,sandbox);
+ target.replaceChildren(htButton("Back to portal help",()=>void openContextHowto(trigger)),htNode("h3",a.title,"text-xl text-amber-400"),htNode("p",a.article_id+" · Version "+a.version+" · Reviewed "+a.reviewed_at+" · Website "+a.website_version,"text-xs text-stone-300"));
+ const body=htNode("div","","space-y-2");howtoRenderText(body,a.content,document,"context-howto-section-");target.append(body);
+ for(const x of a.assets){
+ const res=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/howto-asset-delivery",{method:"POST",headers:{Authorization:"Bearer "+token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({article_id:a.article_id,path:x.path}),cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+ if(!valid())return;const mime={png:"image/png",jpg:"image/jpeg",webp:"image/webp"}[x.path.split(".").pop()];if(!res.ok||res.headers.get("Content-Type")!==mime)throw Error("Unavailable");
+ const bytes=await howtoReadBounded(res);if(!valid())return;
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(!valid())return;if(hash!==x.path.split("/")[1].split(".")[0])throw Error("Unavailable");
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:mime}))});if(!valid())return;
+ const fig=htNode("figure","","space-y-2"),img=document.createElement("img");img.alt=x.alt_text;img.src=data;img.className="max-w-full rounded-lg";img.draggable=false;fig.append(img,htNode("figcaption",x.caption,"text-sm"));target.append(fig);
+ }
+ }catch(_){if(valid())target.replaceChildren(htNode("p","Documentation unavailable. Close help and try again."))}
+}
+function setupContextHowto(){
+ const d=ch("dialog");ch("close").addEventListener("click",()=>closeContextHowto(true));
+ d.addEventListener("cancel",e=>{e.preventDefault();closeContextHowto(true)});
+ d.addEventListener("close",()=>{if(!d.open&&contextHowtoTrigger)closeContextHowto(true)});
+ window.addEventListener("beforeprint",()=>{const g=document.getElementById("public-oot-help"),v=document.getElementById("view-member"),f=document.getElementById("oot-member-form");document.body.classList.toggle("public-howto-print",!!(g?.open&&v&&!v.classList.contains("hidden")&&f&&!f.classList.contains("hidden")));document.body.classList.toggle("context-howto-print",d.open)});
+ window.addEventListener("afterprint",()=>document.body.classList.remove("public-howto-print"));
+ for(const view of Object.keys(contextHowtoMap)){
+ const section=document.getElementById("view-"+view),wrap=htNode("div","","flex justify-end"),button=htButton("How-To / Help",()=>void openContextHowto(button));button.className="border border-amber-500 rounded-lg px-3 py-2 text-sm text-amber-400";button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","context-howto-dialog");button.dataset.contextHowtoView=view;button.hidden=!contextHowtoEligible(view);wrap.append(button);section.prepend(wrap);
+ }
+}
     function applyRoleVisibility() {
+      closeContextHowto();
+      document.querySelectorAll('[data-context-howto-view]').forEach(b=>{b.hidden=!contextHowtoEligible(b.dataset.contextHowtoView)});
       if (!howtoEligible()) clearHowto({hideTab: true});
       else void refreshHowto(currentView === "howto");
       if (userRole !== "admin") hideOOTSandbox023Controls();
@@ -1851,6 +1938,7 @@ async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=h
       if(adminPreview && (view!=="member" || userRole!=="admin" || !supabaseSession)) resetAdminPreview();
       if (view !== "oot") hideOOTSandbox023Controls();
       if (view !== "oot-pull") clearOOTPullPrint();
+      closeContextHowto();
       currentView = view;
       document.body.classList.toggle('howto-print-protected',view==='howto');
       updateOOTQueueBadge();
@@ -1962,7 +2050,7 @@ async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=h
 
       supabaseClient.auth.onAuthStateChange((event, session) => {
         const howtoSessionChanged = supabaseSession?.access_token !== session?.access_token;
-        if (howtoSessionChanged || event === "SIGNED_OUT") clearHowto({hideTab: true});
+        if (howtoSessionChanged || event === "SIGNED_OUT") {closeContextHowto();clearHowto({hideTab: true});}
         supabaseSession = session || null;
         if (howtoSessionChanged && session) setTimeout(() => { if (howtoEligible()) void refreshHowto(currentView === "howto"); }, 0);
         if (!session) clearOOTPullPrint();
@@ -8063,6 +8151,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // -------------------------------------------------------------------------
     window.addEventListener("DOMContentLoaded", async () => {
       setupDelegatedEventListeners();
+      setupContextHowto();
       setupPasswordResetRequest();
       setupAppearance();
       document.getElementById("retailer-account-open").addEventListener("click",openRetailerAccountManagement);
