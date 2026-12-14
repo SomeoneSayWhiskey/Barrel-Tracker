@@ -1536,7 +1536,7 @@ function howtoShowResults(){
  ht("categories").replaceChildren();ht("results").replaceChildren();ht("query").value=howtoQuery;
  const groups=new Map();for(const a of howtoRows)groups.set(a.label,(groups.get(a.label)||0)+1);
  for(const [label,count] of [["",howtoRows.length],...groups]){
- const b=htButton((label||"All categories")+" ("+count+")",()=>{howtoCategory=label;howtoShowResults()});b.setAttribute("aria-pressed",String(howtoCategory===label));ht("categories").append(b);
+ const b=htButton((label||"All categories")+" ("+count+")",()=>{howtoCategory=label;howtoShowResults()});b.setAttribute("aria-pressed",String(howtoCategory===label));if(howtoCategory===label){b.className="rounded-lg p-3 text-left bg-amber-400 text-stone-950 border-2 border-amber-300 font-semibold hover:bg-amber-300";const mark=document.createElement("span");mark.textContent=" ✓";mark.setAttribute("aria-hidden","true");b.append(mark);}ht("categories").append(b);
  }
  const results=howtoFilter(howtoRows,howtoQuery,howtoCategory);
  for(const a of results)ht("results").append(htButton(a.article_id+" — "+a.title+" · "+a.version,()=>void howtoOpen(a)));
