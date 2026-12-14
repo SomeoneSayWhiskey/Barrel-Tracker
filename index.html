@@ -2280,7 +2280,12 @@ function setupContextHowto(){
       }
 
       if (barrelsData) {
-        const artworkByBrand=new Map();
+        const artworkByBrand=new Map(), artworkByBarrel=new Map();
+        if(userRole==="retailer"){
+          const {data,error}=await supabaseClient.rpc("retailer_release_artwork",{p_retailer_id:retailerPortalLocationId});
+          if(!error)(data||[]).forEach(d=>artworkByBarrel.set(d.barrel_id,d.brand_logo_path));
+          else console.warn("Retailer artwork unavailable",error.message);
+        }
         if(userRole==="admin"){
           const {data,error}=await supabaseClient.from("distilleries").select("id,logo_path").not("logo_path","is",null);
           if(!error)(data||[]).forEach(d=>artworkByBrand.set(d.id,d.logo_path));
@@ -2447,7 +2452,7 @@ function setupContextHowto(){
             code: b.code,
             name: b.name,
             distillery: b.distillery,
-            brandLogoPath:b.brand_logo_path??artworkByBrand.get(b.distillery_id)??null, distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
+            brandLogoPath:b.brand_logo_path??artworkByBarrel.get(b.id)??artworkByBrand.get(b.distillery_id)??null, distilleryId:b.distillery_id??null, originalBarrelNumber:b.original_barrel_number||"",
 
             product_name:b.product_name||"", proof:b.proof??null, age_statement:b.age_statement||"unknown", age_years:b.age_years??null, age_months:b.age_months??null,
             hasSticker:!!b.has_sticker, stickerImageUrl:b.sticker_image_url, tastingNotes:b.tasting_notes||"", otherNotes:b.other_notes||"",
