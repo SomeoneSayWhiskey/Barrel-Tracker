@@ -424,6 +424,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button type="button" data-action="open-new-barrel-modal" class="px-4 py-2 rounded-xl bg-oak-900 hover:bg-oak-800 border border-amber-500/40 text-amber-300 text-xs font-semibold cursor-pointer">
               + New Barrel Pick
             </button>
+            <button type="button" id="admin-barrel-confirm-yield" data-action="admin-confirm-barrel-yield" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Confirm Barrel Yield</button>
             <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
               Save Changes to Live DB
             </button>
@@ -2640,6 +2641,11 @@ function setupContextHowto(){
 
       const b = getActiveBarrel();
       if (!b) return;
+      const yieldButton = document.getElementById("admin-barrel-confirm-yield");
+      if (yieldButton) {
+        const distributorActive = distributorDirectory.some(d=>d.id===b.distributorId && d.is_active);
+        yieldButton.classList.toggle("hidden", !(b.status==="upcoming" && Number(b.distributorInitial)===0 && distributorActive));
+      }
 
       document.getElementById("admin-release-notes").innerHTML=releaseNotesMarkup(b)||'<p class="text-stone-400 text-xs">No release notes entered.</p>';
       document.getElementById("admin-release-notes").insertAdjacentHTML("beforeend",`<button type="button" data-action="edit-release-notes" data-barrel-id="${escapeHTML(b.id)}" class="text-amber-300 border border-oak-700 rounded-lg px-3 py-2 text-xs">Edit Notes</button>`);
@@ -4317,9 +4323,8 @@ function setupContextHowto(){
       let dialog=document.getElementById("distributor-directory-dialog");if(!dialog){dialog=document.createElement("dialog");dialog.id="distributor-directory-dialog";dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-3xl max-h-[85vh] overflow-auto";document.body.append(dialog);}
       const fields=[["name","Distributor name"],["abbreviation","Abbreviation"]];
       const form=d=>`<form class="distributor-save grid grid-cols-2 gap-2 border border-oak-700 rounded p-3" data-id="${escapeHTML(d.id||"")}">${fields.map(([k,l])=>`<label class="text-xs">${l}<input class="w-full bg-oak-950 border border-oak-700 rounded p-2" name="${k}" value="${escapeHTML(d[k]||"")}" ${k==="name"||k==="abbreviation"?"required":""}></label>`).join("")}<label><input type="checkbox" name="is_active" ${d.is_active!==false?"checked":""}> Active</label><button type="submit" class="text-amber-400">${d.id?"Save":"Add Distributor"}</button></form>`;
-      dialog.innerHTML=`<div class="flex justify-between"><h2 class="text-lg font-bold text-amber-400">Manage Distributors</h2><div class="flex gap-3"><button id="distributor-inventory-open" type="button" class="text-amber-400">Inventory</button><button id="distributor-close">Close</button></div></div><p class="my-2 text-xs">${distributorDirectory.length} distributors · ${distributorDirectory.filter(d=>d.is_active).length} active</p><details><summary>Add Distributor</summary>${form({})}</details><input id="distributor-search" placeholder="Search distributors" class="w-full bg-oak-950 border border-oak-700 rounded p-2 my-2"><select id="distributor-filter" class="bg-oak-950 rounded p-2"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><div class="space-y-2 mt-2">${distributorDirectory.map(d=>`<details class="distributor-entry" data-search="${escapeHTML((d.name+" "+d.abbreviation).toLowerCase())}" data-active="${d.is_active}"><summary>${escapeHTML(d.name)} (${escapeHTML(d.abbreviation)}) · ${d.is_active?"Active":"Inactive"} · ${distilleryDirectory.filter(x=>x.distributor_id===d.id).length} distilleries</summary>${form(d)}</details>`).join("")}</div>`;
+      dialog.innerHTML=`<div class="flex justify-between"><h2 class="text-lg font-bold text-amber-400">Manage Distributors</h2><div class="flex gap-3"><button id="distributor-close">Close</button></div></div><p class="my-2 text-xs">${distributorDirectory.length} distributors · ${distributorDirectory.filter(d=>d.is_active).length} active</p><details><summary>Add Distributor</summary>${form({})}</details><input id="distributor-search" placeholder="Search distributors" class="w-full bg-oak-950 border border-oak-700 rounded p-2 my-2"><select id="distributor-filter" class="bg-oak-950 rounded p-2"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><div class="space-y-2 mt-2">${distributorDirectory.map(d=>`<details class="distributor-entry" data-search="${escapeHTML((d.name+" "+d.abbreviation).toLowerCase())}" data-active="${d.is_active}"><summary>${escapeHTML(d.name)} (${escapeHTML(d.abbreviation)}) · ${d.is_active?"Active":"Inactive"} · ${distilleryDirectory.filter(x=>x.distributor_id===d.id).length} distilleries</summary>${form(d)}</details>`).join("")}</div>`;
       dialog.querySelector("#distributor-close").onclick=()=>dialog.close();
-      dialog.querySelector("#distributor-inventory-open").onclick=()=>{dialog.close();openDistributorInventoryAdmin();};
       const filter=()=>dialog.querySelectorAll(".distributor-entry").forEach(el=>{const status=dialog.querySelector("#distributor-filter").value;el.hidden=!el.dataset.search.includes(dialog.querySelector("#distributor-search").value.toLowerCase())||(status!=="all"&&(el.dataset.active==="true")!==(status==="active"));});dialog.querySelector("#distributor-search").oninput=filter;dialog.querySelector("#distributor-filter").onchange=filter;
       dialog.querySelectorAll(".distributor-save").forEach(f=>f.onsubmit=async e=>{e.preventDefault();const btn=f.querySelector("button");btn.disabled=true;try{const payload=Object.fromEntries(fields.map(([k])=>[k,f.elements[k].value.trim()]));payload.abbreviation=payload.abbreviation.toUpperCase();payload.is_active=f.elements.is_active.checked;const q=supabaseClient.from("distributors");const {error}=await (f.dataset.id?q.update(payload).eq("id",f.dataset.id):q.insert(payload)).select("id").single();if(error)throw error;await openDistributorDirectory();showToast("Distributor saved","success");}catch(err){showToast(err.message,"warning");}finally{btn.disabled=false;}});
       if(!dialog.open)dialog.showModal();
@@ -7501,7 +7506,14 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                   <div><div class="text-[10px] text-stone-400">Remaining allocation</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
-                ${userRole === "retailer" && b.distributorRemaining > 0 ? `<div class="border-t border-oak-800 pt-3"><p class="text-xs text-stone-400">Distributor stock awaiting receipt: ${b.distributorRemaining} bottles (not store inventory)</p><button type="button" data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(b.id)}" class="mt-2 px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button></div>` : ""}
+                ${["admin","retailer"].includes(userRole) && b.status==="upcoming" &&
+                  Number(b.distributorInitial)>0 && Number(b.distributorRemaining)>0 &&
+                  !!retailerDirectory.find(r=>r.name===store && r.is_active) ?
+                  `<div class="border-t border-oak-800 pt-3">
+                     <p class="text-xs text-stone-400">Available at distributor: ${b.distributorRemaining} bottles (not yet store inventory)</p>
+                     <button type="button" data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(b.id)}"
+                       class="mt-2 px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Receipt</button>
+                   </div>` : ""}
                 ${editable ? `<div class="flex items-center justify-end gap-3"><span class="text-xs text-stone-400">Save both sales counts together</span><button type="button" data-action="save-retailer-sales" data-split-id="${escapeHTML(split.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : ""}
                 ${canRedistribute ? `<div class="flex items-center justify-end gap-3 border-t border-oak-800 pt-3">
                   <span class="text-[11px] text-stone-400">UPCOMING · host store only · audited</span>
@@ -7529,11 +7541,62 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
     }
 
+
+    // Feature 027: administrator-only confirmed yield for selected UPCOMING release.
+    let confirmBarrelYieldBusy = false;
+    function openAdminBarrelYield() {
+      if(userRole!=="admin" || !supabaseSession || confirmBarrelYieldBusy)return;
+      const barrel=getActiveBarrel();
+      if(!barrel || barrel.status!=="upcoming" || Number(barrel.distributorInitial)!==0 ||
+         !distributorDirectory.some(d=>d.id===barrel.distributorId && d.is_active)){
+        showToast("Select an UPCOMING release with an active distributor and no confirmed yield.","warning");return;
+      }
+      if(document.getElementById("admin-barrel-yield-dialog"))return;
+      const dialog=document.createElement("dialog");dialog.id="admin-barrel-yield-dialog";
+      dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-lg";
+      dialog.innerHTML=`<form class="space-y-3">
+        <h2 class="font-display font-bold text-lg text-amber-400">Confirm Total Barrel Yield</h2>
+        <p class="text-sm font-semibold">${escapeHTML(barrel.code)} — ${escapeHTML(barrel.name)}</p>
+        <p class="text-xs text-stone-400">This one-time confirmation records all bottles produced for the barrel. It is not a physical retailer receipt.</p>
+        <label class="block text-xs">Total actual bottles produced<input name="quantity" type="number" min="1" step="1" required class="block w-full mt-1 p-2 bg-oak-950 border border-oak-700 rounded"></label>
+        <label class="block text-xs">Notes<textarea name="notes" maxlength="1000" rows="2" class="block w-full mt-1 p-2 bg-oak-950 border border-oak-700 rounded"></textarea></label>
+        <p role="status" class="text-xs text-amber-300"></p>
+        <div class="flex justify-end gap-3"><button type="button" class="by-cancel border border-oak-700 rounded-lg px-4 py-2">Cancel</button>
+        <button type="submit" class="bg-amber-500 text-oak-950 rounded-lg font-bold px-4 py-2">Confirm Entire Yield</button></div>
+      </form>`;
+      document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove());
+      const form=dialog.querySelector("form"),status=form.querySelector('[role="status"]');
+      dialog.addEventListener("cancel",e=>{if(confirmBarrelYieldBusy)e.preventDefault();});
+      form.querySelector(".by-cancel").onclick=()=>{if(!confirmBarrelYieldBusy)dialog.close();};
+      form.onsubmit=async e=>{
+        e.preventDefault();if(confirmBarrelYieldBusy)return;
+        const q=Number(form.elements.quantity.value);
+        if(!Number.isSafeInteger(q)||q<1||q>2147483647){status.textContent="Enter a positive whole number of bottles.";return;}
+        if(!confirm(`Confirm entire yield of ${q} bottles for ${barrel.code}? This is a one-time inventory initialization.`))return;
+        confirmBarrelYieldBusy=true;const controls=[...form.elements];controls.forEach(x=>x.disabled=true);
+        let committed=false;
+        try{
+          const {data,error}=await supabaseClient.rpc("record_distributor_initial_inventory",{p_barrel_id:barrel.id,p_quantity:q,p_notes:form.elements.notes.value});
+          if(error)throw error;
+          if(!data)throw new Error("No yield confirmation returned. Verify barrel inventory before retrying.");
+          committed=true;
+          try{await syncAllFromSupabase({preserveView:true});dialog.close();showToast("Total barrel yield confirmed.","success");}
+          catch(err){status.textContent="Yield saved; refresh failed. Do not submit again.";form.querySelector(".by-cancel").disabled=false;}
+        }catch(err){status.textContent=(committed?"Yield saved; do not repeat. ":"")+(err.message||String(err));if(!committed)controls.forEach(x=>x.disabled=false);}
+        finally{confirmBarrelYieldBusy=false;}
+      };
+      dialog.showModal();
+    }
+
     function openRetailerDistributorReceipt(barrelId) {
       const b=barrelsStore.find(x=>x.id===barrelId);
-      if(userRole!=="retailer" || !retailerPortalLocationId || !assignedStoreName || !b || b.distributorRemaining<=0 || !supabaseClient) return;
+      const selectedStore=retailerDirectory.find(r=>r.name===assignedStoreName && r.is_active);
+      const locationId = userRole==="admin" ? selectedStore?.id : retailerPortalLocationId;
+      if(!["admin","retailer"].includes(userRole) || !locationId || !selectedStore ||
+        (userRole==="retailer" && locationId!==selectedStore.id) ||
+        !b || Number(b.distributorRemaining)<=0 || !supabaseClient) return;
       if(document.getElementById("retailer-receipt-dialog")) return;
-      const store=assignedStoreName, receivingLocationId=retailerPortalLocationId;
+      const store=assignedStoreName, receivingLocationId=locationId, receivingRole=userRole;
       const dialog=document.createElement("dialog"); dialog.id="retailer-receipt-dialog";
       dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-md";
       dialog.innerHTML=`<form class="space-y-3"><h2 class="font-bold text-amber-400">Record Distributor Receipt</h2><p>${escapeHTML(b.code)} — ${escapeHTML(b.name)}</p><p>Receiving retailer: ${escapeHTML(store)}</p><p class="text-xs">Distributor stock: ${b.distributorRemaining} bottles</p><label class="block">Bottles received<input name="quantity" required type="number" min="1" max="${b.distributorRemaining}" step="1" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Physical receipt date<input name="date" required type="date" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Notes<textarea name="notes" class="w-full bg-oak-950 border rounded p-2"></textarea></label><p role="status" class="text-sm"></p><div class="flex gap-3"><button type="button" class="rr-cancel">Cancel</button><button type="submit" class="bg-amber-600 rounded px-4 py-2">Record receipt</button></div></form>`;
@@ -7542,7 +7605,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
       form.querySelector(".rr-cancel").onclick=()=>{if(!busy)dialog.close();};
       form.onsubmit=async e=>{e.preventDefault();if(busy)return;const q=Number(form.elements.quantity.value),date=form.elements.date.value,notes=form.elements.notes.value;
-        if(userRole!=="retailer"||assignedStoreName!==store||retailerPortalLocationId!==receivingLocationId||!Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
+        if(userRole!==receivingRole||assignedStoreName!==store||(receivingRole==="retailer" && retailerPortalLocationId!==receivingLocationId)||!Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
         if(!confirm(`Confirm physical receipt of ${q} bottles at ${store}?`))return;
         busy=true; const controls=[...form.elements];controls.forEach(x=>x.disabled=true);let committed=false;
         try {const {data,error}=await supabaseClient.rpc("receive_distributor_inventory",{p_barrel_id:b.id,p_retailer_id:receivingLocationId,p_quantity:q,p_receipt_date:date,p_notes:notes});if(error)throw error;if(!data)throw new Error("Receipt confirmation unavailable; check history before retrying.");committed=true;
@@ -8095,6 +8158,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         switch (action) {
           case "retailer-redistribute-barrel":
             void openRetailerTransferDialog(btn.dataset.barrelId);
+            break;
+          case "admin-confirm-barrel-yield":
+            openAdminBarrelYield();
             break;
           case "retailer-distributor-receipt":
             openRetailerDistributorReceipt(btn.dataset.barrelId);
