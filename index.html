@@ -3498,6 +3498,34 @@ function setupContextHowto(){
         pf.onsubmit=async e=>{e.preventDefault();if(editingBarrel)return;if(new URLSearchParams(new FormData(f)).toString()!==initial){showToast("Save or revert release coordination changes first.","warning");return;}const p=Object.fromEntries(new FormData(pf));const members=p.members.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);delete p.members;for(const k of ["tasting_proof","estimated_bottles","age_years","age_months"])p[k]=p[k]==null||p[k]===""?null:Number(p[k]);if(p.tasting_proof!==null&&!(p.tasting_proof>0&&p.tasting_proof<=200)){showToast("Tasting proof must be greater than 0 and at most 200","warning");return;}if(p.age_statement==="stated"&&p.age_years===null&&p.age_months===null){showToast("Enter stated age","warning");return;}editingBarrel=true;const btn=pf.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("edit_upcoming_pick_details",{p_id:b.id,p,members});if(error)throw error;saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Pick information saved","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
         const section=document.createElement("form");section.className="space-y-2 mt-5 border-t border-oak-700 pt-4";section.innerHTML='<h3 class="font-bold">Distributor Assignment</h3><p>Current: '+escapeHTML(current?.name||"Unassigned")+'</p><p>Brand Directory: '+escapeHTML(replacement?.name||"No active assignment")+'</p>';
         if(eligible){section.innerHTML+='<label class="block text-xs">Reassignment reason<textarea required name="reason" class="w-full bg-oak-950 rounded p-2"></textarea></label><button type="submit" class="w-full bg-amber-600 rounded p-2 font-bold">Approve Distributor Reassignment</button>';section.onsubmit=async e=>{e.preventDefault();if(editingBarrel)return;if(new URLSearchParams(new FormData(f)).toString()!==initial||new URLSearchParams(new FormData(pf)).toString()!==pickInitial){showToast("Save or revert pending changes first.","warning");return;}if(!confirm("Approve distributor reassignment? Historical assignment will be retained."))return;editingBarrel=true;const btn=section.querySelector("button");btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("reassign_upcoming_distributor",{p_id:b.id,p_expected_old:fresh.distributor_id,p_replacement:replacement.id,p_reason:section.elements.reason.value});if(error)throw error;saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Distributor reassignment saved","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};}else if(mismatch){section.innerHTML+='<p class="text-xs">Inventory history or quantities prevent ordinary reassignment. Controlled reconciliation required.</p>';}dialog.append(section);
+        const artworkForm=document.createElement("form");
+        artworkForm.className="space-y-3 mt-5 border-t border-oak-700 pt-4";
+        artworkForm.innerHTML=`<h3 class="font-bold">Tater Sticker Artwork</h3><p class="text-xs text-stone-400">Upload separately from release coordination. Save pending coordination changes first. PNG/JPEG/WebP, 5 MB maximum. Previous files retained for historical reference.</p><p class="text-xs">Current artwork: ${fresh.sticker_image_url?"Uploaded":"None"}</p><input type="file" accept="image/png,image/jpeg,image/webp" data-art-file class="block w-full text-xs"><img data-art-preview class="hidden max-h-32 object-contain" alt="New sticker preview"><button type="submit" class="w-full bg-amber-600 rounded p-2 font-bold">Upload and Assign Tater Sticker</button><button type="button" data-art-remove class="w-full border rounded p-2">Remove Current Sticker Artwork</button>`;
+        dialog.append(artworkForm);
+        const artFile=artworkForm.querySelector("[data-art-file]"),artPreview=artworkForm.querySelector("[data-art-preview]");
+        artFile.onchange=()=>{artPreview.classList.add("hidden");artPreview.removeAttribute("src");const file=artFile.files?.[0];if(!file)return;const err=stickerFileError(file);if(err){showToast(err,"warning");artFile.value="";return;}const reader=new FileReader();reader.onload=()=>{if(artFile.files?.[0]===file){artPreview.src=reader.result;artPreview.classList.remove("hidden");}};reader.readAsDataURL(file);};
+        const artworkPending=()=>new URLSearchParams(new FormData(f)).toString()!==initial||new URLSearchParams(new FormData(pf)).toString()!==pickInitial;
+        const saveArtwork=async remove=>{
+          if(editingBarrel)return;
+          if(artworkPending()){showToast("Save or revert pending coordination and pick changes first.","warning");return;}
+          if(!fresh.has_sticker&&!remove){showToast("Enable Tater Sticker in Release Coordination and save first.","warning");return;}
+          const file=artFile.files?.[0];
+          if(!remove&&stickerFileError(file)){showToast(stickerFileError(file),"warning");return;}
+          if(remove&&!fresh.sticker_image_url){showToast("No existing sticker image to remove.","warning");return;}
+          if(remove&&!confirm("Remove current sticker artwork reference? Existing brand logo will display. Historical file is retained."))return;
+          editingBarrel=true;for(const btn of artworkForm.querySelectorAll("button"))btn.disabled=true;
+          let path=null,saved=false;
+          try{
+            let url=null;
+            if(!remove){const ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file.type];path=crypto.randomUUID()+"."+ext;const bucket=supabaseClient.storage.from("tater-stickers");const {error:uploadError}=await bucket.upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError;url=bucket.getPublicUrl(path).data.publicUrl;}
+            const {error}=await supabaseClient.rpc("set_upcoming_sticker_artwork",{p_id:b.id,p_url:url});
+            if(error)throw error;
+            saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast(remove?"Sticker artwork removed; brand logo fallback restored":"Tater Sticker artwork assigned","success");
+          }catch(err){if(!saved&&path){const {error:cleanError}=await supabaseClient.storage.from("tater-stickers").remove([path]);if(cleanError)console.warn("Failed uploaded-file cleanup",cleanError);}showToast(saved?"Artwork saved; refresh the page.":err.message,"warning");}
+          finally{editingBarrel=false;for(const btn of artworkForm.querySelectorAll("button"))btn.disabled=false;}
+        };
+        artworkForm.onsubmit=e=>{e.preventDefault();saveArtwork(false);};
+        artworkForm.querySelector("[data-art-remove]").onclick=()=>saveArtwork(true);
         dialog.showModal();
       }catch(err){showToast(err.message,"warning");}
     }
