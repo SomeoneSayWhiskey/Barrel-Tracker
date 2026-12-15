@@ -2641,7 +2641,7 @@ function setupContextHowto(){
       if(correctionButton)correctionButton.classList.toggle("hidden",Number(b.distributorInitial)<=0);
       const hostReceiptButton = document.getElementById("admin-barrel-host-receipt");
       if(hostReceiptButton)hostReceiptButton.classList.toggle("hidden",! (
-        userRole==="admin" && ["upcoming","active"].includes(b.status) &&
+        userRole==="admin" && ["upcoming","active","completed"].includes(b.status) &&
         Number(b.distributorRemaining)>0 &&
         retailerDirectory.some(r=>r.name===b.primaryRetailer && r.is_active)));
       const yieldButton = document.getElementById("admin-barrel-confirm-yield");
