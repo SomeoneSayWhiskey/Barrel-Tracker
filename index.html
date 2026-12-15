@@ -7734,6 +7734,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const input=panel.querySelector("[data-quantity]"), sale=panel.querySelector("[data-sale]"), ret=panel.querySelector("[data-return]"), status=panel.querySelector("[data-status]");
       const inventory=panel.closest("[data-sales-card],[data-prior-sales-card]")?.querySelector("[data-current-inventory]");
       let quote, busy=false, pending=null;
+      const pendingKey="ssw-bottle-transaction:"+barrelId+":"+retailerId;
+      try { pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null"); } catch(e) { status.textContent="Transaction recovery unavailable. Refresh before proceeding."; return; }
       const validContext=()=>panel.isConnected && assignedStoreName===store && ["admin","retailer"].includes(userRole) && !retailerLocationSwitchBusy && (userRole==="admin" || retailerPortalLocationId===retailerId);
       const controls=()=>{const q=Number(input.value);const valid=validContext() && !busy && quote && Number.isSafeInteger(q)&&q>0&&q<=2147483647;input.disabled=busy||!quote||!!pending;sale.disabled=!valid||q>quote.available||!!pending;ret.disabled=!valid||q>quote.returnable||!!pending;};
       try {
@@ -7745,6 +7747,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         panel.querySelector("[data-pending]").textContent=quote.oot_pending_payment;
         panel.querySelector("[data-returnable]").textContent=quote.returnable;
         controls();
+        if(pending){input.value=pending.p_quantity;offerRetry("Unconfirmed transaction. Retry the same transaction before entering another.");}
       }catch(e){if(inventory)inventory.textContent="Inventory Unavailable";status.textContent="Refresh before recording transactions.";return;}
       input.oninput=controls;
       const submit=async type=>{
@@ -7752,19 +7755,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const q=Number(input.value);if(!Number.isSafeInteger(q)||q<1||q>2147483647||q>(type==="SALE"?quote.available:quote.returnable))return;
         if(!confirm(`Confirm ${type==="SALE"?"sale":"return"} of ${q} bottles at ${store}? Current Inventory: ${quote.available}. New Current Inventory: ${quote.available+(type==="SALE"?-q:q)}.`))return;
         pending={p_id:crypto.randomUUID(),p_barrel:barrelId,p_retailer:retailerId,p_type:type,p_quantity:q,p_expected:quote.available,p_lifecycle:quote.lifecycle};
+        try {sessionStorage.setItem(pendingKey,JSON.stringify(pending));}catch(e){pending=null;status.textContent="Unable to store transaction recovery information. No transaction sent.";controls();return;}
         await send();
       };
+      function offerRetry(message){status.textContent=message;const retry=document.createElement("button");retry.type="button";retry.textContent="Retry same transaction";retry.className="text-amber-400";retry.onclick=()=>{retry.remove();send();};status.append(" ",retry);}
       async function send(){
         if(!validContext()||busy||!pending)return;
         busy=true;controls();let committed=false;
         try{
           const {data,error}=await supabaseClient.rpc("record_bottle_transaction",pending);
           if(error||!data||data.id!==pending.p_id)throw Error(error?.message||"Transaction not confirmed");
-          committed=true;pending=null;input.value="";if(inventory)inventory.textContent=data.inventory_after+" btls";
+          committed=true;sessionStorage.removeItem(pendingKey);pending=null;input.value="";if(inventory)inventory.textContent=data.inventory_after+" btls";
           await syncAllFromSupabase({preserveView:true});if(currentView==="retailer")renderRetailerPortal();if(userRole==="admin")renderAllBarrelsReport();showToast("Transaction recorded.","success");
         }catch(e){
           status.textContent=committed?"Transaction saved. Refresh before recording another.":e.message+" — Refresh inventory or retry the same transaction.";
-          if(!committed){const retry=document.createElement("button");retry.type="button";retry.textContent="Retry same transaction";retry.className="text-amber-400";retry.onclick=()=>{retry.remove();send();};status.append(" ",retry);}
+          if(!committed){offerRetry(status.textContent);}
           else quote=null;
         }finally{busy=false;controls();}
       }
