@@ -2924,33 +2924,8 @@ function setupContextHowto(){
         return;
       }
 
-      await saveBarrelStoreSplitsToDB(b);
       await syncAllFromSupabase();
       showToast(`Saved ${b.name} to Supabase!`, "success");
-    }
-
-    async function saveBarrelStoreSplitsToDB(b) {
-      if (!supabaseClient || !supabaseSession) return;
-      const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
-      const nameToId = {};
-      (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
-      const m = computeBarrelMetrics(b);
-
-      for (const rName of RETAILERS) {
-        // Do not create or alter an inactive retailer assignment. Existing rows survive unchanged.
-        if (!retailerActive(rName)) continue;
-        const rid = nameToId[rName];
-        if (!rid) continue;
-        const allocated = rName === b.primaryRetailer && b.status !== "completed" ? m.netLocalDrop : (Number(b.splits[rName]) || 0);
-        await supabaseClient
-          .from("barrel_retailer_splits")
-          .upsert({
-            barrel_id: b.id,
-            retailer_id: rid,
-            allocated_bottles: allocated,
-            updated_at: new Date().toISOString()
-          }, { onConflict: "barrel_id,retailer_id" });
-      }
     }
 
     // -------------------------------------------------------------------------
@@ -3723,7 +3698,7 @@ function setupContextHowto(){
       b.ootWindowClose = document.getElementById("eb-oot-close").value;
 
       // Preserve historical inactive-store quantities instead of overwriting them with zero.
-      b.splits = { ...previousBarrel.splits, ...Object.fromEntries([...document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input")].map(field=>[field.dataset.store,Number(field.value)||0])) };
+      b.splits = previousBarrel.splits;
 
       if (distributorManaged) {
         for (const key of ["distillery","distilleryId","primaryRetailer","retailerBottles","holdbacks","splits"]) b[key]=previousBarrel[key];
@@ -3769,23 +3744,6 @@ function setupContextHowto(){
 
         b.hasSticker=art.has_sticker; b.stickerImageUrl=art.sticker_image_url;
         if(previousBarrel.stickerImageUrl!==art.sticker_image_url)await cleanupSticker(previousBarrel.stickerImageUrl);
-        if (!distributorManaged) {
-        const { data: retailersData } = await supabaseClient.from("retailers").select("id, name");
-        const nameToId = {};
-        (retailersData || []).forEach(r => { nameToId[r.name] = r.id; });
-        for (const rName of RETAILERS) {
-          // Historical inactive-store splits are immutable through this editor.
-          if (!retailerActive(rName)) continue;
-          const rid = nameToId[rName];
-          if (!rid) continue;
-          await supabaseClient.from("barrel_retailer_splits").upsert({
-            barrel_id: barrelId,
-            retailer_id: rid,
-            allocated_bottles: b.splits[rName] || 0,
-            updated_at: new Date().toISOString()
-          }, { onConflict: "barrel_id,retailer_id" });
-        }
-        }
         if (!distributorManaged && await syncCompletedBarrelToPriorPicks(b) === false) return;
         if (distributorManaged) {
           await syncAllFromSupabase({preserveView:true});
@@ -3802,7 +3760,7 @@ function setupContextHowto(){
       closeEditBarrelModal();
       renderAllBarrelsReport();
       loadBarrelIntoUI();
-      showToast(`Updated ${b.name} (${b.code}) & store inventory.`, "success");
+      showToast(`Updated ${b.name} (${b.code}); store inventory preserved.`, "success");
     }
 
     function exportAllBarrelsCSV() {
@@ -8356,7 +8314,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
         } else if (el.dataset.action === "update-retailer-split") {
-          updateRetailerSplit(el.dataset.store, Number(el.value));
+          showToast("Manual allocations are retired. Use inventory transfers.", "warning");
         } else if (el.dataset.action === "update-team-req") {
           updateTeamReq(el.dataset.teamType, Number(el.dataset.idx), Number(el.value));
         } else if (el.dataset.action === "update-picker-name") {
@@ -8368,7 +8326,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         } else if (el.id === "hist-search-input") {
           renderOOTMemberHistoryReport();
         } else if (el.classList.contains("eb-store-inv-input")) {
-          updateEditModalStoreTotal();
+          // Store quantities are no longer editable in this form.
         }
       });
 
