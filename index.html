@@ -1412,7 +1412,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
     function getPublicDropBarrel() {
       if (!barrelsStore.length) return null;
-      return barrelsStore.find(b => b.status === "active") || null;
+      // Member submissions must use the same live OOT window filter as the form.
+      // ACTIVE alone does not make a barrel eligible before its opening time.
+      return openMemberReleases()[0] || null;
     }
 
     function showToast(message, type = "info") {
