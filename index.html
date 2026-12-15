@@ -3265,12 +3265,43 @@ function setupContextHowto(){
     function stickerURL(value) {
       try { const u = new URL(value); return u.origin === "https://eaaawoedrgtwplpsqmtr.supabase.co" && u.pathname.startsWith("/storage/v1/object/public/tater-stickers/") ? u.href : ""; } catch { return ""; }
     }
-    function releaseArtworkChoices(b) {
+    // Feature 027-04D-R: original SSW text cards; no third-party artwork.
+    const brandIdentifierCards=new Map();
+    function brandIdentifierCard(name){
+      const label=String(name||"").trim().slice(0,160);
+      if(!label)return "";
+      if(brandIdentifierCards.has(label))return brandIdentifierCards.get(label);
+      try{
+        const canvas=document.createElement("canvas");canvas.width=960;canvas.height=540;
+        const ctx=canvas.getContext("2d");if(!ctx)return "";
+        ctx.fillStyle="#000";ctx.fillRect(0,0,960,540);
+        ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+        const words=label.split(" ").filter(Boolean);let lines=[],size=88;
+        for(;size>=30;size-=2){
+          ctx.font="bold "+size+"px Arial, Helvetica, sans-serif";
+          lines=[];let line="";
+          for(const word of words){
+            const candidate=line?line+" "+word:word;
+            if(line&&ctx.measureText(candidate).width>840){lines.push(line);line=word;}
+            else line=candidate;
+          }
+          if(line)lines.push(line);
+          if(lines.length<=4&&lines.every(t=>ctx.measureText(t).width<=850)&&lines.length*size*1.2<=380)break;
+        }
+        if(size<30){size=30;ctx.font="bold 30px Arial, Helvetica, sans-serif";}
+        const step=size*1.2,top=270-(lines.length-1)*step/2;
+        lines.forEach((line,i)=>ctx.fillText(line,480,top+i*step,850));
+        const url=canvas.toDataURL("image/png");
+        if(!url.startsWith("data:image/png;base64,"))return "";
+        brandIdentifierCards.set(label,url);return url;
+      }catch(e){console.warn("Brand identifier render unavailable",e);return "";}
+    }
+    function releaseArtworkChoices(b){
       const choices=[];
       const sticker=b.hasSticker?stickerURL(b.stickerImageUrl):"";
       if(sticker)choices.push({url:sticker,label:"Tater sticker"});
-      const path=b.brandLogoPath;
-      if(typeof path==="string"&&/^[0-9a-f-]{36}\/[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp)$/.test(path))choices.push({url:supabaseClient.storage.from("brand-logos").getPublicUrl(path).data.publicUrl,label:"Brand logo"});
+      const identifier=brandIdentifierCard(b.distillery);
+      if(identifier)choices.push({url:identifier,label:String(b.distillery)+" brand identifier"});
       choices.push({url:supabaseClient.storage.from("ssw-branding").getPublicUrl("ssw-logo.png").data.publicUrl,label:"Someone Say Whiskey logo"});
       return choices;
     }
