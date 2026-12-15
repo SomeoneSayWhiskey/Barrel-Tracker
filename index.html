@@ -934,18 +934,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="oot-setaside-list" class="space-y-3"><p class="text-xs text-stone-400">No data loaded.</p></div>
           <p class="text-xs text-amber-300/90">If commitments change after confirmation, a “Review changed quantity” flag appears. Recheck the physical bottles and save a new verified count. An acknowledgment never blocks ordering or local release.</p>
         </div>
-        <div id="oot-sc-worklists" class="space-y-4 print:hidden">
-          <div id="oot-sc-collection-panel" class="rounded-xl border border-sky-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-sky-300">Shipping Coordinator — Purchase / Collect from Retailers</h3>
-            <p class="text-xs text-stone-400">Outstanding PAID bottle quantities only, grouped by retailer, with expected tax-inclusive bottle purchase totals. A complete physical pickup removes the bottle line.</p>
-            <div id="oot-sc-collection-list" class="space-y-3 text-sm">Loading…</div>
-          </div>
-          <div id="oot-sc-held-panel" class="rounded-xl border border-amber-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-amber-300">Collect from Prior Shipping Coordinators</h3>
-            <p class="text-xs text-stone-400">Paid/Held stays with its original SC until Shipped in OOT Ops. Shipping funds shown are recorded member fees expected, not acknowledged handoff cash.</p>
-            <div id="oot-sc-held-list" class="space-y-3 text-sm">Loading…</div>
-          </div>
-        </div>
         <details class="rounded-lg border border-oak-700 p-3 print:hidden"><summary class="text-xs text-stone-400 cursor-pointer">Reservation overview (includes unpaid orders)</summary>
         <div class="rounded-xl border border-oak-700 overflow-x-auto">
           <table class="w-full text-left text-xs" id="oot-pull-table">
@@ -955,6 +943,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
         </details>
+        <div id="oot-sc-worklists" class="space-y-4 print:hidden">
+          <div id="oot-sc-collection-panel" class="rounded-xl border border-sky-700/50 p-4 space-y-2">
+            <h3 class="font-display font-bold text-sky-300">Shipping Coordinator — Purchase / Collect from Retailers</h3>
+            <p class="text-xs text-stone-400">Outstanding PAID bottle quantities only, grouped by retailer, with expected tax-inclusive bottle purchase totals. A complete physical pickup removes the bottle line.</p>
+            <div id="oot-sc-collection-list" class="space-y-3 text-sm">Loading…</div>
+          </div>
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
@@ -969,6 +963,12 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
             <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
           </details>
+        </div>
+          <div id="oot-sc-held-panel" class="rounded-xl border border-amber-700/50 p-4 space-y-2">
+            <h3 class="font-display font-bold text-amber-300">Collect from Prior Shipping Coordinators</h3>
+            <p class="text-xs text-stone-400">Paid/Held stays with its original SC until Shipped in OOT Ops. Shipping funds shown are recorded member fees expected, not acknowledged handoff cash.</p>
+            <div id="oot-sc-held-list" class="space-y-3 text-sm">Loading…</div>
+          </div>
         </div>
       </div>
       <div id="oot-print-output" style="display:none"></div>
