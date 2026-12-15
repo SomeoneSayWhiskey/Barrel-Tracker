@@ -7761,14 +7761,15 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const barrelCards = barrelsStore.length
         ? barrelsStore.filter(b => ["upcoming","active"].includes(b.status)).map(b => {
             const split = b.retailerSplitRecords?.[store] || null;
-            const allocated = userRole === "retailer" && b.effectiveAllocatedBottles != null
-              ? b.effectiveAllocatedBottles
-              : userRole === "admin" && b.status === "active" && b.primaryRetailer === store
-                ? computeBarrelMetrics(b).netLocalDrop
-                : (split?.allocatedBottles || 0);
+            // Store receipts/transfers are authoritative. Never replace the
+            // physical retailer balance with the legacy barrel-yield waterfall.
+            const received = split ? Number(split.allocatedBottles) :
+              (userRole === "retailer" && b.effectiveAllocatedBottles != null
+                ? Number(b.effectiveAllocatedBottles) : null);
             const soldOnline = split?.soldOnline || 0;
             const pickedUp = split?.pickedUpInStore || 0;
-            const remaining = Math.max(0, allocated - soldOnline - pickedUp);
+            const remaining = received == null ? null :
+              Math.max(0, received - soldOnline - pickedUp);
             const holdbackTotal = (Number(b.holdbacks?.store) || 0)
               + (Number(b.holdbacks?.artists) || 0)
               + (Number(b.holdbacks?.gifts) || 0);
@@ -7794,15 +7795,15 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                     <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))}</div>
                   </div>
                   <div class="sm:text-right">
-                    <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Allocation</div>
-                    <div class="text-2xl font-mono font-bold text-emerald-400">${allocated} btls</div>
-                    ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">No allocation record assigned</div>' : ""}
+                    <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Bottles Received</div>
+                    <div class="text-2xl font-mono font-bold text-emerald-400">${received == null ? "—" : received} btls</div>
+                    ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">Store inventory record unavailable</div>' : ""}
                   </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-oak-800 pt-3">
                   ${metricControl("sold_online", "Sold online", soldOnline)}
                   ${metricControl("picked_up_in_store", "Picked up in store", pickedUp)}
-                  <div><div class="text-[10px] text-stone-400">Remaining allocation</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining}</div></div>
+                  <div><div class="text-[10px] text-stone-400">Remaining store inventory</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining == null ? "—" : remaining}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
                 ${["admin","retailer"].includes(userRole) && b.status==="active" &&
@@ -7822,7 +7823,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                   </button>
                 </div>` : ""}
                 <div class="text-[10px] text-stone-400 border-t border-oak-800 pt-2">
-                  Barrel totals: ${Number(b.producerBottles) || 0} producer bottles • ${Number(b.retailerBottles) || 0} retailer bottles
+                  Confirmed barrel yield: ${Number(b.distributorInitial)>0 ? Number(b.distributorInitial) : "not confirmed"} bottles • Distributor remaining: ${Number(b.distributorRemaining)||0}
                   <span class="mx-1">•</span> Holdbacks: ${holdbackTotal} total (store ${Number(b.holdbacks?.store) || 0}, artists ${Number(b.holdbacks?.artists) || 0}, gifts ${Number(b.holdbacks?.gifts) || 0})
                 </div>
               </div>
