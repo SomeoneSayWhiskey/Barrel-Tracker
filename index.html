@@ -3070,6 +3070,11 @@ function setupContextHowto(){
         finally{dateEl.disabled=false;personEl.disabled=false;update();}
       });
     }
+    // Keep section preferences while data refreshes; defaults apply on first load.
+    const allBarrelsExpandedSections = {
+      picked: true, upcoming: false, active: true,
+      completed: false, archived: false, cancelled: false
+    };
     function renderAllBarrelsReport() {
       renderShippingIssues();
       const tbody = document.getElementById("all-barrels-tbody");
@@ -3163,8 +3168,25 @@ function setupContextHowto(){
       const sections = allBarrelsFilter === "all" ? order : order.filter(status => status === allBarrelsFilter);
       tbody.innerHTML = sections.map(status => {
         const rows = filtered.filter(b => b.status === status);
-        return `<tr class="bg-oak-900 border-t-2 border-oak-700"><th scope="rowgroup" colspan="9" class="px-3 py-3 text-left"><span class="inline-block px-3 py-1 rounded-lg border font-bold tracking-wide uppercase ${statusStyles[status]}">${status}</span><span class="ml-3 text-stone-400 font-normal">${rows.length} ${rows.length === 1 ? "barrel" : "barrels"}</span></th></tr>` + (rows.length ? rows.map(renderRow).join("") : `<tr><td colspan="9" class="px-3 py-4 text-stone-400">No ${status} barrels${q ? " match your search" : ""}.</td></tr>`);
+        const expanded=allBarrelsExpandedSections[status]===true;
+        const details=expanded ? (rows.length ? rows.map(renderRow).join("") : `<tr><td colspan="9" class="px-3 py-4 text-stone-400">No ${status} barrels${q ? " match your search" : ""}.</td></tr>`) : "";
+        return `<tr class="bg-oak-900 border-t-2 border-oak-700"><th scope="rowgroup" colspan="9" class="p-0 text-left">
+          <button type="button" data-toggle-barrel-section="${status}" aria-expanded="${expanded}" aria-label="${expanded?"Collapse":"Expand"} ${status} barrels" class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-oak-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">
+            <span aria-hidden="true" class="w-4 text-amber-300">${expanded?"▾":"▸"}</span>
+            <span class="inline-block px-3 py-1 rounded-lg border font-bold tracking-wide uppercase ${statusStyles[status]}">${status}</span>
+            <span class="text-stone-400 font-normal">${rows.length} ${rows.length===1?"barrel":"barrels"}</span>
+            <span class="ml-auto text-xs text-stone-400">${expanded?"Collapse":"Expand"}</span>
+          </button></th></tr>` + details;
       }).join("");
+      // A single delegated handler survives table regeneration without duplicate listeners.
+      tbody.onclick=event=>{
+        const button=event.target.closest?.("[data-toggle-barrel-section]");
+        if(!button || !tbody.contains(button))return;
+        const section=button.dataset.toggleBarrelSection;
+        if(!Object.prototype.hasOwnProperty.call(allBarrelsExpandedSections,section))return;
+        allBarrelsExpandedSections[section]=!allBarrelsExpandedSections[section];
+        renderAllBarrelsReport();
+      };
     }
 
     async function syncCompletedBarrelToPriorPicks(b) {
