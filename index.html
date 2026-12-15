@@ -21,6 +21,14 @@
       color: #f5f5f4;
       font-family: 'Inter', sans-serif;
     }
+    /* Feature 027: quiet the underlying page for every native modal dialog.
+       Native dialog backdrops are not affected by custom overlay utility classes. */
+    dialog:modal::backdrop {
+      background-color: rgba(0, 0, 0, 0.82) !important;
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+    }
+    /* Custom fixed overlays retain their existing dark, blurred background. */
     .font-sans { font-family: 'Inter', sans-serif; }
     .font-display { font-family: 'Cinzel', serif; }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
