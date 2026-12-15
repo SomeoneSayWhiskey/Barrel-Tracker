@@ -168,6 +168,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <i data-lucide="database" class="w-3.5 h-3.5"></i>
               <span>All Barrels</span>
             </button>
+            <button id="tab-reports" type="button" data-action="switch-view" data-view="reports" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="chart-column" class="w-3.5 h-3.5"></i><span>Reports</span></button>
             <button id="tab-oot" type="button" data-action="switch-view" data-view="oot" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
               <span>OOT Ops</span>
@@ -663,6 +664,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
       </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: OOT OPS PORTAL (PAYMENT VERIFICATION, MANIFEST & DELETE)      -->
+    <!-- ===================================================================== -->
+    <section id="view-reports" class="hidden space-y-6">
+      <h1 class="font-display font-bold text-xl text-amber-400">Reports</h1>
       <div id="bottle-sales-report" class="glass-card rounded-2xl p-6 space-y-4" hidden>
         <h2 class="font-display font-bold text-lg text-amber-400">Bottle Sales and Returns</h2>
         <p class="text-xs text-stone-400">Recorded retailer transactions only. Historical undated sales and OOT orders are excluded. Dates use Central time.</p>
@@ -678,9 +686,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- VIEW 4: OOT OPS PORTAL (PAYMENT VERIFICATION, MANIFEST & DELETE)      -->
-    <!-- ===================================================================== -->
     <section id="view-oot" class="hidden space-y-6">
       <div class="glass-card rounded-2xl p-6 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-oak-700 pb-4">
@@ -1599,7 +1604,7 @@ function setupContextHowto(){
       document.querySelectorAll('[data-context-howto-view]').forEach(b=>{b.hidden=!contextHowtoEligible(b.dataset.contextHowtoView)});
       if (!howtoEligible()) clearHowto({hideTab: true});
       else void refreshHowto(currentView === "howto");
-      if (userRole !== "admin") hideOOTSandbox023Controls();
+      if (userRole !== "admin") {hideOOTSandbox023Controls();prepareBottleSalesReport();if(currentView==="reports")switchView("member");}
       const adminTabs = document.querySelectorAll(".admin-only");
       const storeTabs = document.querySelectorAll(".store-only");
       const adminOrStoreTabs = document.querySelectorAll(".admin-or-store");
@@ -1843,7 +1848,7 @@ function setupContextHowto(){
         clearHowto();
         void refreshHowto(false);
       }
-      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview") && userRole !== "admin") {
+      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview" || view === "reports") && userRole !== "admin") {
         openSupabaseAuthModal();
         return;
       }
@@ -1858,7 +1863,7 @@ function setupContextHowto(){
       currentView = view;
       document.body.classList.toggle('howto-print-protected',view==='howto');
       updateOOTQueueBadge();
-      ["member", "admin", "barrels", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
+      ["member", "admin", "barrels", "reports", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
@@ -1881,6 +1886,8 @@ function setupContextHowto(){
         loadBarrelIntoUI();
       } else if (view === "barrels") {
         renderAllBarrelsReport();
+      } else if (view === "reports") {
+        prepareBottleSalesReport();
       } else if (view === "oot") {
         void refreshOOTSandbox023Controls();
         renderOOTPortalTable();
@@ -3115,7 +3122,6 @@ function setupContextHowto(){
     }
 
     function renderAllBarrelsReport() {
-      prepareBottleSalesReport();
       renderShippingIssues();
       const tbody = document.getElementById("all-barrels-tbody");
       if (!tbody) return;
