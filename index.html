@@ -3488,6 +3488,129 @@ function setupContextHowto(){
       };
       dialog.showModal();
     }
+    // Feature 027: stage-specific activation, matching PICKED → UPCOMING.
+    async function openUpcomingActivation(barrelId, parentDialog){
+      if(userRole!=="admin"||!supabaseSession||editingBarrel||document.getElementById("upcoming-activation-dialog"))return;
+      const dialog=document.createElement("dialog");
+      dialog.id="upcoming-activation-dialog";
+      dialog.className="bg-oak-900 text-stone-100 border border-emerald-700 rounded-xl p-5 w-[95vw] max-w-2xl max-h-[85vh] overflow-auto";
+      dialog.innerHTML='<p role="status" class="text-amber-300">Loading activation prerequisites…</p>';
+      document.body.append(dialog);
+      dialog.onclose=()=>dialog.remove();
+      dialog.showModal();
+      try{
+        const [barrelResult,rolesResult,profilesResult,cutoffResult,storesResult,receiptsResult]=await Promise.all([
+          supabaseClient.from("barrels").select("*").eq("id",barrelId).eq("status","upcoming").single(),
+          supabaseClient.from("barrel_coordinators").select("role_key,admin_profile_id").eq("barrel_id",barrelId),
+          supabaseClient.from("admin_profiles").select("id,full_name,is_active").eq("is_active",true).order("full_name"),
+          supabaseClient.rpc("get_oot_payment_cutoff",{p_barrel_id:barrelId}),
+          supabaseClient.from("barrel_retailer_splits").select("allocated_bottles,retailer_id").eq("barrel_id",barrelId),
+          supabaseClient.from("distributor_inventory_movements").select("retailer_id,movement_type").eq("barrel_id",barrelId).eq("movement_type","release")
+        ]);
+        // The cutoff reader can be unavailable for never-activated barrels; rely on the
+        // required form input rather than preventing activation form entry.
+        for(const result of [barrelResult,rolesResult,profilesResult,storesResult,receiptsResult])
+          if(result.error)throw result.error;
+        const fresh=barrelResult.data;
+        const records=storesResult.data||[];
+        const total=records.reduce((n,x)=>n+Number(x.allocated_bottles||0),0);
+        const hostReceipt=(receiptsResult.data||[]).some(x=>x.retailer_id===fresh.primary_retailer_id);
+        const inventoryOK=Number(fresh.distributor_bottles_initial)>0&&
+          total>0&&total+Number(fresh.distributor_bottles_remaining)===Number(fresh.distributor_bottles_initial)&&hostReceipt;
+        const currentShipping=rolesResult.data.find(x=>x.role_key==="shipping")?.admin_profile_id;
+        const shippingOptions=(profilesResult.data||[]).map(x=>
+          '<option value="'+escapeHTML(x.id)+'" '+(x.id===currentShipping?'selected':'')+'>'+escapeHTML(x.full_name)+'</option>').join("");
+        const dateValue=d=>String(d||"").slice(0,10);
+        const localTimeValue=d=>{
+          if(!d)return "";
+          const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(d));
+          const get=k=>parts.find(x=>x.type===k)?.value||"";
+          return [get("year"),get("month"),get("day")].join("-")+"T"+get("hour")+":"+get("minute");
+        };
+        const input=(name,label,type,value,extras="")=>'<label class="block text-xs">'+label+
+          '<input name="'+name+'" type="'+type+'" value="'+escapeHTML(String(value??""))+
+          '" '+extras+' class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2"></label>';
+        const cutoffValue=typeof cutoffResult.data==="string"?cutoffResult.data.slice(0,10):
+          dateValue(cutoffResult.data?.cutoff_date);
+        dialog.innerHTML='<form class="space-y-4">'+
+          '<h2 class="text-lg font-bold text-emerald-300">Advance to ACTIVE — '+escapeHTML(fresh.code)+'</h2>'+
+          '<div class="grid grid-cols-4 gap-1 text-center text-xs"><span>PICKED</span><span>UPCOMING</span><strong class="bg-emerald-700 rounded p-2">ACTIVE</strong><span>COMPLETED</span></div>'+
+          '<p class="text-xs text-stone-300">Finalize the release before activating. This stage transition does not move or allocate bottles.</p>'+
+          '<section class="border border-oak-700 rounded p-3 space-y-2"><h3 class="font-semibold text-amber-300">Verified prerequisites</h3>'+
+          '<p class="text-xs">Host inventory received: '+(hostReceipt?'Yes':'No')+
+          ' · Distributor: '+Number(fresh.distributor_bottles_remaining)+
+          ' · Retailers: '+total+' · Confirmed yield: '+Number(fresh.distributor_bottles_initial)+'</p>'+
+          '<p class="text-xs '+(inventoryOK?'text-emerald-300':'text-rose-300')+'">'+
+          (inventoryOK?'Inventory reconciles; prior receipts and retailer transfers will remain unchanged.':'Inventory must reconcile and include a physical host receipt before activation.')+'</p>'+
+          '<p class="text-xs">Proof: '+escapeHTML(String(fresh.proof??"Not set"))+
+          ' · Age: '+escapeHTML(fresh.age_statement==="nas"?"Unstated":fresh.age_statement==="stated"?"Stated":"Not confirmed")+'</p></section>'+
+          '<section class="space-y-3"><h3 class="font-semibold text-amber-300">Required ACTIVE release fields</h3>'+
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'+
+          input("drop","Drop date","date",dateValue(fresh.drop_date),"required")+
+          input("open","OOT signup opens (Central)","datetime-local",localTimeValue(fresh.oot_window_open),"required")+
+          input("close","OOT signup closes (Central)","datetime-local",localTimeValue(fresh.oot_window_close),"required")+
+          input("cutoff","Final payment cutoff date (6 PM Central)","date",cutoffValue,"required")+
+          input("price","Retail cost ($)","number",fresh.retail_cost,'required min="0.01" max="100000" step="0.01"')+
+          input("tax","Tax rate (%)","number",fresh.tax_rate_pct,'required min="0" max="30" step="0.01"')+
+          input("limit","Max bottles per member (blank = no limit)","number",fresh.max_bottles_per_member,'min="1" step="1"')+
+          '</div><label class="block text-xs">Payment &amp; Shipping Coordinator'+
+          '<select name="shipping" required class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">'+
+          '<option value="">Select an active coordinator</option>'+shippingOptions+'</select></label></section>'+
+          '<label class="flex gap-2 items-start text-xs"><input type="checkbox" name="confirm" required class="mt-0.5">'+
+          '<span>I confirm these ACTIVE release details and that physically received bottles and store transfers are accurately recorded.</span></label>'+
+          '<p data-status role="status" aria-live="polite" class="text-sm text-amber-300"></p>'+
+          '<button type="submit" '+(inventoryOK?'':'disabled')+' class="w-full bg-emerald-700 rounded p-3 font-bold disabled:opacity-40">Confirm &amp; Advance to ACTIVE</button>'+
+          '<button type="button" data-cancel class="w-full border border-oak-700 rounded p-3">Cancel</button></form>';
+        const form=dialog.querySelector("form"),status=dialog.querySelector("[data-status]");
+        form.querySelector("[data-cancel]").onclick=()=>{if(!editingBarrel)dialog.close();};
+        const toCentralISO=value=>{
+          // User-supplied wall time is explicitly interpreted in America/Chicago;
+          // SQL is authoritative for calendar ordering.
+          const [day,time]=value.split("T");
+          if(!day||!time)throw new Error("Enter valid Central signup dates and times.");
+          const guess=new Date(day+"T"+time+":00Z");
+          for(let offset=-7;offset<=-5;offset++){
+            const candidate=new Date(guess.getTime()-offset*3600000);
+            const found=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(candidate);
+            const get=k=>found.find(x=>x.type===k)?.value||"";
+            if([get("year"),get("month"),get("day")].join("-")+"T"+get("hour")+":"+get("minute")===value)
+              return candidate.toISOString();
+          }
+          throw new Error("Invalid Central time (check daylight saving time).");
+        };
+        form.onsubmit=async e=>{
+          e.preventDefault();
+          if(editingBarrel||!form.reportValidity())return;
+          editingBarrel=true;
+          const btn=form.querySelector('[type="submit"]');btn.disabled=true;status.textContent="Activating…";
+          let committed=false;
+          try{
+            const data=new FormData(form);
+            const {error}=await supabaseClient.rpc("advance_upcoming_barrel",{
+              p_id:barrelId,
+              p_drop_date:data.get("drop"),
+              p_oot_open:toCentralISO(data.get("open")),
+              p_oot_close:toCentralISO(data.get("close")),
+              p_cutoff_date:data.get("cutoff"),
+              p_retail_cost:Number(data.get("price")),
+              p_tax_rate:Number(data.get("tax")),
+              p_max_bottles:data.get("limit")===""?null:Number(data.get("limit")),
+              p_shipping_coordinator_id:data.get("shipping")
+            });
+            if(error)throw error;
+            committed=true;dialog.close();if(parentDialog?.open)parentDialog.close();
+            await syncAllFromSupabase({preserveView:true});
+            showToast("Barrel advanced to ACTIVE. Distributor and retailer inventory preserved.","success");
+          }catch(err){
+            if(committed)showToast("Barrel activated; refresh to verify before retrying.","warning");
+            else status.textContent=err.message||String(err);
+          }finally{editingBarrel=false;btn.disabled=false;}
+        };
+      }catch(err){
+        dialog.innerHTML='<div class="space-y-3"><h2 class="font-bold text-rose-300">Unable to load activation</h2><p role="alert">'+escapeHTML(err.message||String(err))+'</p><button type="button" data-cancel class="border rounded p-2">Close</button></div>';
+        dialog.querySelector("[data-cancel]").onclick=()=>dialog.close();
+      }
+    }
     async function openUpcomingCoordination(b){
       if(userRole!=="admin"||!supabaseSession||editingBarrel)return;
       try{
@@ -3558,6 +3681,11 @@ function setupContextHowto(){
             <button type="button" data-host-receipt ${Number(fresh.distributor_bottles_remaining)>0?"":"disabled"}
               class="w-full rounded-lg border border-amber-500 text-amber-300 font-semibold p-2 disabled:opacity-40">Record Host Receipt</button>
           </div>
+          <div class="border border-emerald-600/50 bg-oak-950 rounded-xl p-3 space-y-2">
+            <h3 class="font-bold text-sm text-emerald-300">Next Stage: ACTIVE</h3>
+            <p class="text-xs text-stone-400">When the release is ready, open the activation checklist to finalize OOT timing, retail settings and shipping coordination. Existing physical inventory is preserved.</p>
+            <button type="button" data-advance-active class="w-full rounded-lg border border-emerald-500 text-emerald-300 font-semibold p-2">Advance to ACTIVE</button>
+          </div>
           <p data-record-status role="status" class="text-xs text-amber-300" aria-live="polite"></p>
           <button type="button" data-save-record class="w-full rounded-lg bg-amber-600 text-white font-bold p-3">Save Record</button>
           <button type="button" data-close class="w-full rounded-lg border border-oak-700 p-3">Close</button>`;
@@ -3578,6 +3706,11 @@ function setupContextHowto(){
           if(editingBarrel)return;
           if(unsaved()){showToast("Save or revert record changes before recording physical receipt.","warning");return;}
           dialog.close();openRetailerDistributorReceipt(b.id,true);
+        };
+        actions.querySelector("[data-advance-active]").onclick=()=>{
+          if(editingBarrel)return;
+          if(unsaved()){showToast("Save Record and reopen Edit All before advancing to ACTIVE.","warning");return;}
+          openUpcomingActivation(b.id,dialog);
         };
         const saveButton=actions.querySelector("[data-save-record]");
         saveButton.onclick=async()=>{
