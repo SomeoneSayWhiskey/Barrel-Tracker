@@ -2534,7 +2534,7 @@ function setupContextHowto(){
     // INVENTORY MATH & RECALCULATION
     // -------------------------------------------------------------------------
     function inventoryInputSignature(b) {
-      return JSON.stringify([b.status,b.primaryRetailer,b.retailerBottles,b.distributorRemaining,b.splits,b.holdbacks,b.adminRequests,b.pickerRequests,(b.ootRequests || []).map(o => [o.id,o.qty,o.method,o.paidStatus === "Forfeited"])]);
+      return JSON.stringify([b.status,b.primaryRetailer,b.retailerBottles,b.distributorInitial,b.distributorRemaining,b.splits,b.holdbacks,b.adminRequests,b.pickerRequests,(b.ootRequests || []).map(o => [o.id,o.qty,o.method,o.paidStatus === "Forfeited"])]);
     }
 
     function computeBarrelMetrics(b) {
@@ -2552,7 +2552,9 @@ function setupContextHowto(){
       const pickerTotal = (b.pickerRequests || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
       const holdbackTotal = (Number(b.holdbacks?.store) || 0) + (Number(b.holdbacks?.artists) || 0) + (Number(b.holdbacks?.gifts) || 0);
       const distributorRemaining = Number(b.distributorRemaining) || 0;
-      const primaryGross = Math.max(0, (b.retailerBottles || 0) - distributorRemaining - otherStores - adminTotal - pickerTotal - holdbackTotal);
+      // Distributor-confirmed barrel yield supersedes obsolete manual retailer yield.
+      const confirmedYield = Number(b.distributorInitial)>0 ? Number(b.distributorInitial) : (Number(b.retailerBottles)||0);
+      const primaryGross = Math.max(0, confirmedYield - distributorRemaining - otherStores - adminTotal - pickerTotal - holdbackTotal);
       const ootShipTotal = (b.ootRequests || [])
         .filter(o => o.method === "Ship" && o.paidStatus !== "Forfeited")
         .reduce((s, o) => s + (Number(o.qty) || 0), 0);
