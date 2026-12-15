@@ -987,10 +987,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <button id="retailer-transfer-open" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-xs text-amber-300 font-semibold">Redistribute Inventory</button>
-          <p class="text-[11px] text-stone-400 self-center">UPCOMING barrels · only originating host-store stock · audited</p>
-        </div>
         <div id="retailer-portal-content" class="space-y-4">
           <!-- Populated dynamically -->
         </div>
@@ -3858,7 +3854,7 @@ function setupContextHowto(){
 
     // Feature 027-05C: Host-to-store transfer UI. The database RPC is authoritative.
     let retailerTransferBusy = false;
-    async function openRetailerTransferDialog() {
+    async function openRetailerTransferDialog(barrelId) {
       if (!supabaseSession || !["admin","retailer"].includes(userRole) || retailerTransferBusy) return;
       let dialog = document.getElementById("ssw-retailer-transfer-dialog");
       if (!dialog) {
@@ -3868,7 +3864,7 @@ function setupContextHowto(){
         document.body.append(dialog);
         dialog.addEventListener("cancel", e => { if (retailerTransferBusy) e.preventDefault(); });
       }
-      const previouslySelected = dialog.querySelector("#rt-barrel")?.value || "";
+      if (!barrelId) return;
       try {
         const {data: stores,error: storesError} = await supabaseClient.from("retailers")
           .select("id,name,is_active").order("name");
@@ -3879,7 +3875,7 @@ function setupContextHowto(){
           b.status === "upcoming" && Number(b.distributorInitial) > 0 &&
           byName(b.primaryRetailer) &&
           (userRole === "admin" || byName(b.primaryRetailer)?.id === retailerPortalLocationId));
-        const barrel = candidates.find(b => b.id === previouslySelected) || candidates[0] || null;
+        const barrel = candidates.find(b => b.id === barrelId) || null;
         const source = barrel && byName(barrel.primaryRetailer);
         const targets = activeStores.filter(r => r.id !== source?.id);
         const opt = (id,title,selected) => `<option value="${escapeHTML(id)}" ${selected?"selected":""}>${escapeHTML(title)}</option>`;
@@ -3891,11 +3887,10 @@ function setupContextHowto(){
           </div>
           ${barrel ? `
           <div class="space-y-3 mt-4">
-            <label class="block text-xs">Barrel
-              <select id="rt-barrel" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1">
-                ${candidates.map(b => opt(b.id,b.code+" — "+b.name,b.id===barrel.id)).join("")}
-              </select>
-            </label>
+            <div class="text-xs border border-amber-700/50 rounded-lg p-3">
+              <span class="text-stone-400">Selected release (locked):</span>
+              <strong class="text-amber-300">${escapeHTML(barrel.code)} — ${escapeHTML(barrel.name)}</strong>
+            </div>
             <div class="rounded-lg border border-oak-700 bg-oak-950 p-3 text-xs">
               <div>Originating host retailer: <strong class="text-amber-300">${escapeHTML(source?.name||"Unknown")}</strong></div>
               <div id="rt-available" class="mt-2 text-stone-300" role="status">Checking receipt-backed inventory…</div>
@@ -3937,7 +3932,6 @@ function setupContextHowto(){
         dialog.querySelector("#rt-close").onclick = () => { if (!retailerTransferBusy) dialog.close(); };
         if (!dialog.open) dialog.showModal();
         if (!barrel || !source) return;
-        dialog.querySelector("#rt-barrel").onchange = () => openRetailerTransferDialog();
         const form=dialog.querySelector("#rt-form"), field=form.elements;
         const parts = new Intl.DateTimeFormat("en-CA",{
           timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"
@@ -4016,7 +4010,7 @@ function setupContextHowto(){
               (err.message||String(err));
           } finally {
             retailerTransferBusy=false;
-            if(committed) await openRetailerTransferDialog();
+            if(committed) await openRetailerTransferDialog(barrel.id);
             else controls.forEach(el=>el.disabled=false);
           }
         };
@@ -4027,7 +4021,6 @@ function setupContextHowto(){
       }
     }
 
-    document.getElementById("retailer-transfer-open")?.addEventListener("click",openRetailerTransferDialog);
     async function openDistributorInventoryAdmin(){
       if(userRole!=="admin"||!supabaseSession||distributorInventoryBusy)return;
       let dialog=document.getElementById("distributor-inventory-admin");
@@ -7476,6 +7469,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
               + (Number(b.holdbacks?.artists) || 0)
               + (Number(b.holdbacks?.gifts) || 0);
             const editable = (userRole === "admin" || userRole === "retailer") && !!split;
+            const canRedistribute = b.status === "upcoming" && Number(b.distributorInitial)>0 &&
+              b.primaryRetailer === store && !!retailerDirectory.find(r=>r.name===store && r.is_active) &&
+              (userRole==="admin" || (userRole==="retailer" &&
+                retailerPortalLocationId === retailerDirectory.find(r=>r.name===store)?.id));
             const metricControl = (field, label, value) => editable
               ? `<label class="block text-left"><span class="block text-[10px] text-stone-400 mb-1">${label}</span>
                    <input type="number" min="0" step="1" value="${Number(value) || 0}"
@@ -7506,6 +7503,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                 </div>
                 ${userRole === "retailer" && b.distributorRemaining > 0 ? `<div class="border-t border-oak-800 pt-3"><p class="text-xs text-stone-400">Distributor stock awaiting receipt: ${b.distributorRemaining} bottles (not store inventory)</p><button type="button" data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(b.id)}" class="mt-2 px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button></div>` : ""}
                 ${editable ? `<div class="flex items-center justify-end gap-3"><span class="text-xs text-stone-400">Save both sales counts together</span><button type="button" data-action="save-retailer-sales" data-split-id="${escapeHTML(split.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : ""}
+                ${canRedistribute ? `<div class="flex items-center justify-end gap-3 border-t border-oak-800 pt-3">
+                  <span class="text-[11px] text-stone-400">UPCOMING · host store only · audited</span>
+                  <button type="button" data-action="retailer-redistribute-barrel" data-barrel-id="${escapeHTML(b.id)}"
+                    class="px-4 py-2 rounded-lg border border-amber-500 text-amber-300 font-semibold text-xs">
+                    Redistribute Inventory
+                  </button>
+                </div>` : ""}
                 <div class="text-[10px] text-stone-400 border-t border-oak-800 pt-2">
                   Barrel totals: ${Number(b.producerBottles) || 0} producer bottles • ${Number(b.retailerBottles) || 0} retailer bottles
                   <span class="mx-1">•</span> Holdbacks: ${holdbackTotal} total (store ${Number(b.holdbacks?.store) || 0}, artists ${Number(b.holdbacks?.artists) || 0}, gifts ${Number(b.holdbacks?.gifts) || 0})
@@ -8089,6 +8093,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const action = btn.dataset.action;
 
         switch (action) {
+          case "retailer-redistribute-barrel":
+            void openRetailerTransferDialog(btn.dataset.barrelId);
+            break;
           case "retailer-distributor-receipt":
             openRetailerDistributorReceipt(btn.dataset.barrelId);
             break;
