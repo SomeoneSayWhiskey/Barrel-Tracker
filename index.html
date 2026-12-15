@@ -3274,9 +3274,22 @@ function setupContextHowto(){
       choices.push({url:supabaseClient.storage.from("ssw-branding").getPublicUrl("ssw-logo.png").data.publicUrl,label:"Someone Say Whiskey logo"});
       return choices;
     }
+    function refreshAssignedBrandArtwork(brandId,path) {
+      for(const b of barrelsStore){
+        if(b.distilleryId!==brandId)continue;
+        b.brandLogoPath=path;
+        for(const img of document.querySelectorAll("img[data-release-artwork]")){
+          if(img.dataset.artworkBarrel!==String(b.id))continue;
+          const choices=releaseArtworkChoices(b),first=choices[0],link=img.closest("a");
+          img.dataset.releaseArtwork=JSON.stringify(choices);
+          img.dataset.artworkIndex="0";
+          img.alt=first.label;link.href=first.url;link.hidden=false;img.src=first.url;
+        }
+      }
+    }
     function stickerMarkup(b) {
       const choices=releaseArtworkChoices(b),first=choices[0];
-      return `<a href="${escapeHTML(first.url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img data-release-artwork="${escapeHTML(JSON.stringify(choices))}" src="${escapeHTML(first.url)}" alt="${escapeHTML(first.label)}" class="max-h-32 max-w-full object-contain rounded-lg border border-oak-700" loading="lazy"></a>`;
+      return `<a href="${escapeHTML(first.url)}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2"><img data-artwork-barrel="${escapeHTML(String(b.id))}" data-release-artwork="${escapeHTML(JSON.stringify(choices))}" src="${escapeHTML(first.url)}" alt="${escapeHTML(first.label)}" class="max-h-32 max-w-full object-contain rounded-lg border border-oak-700" loading="lazy"></a>`;
     }
     document.addEventListener("error",e=>{
       const img=e.target;if(!(img instanceof HTMLImageElement)||!img.dataset.releaseArtwork)return;
@@ -4137,8 +4150,8 @@ function setupContextHowto(){
       const f=modal.querySelector("form"),preview=modal.querySelector("[data-preview]");let busy=false,objectUrl=null;
       f.elements.file.onchange=()=>{const file=f.elements.file.files[0];preview.hidden=true;preview.removeAttribute("src");if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2097152||!file.size){f.elements.file.value="";showToast("Choose a PNG, JPEG or WebP up to 2 MB.","warning");return;}const reader=new FileReader();reader.onload=()=>{if(f.elements.file.files[0]!==file)return;preview.src=reader.result;preview.hidden=false;};reader.onerror=()=>showToast("Unable to read image file.","warning");preview.onerror=()=>{preview.hidden=true;f.elements.file.value="";showToast("Unable to decode image file.","warning");};reader.readAsDataURL(file);};
       modal.onclose=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);modal.remove();};modal.oncancel=e=>{if(busy)e.preventDefault();};modal.querySelector("[data-close]").onclick=()=>{if(!busy)modal.close();};
-      f.onsubmit=async e=>{e.preventDefault();if(busy)return;const file=f.elements.file.files[0],source=f.elements.source.value.trim(),ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file?.type];if(!ext||file.size>2097152||!file.size||!/^https:\/\//i.test(source)){showToast("Choose a PNG, JPEG or WebP up to 2 MB and an HTTPS source.","warning");return;}busy=true;const btn=f.querySelector('[type="submit"]');btn.disabled=true;let path=d.id+"/"+crypto.randomUUID()+"."+ext,uploaded=false,saved=false;try{const {error}=await supabaseClient.storage.from("brand-logos").upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;uploaded=true;const result=await supabaseClient.rpc("set_brand_logo",{p_id:d.id,p_path:path,p_source:source});if(result.error)throw result.error;saved=true;modal.close();await openDistilleryDirectory();showToast("Brand logo approved","success");}catch(err){if(uploaded&&!saved){const cleanup=await supabaseClient.storage.from("brand-logos").remove([path]);if(cleanup.error)console.warn("Unassigned logo cleanup failed",cleanup.error);}showToast(saved?"Logo saved; refresh directory.":err.message,"warning");}finally{busy=false;btn.disabled=false;}};
-      const remove=modal.querySelector("[data-remove]");if(remove)remove.onclick=async()=>{if(busy||!confirm("Remove current brand logo? The previous image file will be retained."))return;busy=true;remove.disabled=true;try{const {error}=await supabaseClient.rpc("set_brand_logo",{p_id:d.id,p_path:null,p_source:null});if(error)throw error;modal.close();await openDistilleryDirectory();showToast("Brand logo removed","success");}catch(err){showToast(err.message,"warning");}finally{busy=false;remove.disabled=false;}};modal.showModal();
+      f.onsubmit=async e=>{e.preventDefault();if(busy)return;const file=f.elements.file.files[0],source=f.elements.source.value.trim(),ext={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[file?.type];if(!ext||file.size>2097152||!file.size||!/^https:\/\//i.test(source)){showToast("Choose a PNG, JPEG or WebP up to 2 MB and an HTTPS source.","warning");return;}busy=true;const btn=f.querySelector('[type="submit"]');btn.disabled=true;let path=d.id+"/"+crypto.randomUUID()+"."+ext,uploaded=false,saved=false;try{const {error}=await supabaseClient.storage.from("brand-logos").upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;uploaded=true;const result=await supabaseClient.rpc("set_brand_logo",{p_id:d.id,p_path:path,p_source:source});if(result.error)throw result.error;saved=true;refreshAssignedBrandArtwork(d.id,path);modal.close();await openDistilleryDirectory();showToast("Brand logo approved","success");}catch(err){if(uploaded&&!saved){const cleanup=await supabaseClient.storage.from("brand-logos").remove([path]);if(cleanup.error)console.warn("Unassigned logo cleanup failed",cleanup.error);}showToast(saved?"Logo saved; refresh directory.":err.message,"warning");}finally{busy=false;btn.disabled=false;}};
+      const remove=modal.querySelector("[data-remove]");if(remove)remove.onclick=async()=>{if(busy||!confirm("Remove current brand logo? The previous image file will be retained."))return;busy=true;remove.disabled=true;try{const {error}=await supabaseClient.rpc("set_brand_logo",{p_id:d.id,p_path:null,p_source:null});if(error)throw error;refreshAssignedBrandArtwork(d.id,null);modal.close();await openDistilleryDirectory();showToast("Brand logo removed","success");}catch(err){showToast(err.message,"warning");}finally{busy=false;remove.disabled=false;}};modal.showModal();
     }
     function refreshNewBarrelDirectory(){
       const el=k=>document.getElementById("nb-"+k), d=distilleryDirectory.find(x=>x.name.toLowerCase()===el("distillery").value.trim().toLowerCase()), name=el("distillery").value.trim(), assigned=distributorDirectory.find(x=>x.id===d?.distributor_id), needs=!!name&&!d?.distributor_id;
