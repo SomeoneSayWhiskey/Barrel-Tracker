@@ -7805,7 +7805,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
 
     function bottleTransactionMarkup(barrelId) {
-      return `<div data-bottle-transaction="${escapeHTML(barrelId)}" class="border-t border-oak-800 pt-3 space-y-2"><p class="text-xs text-stone-400">OOT Reserved pending payment: <span data-pending>—</span></p><p class="text-xs text-stone-400">Eligible for return: <span data-returnable>—</span></p><label class="block text-xs">Bottle quantity<input data-quantity type="number" min="1" step="1" class="block w-full bg-oak-900 border border-oak-700 rounded p-2" disabled></label><div class="flex gap-2"><button type="button" data-sale disabled class="bg-amber-600 rounded px-4 py-2 disabled:opacity-50">Sell Bottles</button><button type="button" data-return disabled class="border border-oak-700 rounded px-4 py-2 disabled:opacity-50">Return Bottles</button></div><p data-status role="status" class="text-xs text-amber-300"></p></div>`;
+      return `<div data-bottle-transaction="${escapeHTML(barrelId)}" class="rounded-xl border border-amber-700/70 bg-oak-900/60 p-4 space-y-3">
+        <h3 class="text-sm font-bold text-amber-300">Record a Bottle Sale or Return</h3>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-stone-400">
+          <p>OOT Reserved pending payment: <span data-pending class="font-mono text-stone-100">—</span></p>
+          <p>Eligible for return: <span data-returnable class="font-mono text-stone-100">—</span></p>
+        </div>
+        <label class="block text-sm font-semibold text-stone-100">Quantity to sell or return
+          <input data-quantity type="number" inputmode="numeric" min="1" step="1" placeholder="Enter bottle quantity" class="mt-1 block w-full sm:max-w-xs bg-oak-950 text-stone-100 text-base border-2 border-amber-600/70 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-sale disabled class="bg-amber-600 text-white font-semibold rounded-lg px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed">Sell Bottles</button>
+          <button type="button" data-return disabled class="border border-amber-500 text-amber-300 font-semibold rounded-lg px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed">Return Bottles</button>
+        </div>
+        <p data-status role="status" class="text-xs text-amber-300"></p>
+      </div>`;
     }
     async function loadBottleTransactionPanel(panel,store) {
       const barrelId=panel.dataset.bottleTransaction, retailerId=retailerDirectory.find(r=>r.name===store && r.is_active)?.id;
@@ -7924,7 +7938,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                   </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-oak-800 pt-3">
-                  <div><div class="text-[10px] text-stone-400">Net bottles sold</div><div class="font-mono text-sm">${soldOnline+pickedUp}</div></div>
+                  <div><div class="text-[10px] text-stone-400">Net bottles sold · automatically updated</div><div class="font-mono text-sm">${soldOnline+pickedUp}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
                 ${["admin","retailer"].includes(userRole) && b.status==="active" &&
