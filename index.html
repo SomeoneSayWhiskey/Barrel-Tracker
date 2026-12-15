@@ -1451,7 +1451,7 @@ function howtoNormalize(rows,sandbox){
  if((a.category==="sandbox"||a.article_id.startsWith("SB-"))&&sandbox!==true)throw Error("Restricted catalog");
  if((a.category==="sandbox")!==a.article_id.startsWith("SB-"))throw Error("Invalid classification");
  seen.add(a.article_id);
- return {article_id:a.article_id,category:a.category,title:a.title,version:a.version,label:howtoLabels[a.article_id.split("-")[0]]};
+ return {article_id:a.article_id,category:a.category,title:a.title,version:a.version,sections:Array.isArray(a.sections)?a.sections.filter(v=>typeof v==="string"):[],label:howtoLabels[a.article_id.split("-")[0]]};
  });
 }
 function howtoFilter(rows,query,label){
@@ -1558,11 +1558,11 @@ async function howtoOpen(selected){
 }
 async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=howtoCategory;const pending=refreshHowto(true),valid=howtoGuard(howtoEpoch);await pending;if(valid()&&!ht("search-panel").classList.contains("hidden")){howtoQuery=query;howtoCategory=howtoRows.some(a=>a.label===category)?category:"";howtoShowResults()}}
 
-const contextHowtoMap=Object.freeze({admin:["BC","GS"],barrels:["BC","RT","QR"],oot:["OT","SC","QR"],history:["OT","QR"],profiles:["AD"],"store-overview":["RT"],"oot-pull":["SC","RT","QR"],retailer:["RT","GS","QR"]});
+const contextHowtoMap=Object.freeze({admin:true,barrels:true,oot:true,history:true,profiles:true,"store-overview":true,"oot-pull":true,retailer:true,reports:true});
 let contextHowtoEpoch=0,contextHowtoAbort=null,contextHowtoTrigger=null;
 const ch=id=>document.getElementById("context-howto-"+id);
 function contextHowtoEligible(view=currentView){return howtoEligible()&&Object.hasOwn(contextHowtoMap,view)&& (userRole==="admin"||["retailer","oot-pull"].includes(view))}
-function contextHowtoFilter(rows,view){return rows.filter(a=>(contextHowtoMap[view]||[]).includes(a.article_id.split("-")[0]))}
+function contextHowtoFilter(rows,view){return rows.filter(a=>a.sections.includes(view))}
 function closeContextHowto(restore=false){
  ++contextHowtoEpoch;contextHowtoAbort?.abort();contextHowtoAbort=null;
  const d=ch("dialog");if(d?.open)d.close();ch("content")?.replaceChildren();document.body.classList.remove("context-howto-print");
