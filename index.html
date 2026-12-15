@@ -2198,6 +2198,14 @@ function setupContextHowto(){
         RETAILERS.splice(0, RETAILERS.length, ...["G&G", "Liberty", "Bethany", "Apollo", ...retailerDirectory.map(r=>r.name)].filter((name,i,all)=>all.indexOf(name)===i));
         for (const r of retailerDirectory) { retailerIdToName[r.id] = r.name; retailerNameToId[r.name] = r.id; }
         refreshRetailerSelects();
+        // Feature 027: the Admin Portal yield button requires the authoritative
+        // distributor directory even when no brand editor was opened first.
+        // Load it during admin sign-in/refresh, not as a side effect of Edit All.
+        await loadDistributors();
+      } else {
+        // Never retain the prior administrator's distributor directory on logout
+        // or retailer/public role changes.
+        distributorDirectory = [];
       }
       applyRoleVisibility();
 
