@@ -7486,7 +7486,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                   <div><div class="text-[10px] text-stone-400">Remaining allocation</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
-                ${["admin","retailer"].includes(userRole) && ["upcoming","active"].includes(b.status) &&
+                ${["admin","retailer"].includes(userRole) && b.status==="active" &&
                   Number(b.distributorInitial)>0 && Number(b.distributorRemaining)>0 &&
                   !!retailerDirectory.find(r=>r.name===store && r.is_active) ?
                   `<div class="border-t border-oak-800 pt-3">
