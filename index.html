@@ -507,14 +507,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
                 <label class="block text-stone-400 mb-1">Drop Date</label>
                 <input id="inp-drop-date" type="date" data-barrel-field="dropDate" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
               </div>
-              <div>
-                <label class="block text-stone-400 mb-1">Producer Yield</label>
-                <input id="inp-producer-btls" type="number" min="0" data-barrel-num-field="producerBottles" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-              </div>
-              <div>
-                <label class="block text-stone-400 mb-1">Retailer Yield</label>
-                <input id="inp-retailer-btls" type="number" min="0" data-barrel-num-field="retailerBottles" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-              </div>
+              <input type="hidden" id="inp-producer-btls" value="0"><input type="hidden" id="inp-retailer-btls" value="0">
               <div>
                 <label class="block text-stone-400 mb-1">Retail Price ($)</label>
                 <input id="inp-retail-cost" type="number" step="0.01" min="0" data-barrel-num-field="retailCost" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
@@ -611,7 +604,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="master-kpi-active" class="text-sm font-bold text-emerald-400 mt-1 truncate">None Active</div>
         </div>
         <div class="glass-card rounded-2xl p-4">
-          <div class="text-[11px] text-stone-400 uppercase">Cumulative Retailer Yield</div>
+          <div class="text-[11px] text-stone-400 uppercase">Cumulative Confirmed Barrel Yield</div>
           <div id="master-kpi-yield" class="text-2xl font-mono font-bold text-amber-400 mt-1">0</div>
         </div>
         <div class="glass-card rounded-2xl p-4">
@@ -1157,14 +1150,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div>
-            <label class="block text-stone-400 mb-1">Producer Yield</label>
-            <input id="eb-producer-btls" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div>
-          <div>
-            <label class="block text-stone-400 mb-1">Retailer Yield</label>
-            <input id="eb-retailer-btls" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
-          </div>
+          <input type="hidden" id="eb-producer-btls" value="0"><input type="hidden" id="eb-retailer-btls" value="0">
           <div>
             <label class="block text-stone-400 mb-1">Store HB</label>
             <input id="eb-hb-store" type="number" min="0" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
@@ -2591,7 +2577,7 @@ function setupContextHowto(){
 
       document.getElementById("kpi-producer").textContent = b.producerBottles || 0;
       document.getElementById("kpi-lost").textContent = `${m.lostWH} lost WH`;
-      document.getElementById("kpi-retailer").textContent = b.retailerBottles || 0;
+      document.getElementById("kpi-retailer").textContent = Number(b.distributorInitial)>0 ? Number(b.distributorInitial) : (b.retailerBottles || 0);
       document.getElementById("kpi-distributor-held").textContent = `${m.distributorRemaining} held by distributor`;
       document.getElementById("kpi-other-stores").textContent = m.otherStores;
       document.getElementById("kpi-admin").textContent = m.adminTotal;
@@ -3085,7 +3071,8 @@ function setupContextHowto(){
       document.getElementById("master-kpi-total").textContent = barrelsStore.length;
       const activeB = barrelsStore.filter(b => b.status === "active");
       document.getElementById("master-kpi-active").textContent = activeB.map(b=>b.code).join(", ") || "None Active";
-      const totalYield = barrelsStore.reduce((s, b) => s + (Number(b.retailerBottles) || 0), 0);
+      const totalYield = barrelsStore.reduce((sum, b) => sum +
+        (Number(b.distributorInitial)>0 ? Number(b.distributorInitial) : (Number(b.retailerBottles)||0)), 0);
       document.getElementById("master-kpi-yield").textContent = totalYield;
       const priced = barrelsStore.filter(b => !["picked", "cancelled"].includes(b.status));
       const avgTaxed = priced.length
@@ -4056,8 +4043,7 @@ function setupContextHowto(){
       b.maxBottles = readBottleLimit("eb");
       b.retailCost = Number(document.getElementById("eb-retail-cost").value) || 0;
       b.taxRate = Number(document.getElementById("eb-tax-rate").value) || 8.25;
-      b.producerBottles = Number(document.getElementById("eb-producer-btls").value) || 0;
-      b.retailerBottles = Number(document.getElementById("eb-retailer-btls").value) || 0;
+      // Legacy yield fields are no longer editable. Preserve historical database values.
       b.holdbacks.store = Number(document.getElementById("eb-hb-store").value) || 0;
       b.holdbacks.artists = Number(document.getElementById("eb-hb-artists").value) || 0;
       b.holdbacks.gifts = Number(document.getElementById("eb-hb-gifts").value) || 0;
