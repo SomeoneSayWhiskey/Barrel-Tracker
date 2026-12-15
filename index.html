@@ -988,6 +988,13 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <label for="retailer-barrel-search" class="text-sm font-semibold text-stone-200">Search barrels</label>
+          <input id="retailer-barrel-search" type="search" maxlength="200" autocomplete="off"
+            placeholder="Search code, barrel name, or distillery…"
+            class="flex-1 min-w-0 bg-oak-950 border border-oak-700 rounded-lg px-3 py-2 text-sm text-stone-100 focus:outline-none focus:border-amber-500" />
+          <span id="retailer-search-count" class="text-xs text-stone-400" aria-live="polite"></span>
+        </div>
         <div id="retailer-portal-content" class="space-y-4">
           <!-- Populated dynamically -->
         </div>
@@ -7873,11 +7880,32 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       sale.onclick=()=>submit("SALE");ret.onclick=()=>submit("RETURN");
     }
 
+    function filterRetailerBarrelCards() {
+      const input = document.getElementById("retailer-barrel-search");
+      const content = document.getElementById("retailer-portal-content");
+      if (!input || !content) return;
+      const words = input.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      const cards = [...content.querySelectorAll("[data-retailer-barrel-search]")];
+      let visible = 0;
+      cards.forEach(card => {
+        const haystack = (card.dataset.retailerBarrelSearch || "").toLocaleLowerCase();
+        const matched = words.every(word => haystack.includes(word));
+        card.classList.toggle("hidden", !matched);
+        if (matched) visible++;
+      });
+      const count = document.getElementById("retailer-search-count");
+      if (count) count.textContent = words.length ? `${visible} of ${cards.length} barrels` : `${cards.length} barrels`;
+      const empty = document.getElementById("retailer-search-empty");
+      if (empty) empty.classList.toggle("hidden", !words.length || visible !== 0);
+    }
+
     function renderRetailerPortal() {
       const titleEl = document.getElementById("retailer-portal-title");
       const contentEl = document.getElementById("retailer-portal-content");
       const adminSwitcher = document.getElementById("admin-retailer-switcher");
       const adminSelect = document.getElementById("admin-retailer-select");
+      const barrelSearch = document.getElementById("retailer-barrel-search");
+      if (barrelSearch) barrelSearch.oninput = filterRetailerBarrelCards;
       if (!contentEl) return;
 
       if (adminSwitcher) {
@@ -7926,7 +7954,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
               (userRole==="admin" || (userRole==="retailer" &&
                 retailerPortalLocationId === retailerDirectory.find(r=>r.name===store)?.id));
             return `
-              <div data-sales-card class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
+              <div data-sales-card data-retailer-barrel-search="${escapeHTML([b.code,b.name,b.distillery].join(" "))}" class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                   <div>
                     <div class="font-mono text-[10px] text-amber-400">${escapeHTML(b.code)} • ${escapeHTML((b.status || "").toUpperCase())}</div>
@@ -7972,10 +8000,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const priorPickSection = `
         <div class="pt-4 border-t border-oak-700 space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
-          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card data-retailer-barrel-search="${escapeHTML([pp.code,pp.name,barrel?.distillery].join(" "))}"><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
-      contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
+      contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><p id="retailer-search-empty" class="hidden rounded-lg border border-oak-700 p-3 text-sm text-stone-400">No barrels match your search.</p><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
+      filterRetailerBarrelCards();
       contentEl.querySelectorAll("[data-bottle-transaction]").forEach(panel=>loadBottleTransactionPanel(panel,store));
     }
 
