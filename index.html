@@ -908,7 +908,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
           <div>
             <h2 class="text-lg font-display font-bold text-sky-400">OOT Bottle Pull Sheet</h2>
-            <p class="text-xs text-stone-400 mt-1">Actionable retailer set-aside work, paid-only SC purchase/pickup list, and held bottle custody by original SC. Finished actions leave the active lists.</p>
+            <p class="text-xs text-stone-400 mt-1">Retailer bottle set-asides and paid-only Shipping Coordinator pickup confirmations. Detailed SC collection and prior-coordinator custody lists remain in the separate SC Pull Sheet and manifest documents.</p>
           </div>
           <div class="flex items-end gap-2">
             <button type="button" id="oot-pull-refresh" class="px-3 py-2 rounded-lg bg-oak-900 border border-oak-700 text-xs text-amber-400">Refresh</button>
@@ -943,12 +943,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
         </details>
-        <div id="oot-sc-worklists" class="space-y-4 print:hidden">
-          <div id="oot-sc-collection-panel" class="rounded-xl border border-sky-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-sky-300">Shipping Coordinator — Purchase / Collect from Retailers</h3>
-            <p class="text-xs text-stone-400">Outstanding PAID bottle quantities only, grouped by retailer, with expected tax-inclusive bottle purchase totals. A complete physical pickup removes the bottle line.</p>
-            <div id="oot-sc-collection-list" class="space-y-3 text-sm">Loading…</div>
-          </div>
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
@@ -963,12 +957,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
             <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
           </details>
-        </div>
-          <div id="oot-sc-held-panel" class="rounded-xl border border-amber-700/50 p-4 space-y-2">
-            <h3 class="font-display font-bold text-amber-300">Collect from Prior Shipping Coordinators</h3>
-            <p class="text-xs text-stone-400">Paid/Held stays with its original SC until Shipped in OOT Ops. Shipping funds shown are recorded member fees expected, not acknowledged handoff cash.</p>
-            <div id="oot-sc-held-list" class="space-y-3 text-sm">Loading…</div>
-          </div>
         </div>
       </div>
       <div id="oot-print-output" style="display:none"></div>
@@ -7275,7 +7263,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-pull-status").textContent = `${rows.length} bottle line(s) • ${total} bottle(s) to pull • Current report`;
       renderOOTSetAsideRows();
       renderOOTPickupRows();
-      renderOOTWorklists();
+      document.getElementById("oot-print-sc")?.classList.toggle("hidden",userRole!=="admin");
       renderOOTPickupCorrections();
     }
     function renderOOTSetAsideRows() {
@@ -7470,55 +7458,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       finally{ootPickupBusy=false;save.disabled=false;}
     }
     const ootMoney=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(n)||0);
-    function renderOOTWorklists(){
-      const sc=document.getElementById("oot-sc-worklists");
-      if (!sc) return;
-      sc.classList.toggle("hidden",userRole!=="admin");
-      document.getElementById("oot-print-sc")?.classList.toggle("hidden",userRole!=="admin");
-      if(userRole!=="admin")return;
-      const filter=document.getElementById("oot-pull-retailer")?.value||"";
-      const col=ootSCCollectionRows.filter(r=>!filter||r.retailer_name===filter);
-      const byStore=new Map();
-      for(const r of col){
-        const name=r.retailer_name||"Retailer";
-        if(!byStore.has(name))byStore.set(name,{rows:new Map(),total:0,qty:0});
-        const g=byStore.get(name);
-        const key=r.bottle_type+"|"+r.bottle_id;
-        if(!g.rows.has(key))g.rows.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",code:r.bottle_code||"",quantity:0});
-        g.rows.get(key).quantity+=Number(r.quantity_to_collect||0);
-        g.qty+=Number(r.quantity_to_collect||0);
-        g.total+=Number(r.estimated_retail_total||0);
-      }
-      const collection=document.getElementById("oot-sc-collection-list");
-      collection.innerHTML=byStore.size?[...byStore.entries()].map(([name,g])=>`<div class="rounded-lg border border-oak-700 p-3 space-y-1">
-        <div class="font-semibold text-stone-100">${escapeHTML(name)}</div>
-        ${[...g.rows.values()].map(r=>`<div class="flex justify-between text-xs"><span>${escapeHTML(r.name)} <span class="text-stone-500">${escapeHTML(r.code)}</span></span><b>${r.quantity}</b></div>`).join("")}
-        <div class="flex justify-between border-t border-oak-700 pt-2 text-xs"><strong>${g.qty} bottles</strong><strong>Expected purchase incl. tax: ${ootMoney(g.total)}</strong></div>
-      </div>`).join(""):'<p class="text-xs text-stone-400">No paid bottles remain to collect from retailers.</p>';
-      const heldPanel=document.getElementById("oot-sc-held-panel");
-      if(heldPanel)heldPanel.classList.toggle("hidden",ootSCHeldRows.length===0);
-      const heldBySC=new Map();
-      for(const r of [...ootSCHeldRows].sort((a,b)=>
-        (ootHeldReleaseDates.get(b.order_id)||"").localeCompare(ootHeldReleaseDates.get(a.order_id)||"") ||
-        String(b.order_reference||"").localeCompare(String(a.order_reference||"")))){
-        const who=r.coordinator_name||"Unassigned SC";
-        if(!heldBySC.has(who))heldBySC.set(who,{rows:new Map(),funds:0,bottles:0,picked:0});
-        const g=heldBySC.get(who);const key=r.bottle_type+"|"+r.bottle_code;
-        if(!g.rows.has(key))g.rows.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",qty:0,picked:0});
-        g.rows.get(key).qty+=Number(r.bottle_quantity||0);
-        g.rows.get(key).picked+=Number(r.picked_quantity||0);
-        g.funds+=Number(r.shipping_funds_expected||0);
-        g.bottles+=Number(r.bottle_quantity||0);
-        g.picked+=Number(r.picked_quantity||0);
-      }
-      const held=document.getElementById("oot-sc-held-list");
-      held.innerHTML=heldBySC.size?[...heldBySC.entries()].map(([who,g])=>`<div class="rounded-lg border border-oak-700 p-3 space-y-1">
-        <div class="font-semibold text-stone-100">${escapeHTML(who)}</div>
-        ${[...g.rows.values()].map(r=>`<div class="flex justify-between text-xs"><span>${escapeHTML(r.name)}</span><span>${r.qty} held order bottles · ${r.picked} recorded picked up</span></div>`).join("")}
-        <div class="flex justify-between border-t border-oak-700 pt-2 text-xs"><strong>${g.bottles} held order bottles</strong><strong>Shipping fees recorded: ${ootMoney(g.funds)}</strong></div>
-        <p class="text-[11px] text-stone-500">Custody expected with original SC; check pickup counts before physical handoff. Funds transferred are not yet recorded.</p>
-      </div>`).join(""):'<p class="text-xs text-stone-400">No Paid/Held orders. Held records remain until marked Shipped in OOT Ops.</p>';
-    }
     function clearOOTPullPrint(){
       document.body.classList.remove("oot-pull-print-active");
       document.getElementById("oot-print-output")?.replaceChildren();
