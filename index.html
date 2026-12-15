@@ -1192,13 +1192,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
 
         <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Coordinators</legend><div id="eb-coordinators" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div><p id="eb-coordinator-hint" class="text-stone-400"></p></fieldset>
-        <!-- Per-Partner Store Inventory Allocations -->
-        <div class="p-3.5 rounded-xl bg-oak-900 border border-sky-500/25 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="font-semibold text-sky-300">Partner Store Inventory / Bottle Counts</span>
-            <span id="eb-store-inv-total" class="font-mono text-sky-200">Total: 0 btls</span>
-          </div>
-          <div id="eb-store-inventory-fields" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div class="rounded-xl border border-oak-700 bg-oak-900 p-3 text-xs text-stone-300">
+          <p class="font-semibold text-amber-300 mb-1">Retailer Inventory</p>
+          <p>Record distributor-to-host physical receipts here or in Admin Barrel Management. Redistribute bottles to other retailers through the Retailer Portal.</p>
+          <button type="button" id="eb-host-receipt" data-action="admin-host-receipt-edit" class="mt-2 hidden rounded-lg border border-amber-500 text-amber-300 px-3 py-2 font-semibold">Record Host Receipt</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3447,11 +3444,6 @@ function setupContextHowto(){
         el.disabled = managed;
         el.classList.toggle("opacity-60", managed);
       }
-      // Keep distributor-managed store allocations locked even for newly added retailers.
-      document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input").forEach(el => {
-        el.disabled = managed;
-        el.classList.toggle("opacity-60", managed);
-      });
     }
     async function openPickedEditor(b){
       if(userRole!=="admin"||!supabaseSession)return;
@@ -3601,18 +3593,10 @@ function setupContextHowto(){
       document.getElementById("eb-hb-artists").value = b.holdbacks.artists;
       document.getElementById("eb-hb-gifts").value = b.holdbacks.gifts;
 
-      document.getElementById("eb-store-inventory-fields").innerHTML = RETAILERS.filter(r => retailerActive(r) || r === b.primaryRetailer || Number(b.splits?.[r] || 0) > 0).map(r => {
-        const inactive = !retailerActive(r);
-        const existing = Number(b.splits?.[r]) || 0;
-        // Inactive stores with historical assignments remain visible, but never editable.
-        if (inactive) return `<div class="block text-xs text-stone-400">${escapeHTML(r)} — Inactive (historical only)<div class="w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-300">${existing} bottles · read-only</div></div>`;
-        return `<label class="block text-xs text-stone-400">${escapeHTML(r)} Bottles<input type="number" min="0" step="1" data-store="${escapeHTML(r)}" value="${existing}" class="eb-store-inv-input w-full bg-oak-950 border border-oak-700 rounded-lg px-2.5 py-1.5 font-mono text-stone-100"></label>`;
-      }).join("");
-      // Dynamic store fields are created after the initial distributor summary render.
-      // Reapply the distributor-managed lock to these actual input elements.
-      renderEditDistributorInventory(b);
-      updateEditModalStoreTotal();
-
+      const hostReceipt=document.getElementById("eb-host-receipt");
+      if(hostReceipt)hostReceipt.classList.toggle("hidden", !(userRole==="admin" &&
+        ["upcoming","active"].includes(b.status) && Number(b.distributorRemaining)>0 &&
+        retailerDirectory.some(r=>r.name===b.primaryRetailer && r.is_active)));
       document.getElementById("eb-oot-open").value = b.ootWindowOpen || "";
       document.getElementById("eb-oot-close").value = b.ootWindowClose || "";
       // Fetch server-authoritative cutoff rather than trusting a stale screen copy.
@@ -3640,12 +3624,6 @@ function setupContextHowto(){
 
     function closeEditBarrelModal() {
       document.getElementById("edit-barrel-modal").classList.add("hidden");
-    }
-
-    function updateEditModalStoreTotal() {
-      const total = [...document.querySelectorAll("#eb-store-inventory-fields .eb-store-inv-input")].reduce((sum,field)=>sum+(Number(field.value)||0),0);
-      const pill = document.getElementById("eb-store-inv-total");
-      if (pill) pill.textContent = `Total: ${total} btls`;
     }
 
     let editingBarrel=false;
@@ -8325,8 +8303,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           renderAllBarrelsReport();
         } else if (el.id === "hist-search-input") {
           renderOOTMemberHistoryReport();
-        } else if (el.classList.contains("eb-store-inv-input")) {
-          // Store quantities are no longer editable in this form.
         }
       });
 
