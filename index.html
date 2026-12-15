@@ -7726,6 +7726,51 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
     }
 
+    function bottleTransactionMarkup(barrelId) {
+      return `<div data-bottle-transaction="${escapeHTML(barrelId)}" class="border-t border-oak-800 pt-3 space-y-2"><p class="text-xs text-stone-400">OOT Reserved pending payment: <span data-pending>—</span></p><p class="text-xs text-stone-400">Eligible for return: <span data-returnable>—</span></p><label class="block text-xs">Bottle quantity<input data-quantity type="number" min="1" step="1" class="block w-full bg-oak-900 border border-oak-700 rounded p-2" disabled></label><div class="flex gap-2"><button type="button" data-sale disabled class="bg-amber-600 rounded px-4 py-2 disabled:opacity-50">Sell Bottles</button><button type="button" data-return disabled class="border border-oak-700 rounded px-4 py-2 disabled:opacity-50">Return Bottles</button></div><p data-status role="status" class="text-xs text-amber-300"></p></div>`;
+    }
+    async function loadBottleTransactionPanel(panel,store) {
+      const barrelId=panel.dataset.bottleTransaction, retailerId=retailerDirectory.find(r=>r.name===store && r.is_active)?.id;
+      const input=panel.querySelector("[data-quantity]"), sale=panel.querySelector("[data-sale]"), ret=panel.querySelector("[data-return]"), status=panel.querySelector("[data-status]");
+      const inventory=panel.closest("[data-sales-card],[data-prior-sales-card]")?.querySelector("[data-current-inventory]");
+      let quote, busy=false, pending=null;
+      const validContext=()=>panel.isConnected && assignedStoreName===store && ["admin","retailer"].includes(userRole) && !retailerLocationSwitchBusy && (userRole==="admin" || retailerPortalLocationId===retailerId);
+      const controls=()=>{const q=Number(input.value);const valid=validContext() && !busy && quote && Number.isSafeInteger(q)&&q>0&&q<=2147483647;input.disabled=busy||!quote||!!pending;sale.disabled=!valid||q>quote.available||!!pending;ret.disabled=!valid||q>quote.returnable||!!pending;};
+      try {
+        if(!retailerId||!supabaseClient)throw Error("Location unavailable");
+        const {data,error}=await supabaseClient.rpc("bottle_transaction_quote",{p_barrel:barrelId,p_retailer:retailerId});
+        if(error||!data||!Number.isSafeInteger(data.available)||!Number.isSafeInteger(data.returnable))throw Error(error?.message||"Inventory unavailable");
+        if(!panel.isConnected)return;
+        quote=data;if(inventory)inventory.textContent=quote.available+" btls";
+        panel.querySelector("[data-pending]").textContent=quote.oot_pending_payment;
+        panel.querySelector("[data-returnable]").textContent=quote.returnable;
+        controls();
+      }catch(e){if(inventory)inventory.textContent="Inventory Unavailable";status.textContent="Refresh before recording transactions.";return;}
+      input.oninput=controls;
+      const submit=async type=>{
+        if(!validContext()||busy||pending)return;
+        const q=Number(input.value);if(!Number.isSafeInteger(q)||q<1||q>2147483647||q>(type==="SALE"?quote.available:quote.returnable))return;
+        if(!confirm(`Confirm ${type==="SALE"?"sale":"return"} of ${q} bottles at ${store}? Current Inventory: ${quote.available}. New Current Inventory: ${quote.available+(type==="SALE"?-q:q)}.`))return;
+        pending={p_id:crypto.randomUUID(),p_barrel:barrelId,p_retailer:retailerId,p_type:type,p_quantity:q,p_expected:quote.available,p_lifecycle:quote.lifecycle};
+        await send();
+      };
+      async function send(){
+        if(!validContext()||busy||!pending)return;
+        busy=true;controls();let committed=false;
+        try{
+          const {data,error}=await supabaseClient.rpc("record_bottle_transaction",pending);
+          if(error||!data||data.id!==pending.p_id)throw Error(error?.message||"Transaction not confirmed");
+          committed=true;pending=null;input.value="";if(inventory)inventory.textContent=data.inventory_after+" btls";
+          await syncAllFromSupabase({preserveView:true});if(currentView==="retailer")renderRetailerPortal();if(userRole==="admin")renderAllBarrelsReport();showToast("Transaction recorded.","success");
+        }catch(e){
+          status.textContent=committed?"Transaction saved. Refresh before recording another.":e.message+" — Refresh inventory or retry the same transaction.";
+          if(!committed){const retry=document.createElement("button");retry.type="button";retry.textContent="Retry same transaction";retry.className="text-amber-400";retry.onclick=()=>{retry.remove();send();};status.append(" ",retry);}
+          else quote=null;
+        }finally{busy=false;controls();}
+      }
+      sale.onclick=()=>submit("SALE");ret.onclick=()=>submit("RETURN");
+    }
+
     function renderRetailerPortal() {
       const titleEl = document.getElementById("retailer-portal-title");
       const contentEl = document.getElementById("retailer-portal-content");
@@ -7773,19 +7818,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             const holdbackTotal = (Number(b.holdbacks?.store) || 0)
               + (Number(b.holdbacks?.artists) || 0)
               + (Number(b.holdbacks?.gifts) || 0);
-            const editable = (userRole === "admin" || userRole === "retailer") && !!split;
+            const editable = (userRole === "admin" || userRole === "retailer") && !!split && b.status === "active";
             const canRedistribute = b.status === "upcoming" && Number(b.distributorInitial)>0 &&
               !!retailerDirectory.find(r=>r.name===store && r.is_active) &&
               (userRole==="admin" || (userRole==="retailer" &&
                 retailerPortalLocationId === retailerDirectory.find(r=>r.name===store)?.id));
-            const metricControl = (field, label, value) => editable
-              ? `<label class="block text-left"><span class="block text-[10px] text-stone-400 mb-1">${label}</span>
-                   <input type="number" min="0" step="1" value="${Number(value) || 0}"
-                     data-sales-field="true" data-split-id="${escapeHTML(split.id)}"
-                     data-field="${field}" data-original="${Number(value) || 0}"
-                     class="w-full bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1.5 text-right font-mono text-sm text-stone-100">
-                 </label>`
-              : `<div class="text-left"><div class="text-[10px] text-stone-400">${label}</div><div class="font-mono text-sm text-stone-100">${Number(value) || 0}</div></div>`;
             return `
               <div data-sales-card class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
@@ -7795,15 +7832,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                     <div class="text-xs text-stone-400">${escapeHTML(b.distillery)} • ${escapeHTML(barrelDetails(b))}</div>
                   </div>
                   <div class="sm:text-right">
-                    <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Bottles Received</div>
-                    <div class="text-2xl font-mono font-bold text-emerald-400">${received == null ? "—" : received} btls</div>
+                    <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Current Inventory</div>
+                    <div data-current-inventory class="text-2xl font-mono font-bold text-emerald-400">${b.status==="active" ? "Loading…" : remaining == null ? "Unavailable" : remaining+" btls"}</div>
                     ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">Store inventory record unavailable</div>' : ""}
                   </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-oak-800 pt-3">
-                  ${metricControl("sold_online", "Sold online", soldOnline)}
-                  ${metricControl("picked_up_in_store", "Picked up in store", pickedUp)}
-                  <div><div class="text-[10px] text-stone-400">Remaining store inventory</div><div class="font-mono text-sm font-bold text-emerald-300">${remaining == null ? "—" : remaining}</div></div>
+                  <div><div class="text-[10px] text-stone-400">Net bottles sold</div><div class="font-mono text-sm">${soldOnline+pickedUp}</div></div>
                   <div><div class="text-[10px] text-stone-400">Retail cost / tax</div><div class="font-mono text-sm text-stone-100">$${(Number(b.retailCost) || 0).toFixed(2)} / ${(Number(b.taxRate) || 0).toFixed(2)}%</div></div>
                 </div>
                 ${["admin","retailer"].includes(userRole) && b.status==="active" &&
@@ -7814,7 +7849,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                      <button type="button" data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(b.id)}"
                        class="mt-2 px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Receipt</button>
                    </div>` : ""}
-                ${editable ? `<div class="flex items-center justify-end gap-3"><span class="text-xs text-stone-400">Save both sales counts together</span><button type="button" data-action="save-retailer-sales" data-split-id="${escapeHTML(split.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : ""}
+                ${editable ? bottleTransactionMarkup(b.id) : ""}
                 ${canRedistribute ? `<div class="flex items-center justify-end gap-3 border-t border-oak-800 pt-3">
                   <span class="text-[11px] text-stone-400">UPCOMING · sending store · audited</span>
                   <button type="button" data-action="retailer-redistribute-barrel" data-barrel-id="${escapeHTML(b.id)}"
@@ -7835,10 +7870,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const priorPickSection = `
         <div class="pt-4 border-t border-oak-700 space-y-3">
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
-          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Available bottles</div><div class="text-xl font-mono font-bold text-emerald-400">${Number(pp.stock?.[store]) || 0}</div></div></div>${editable ? `<div class="grid grid-cols-2 gap-3 border-t border-oak-800 pt-3">${[["online","Sold online",inv.post_completion_sold_online],["store","Picked up in store",inv.post_completion_picked_up]].map(([k,label,v])=>`<label class="text-xs text-stone-400">${label}<input type="number" min="0" step="1" data-prior-field="${k}" data-original="${Number(v)||0}" value="${Number(v)||0}" class="block w-full bg-oak-900 border border-oak-700 rounded-lg p-2 text-right text-stone-100"></label>`).join("")}</div><div class="flex justify-end items-center gap-3"><span class="text-xs text-stone-400">Post-completion sales only; exclude OOT orders already deducted.</span><button data-action="save-prior-sales" data-inventory-id="${escapeHTML(inv.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Save Sales</button></div>` : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
       contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
+      contentEl.querySelectorAll("[data-bottle-transaction]").forEach(panel=>loadBottleTransactionPanel(panel,store));
     }
 
 
