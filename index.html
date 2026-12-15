@@ -2296,6 +2296,7 @@ function setupContextHowto(){
         const barrelIds = barrelsData.map(b => b.id);
         let splitsByBarrel = {};
         let splitRecordsByBarrel = {};
+        const activeInventoryByBarrel = {};
         let coordsByBarrel = {};
         let teamByBarrel = {};
         let ootByBarrel = {};
@@ -2334,6 +2335,32 @@ function setupContextHowto(){
           });
 
           if (userRole === "admin") {
+            // Active stock uses the same authoritative availability as Sell/Return.
+            // Allocation and release-planning waterfall values are not stock balances.
+            if (!splitsLoadError) {
+              const activeBarrels = barrelsData.filter(b => b.status === "active");
+              const activeRows = [];
+              const activeIds = new Set(activeBarrels.map(b => b.id));
+              for (const b of activeBarrels) activeInventoryByBarrel[b.id] = Object.create(null);
+              for (const split of (splitsData || [])) if (activeIds.has(split.barrel_id)) activeRows.push(split);
+              const unavailable = new Set();
+              // Bound request concurrency for larger releases.
+              for (let i = 0; i < activeRows.length; i += 12) {
+                await Promise.all(activeRows.slice(i, i+12).map(async split => {
+                  try {
+                    const name = retailerIdToName[split.retailer_id];
+                    if (!name) throw Error("Unknown retailer");
+                    const {data,error} = await supabaseClient.rpc("bottle_transaction_quote",{p_barrel:split.barrel_id,p_retailer:split.retailer_id});
+                    if (error || data?.lifecycle !== "active" || !Number.isSafeInteger(data.available) || data.available < 0) throw Error(error?.message || "Invalid stock quote");
+                    activeInventoryByBarrel[split.barrel_id][name] = data.available;
+                  } catch (err) {
+                    unavailable.add(split.barrel_id);
+                    console.warn("Active store stock unavailable:", split.barrel_id, split.retailer_id, err.message);
+                  }
+                }));
+              }
+              for (const id of unavailable) activeInventoryByBarrel[id] = null;
+            }
             const { data: coordsData, error: coordsError } = await supabaseClient
               .from("barrel_coordinators")
               .select("barrel_id, role_key, admin_profile_id, admin_profiles!barrel_coordinators_admin_profile_id_fkey(full_name)")
@@ -2487,6 +2514,7 @@ function setupContextHowto(){
             retailerSplitRecords: splitRecordsByBarrel[b.id] || {},
             effectiveAllocatedBottles: b.effective_allocated_bottles == null ? null : Number(b.effective_allocated_bottles),
             databaseWaterfall: waterfallByBarrel[b.id] || null,
+            activeInventory: activeInventoryByBarrel[b.id] ?? null,
             coordinators: coordsByBarrel[b.id] || {},
             adminRequests: loadedAdminReqs,
             pickerRequests: loadedPickerReqs,
@@ -3021,12 +3049,8 @@ function setupContextHowto(){
       const stock = Object.fromEntries(RETAILERS.map(r => [r, Number(b.splits?.[r]) || 0]));
       let extra = 0;
       if (b.status === "active") {
-        if (!b.databaseWaterfall) return { stock: null, total: null, label: "Unavailable" };
-        stock[b.primaryRetailer] = computeBarrelMetrics(b).netLocalDrop;
-        for (const r of RETAILERS) {
-          const split = b.retailerSplitRecords?.[r];
-          stock[r] = Math.max(0, (Number(stock[r]) || 0) - (Number(split?.soldOnline) || 0) - (Number(split?.pickedUpInStore) || 0));
-        }
+        if (!b.activeInventory) return { stock: null, total: null, label: "Unavailable" };
+        for (const r of RETAILERS) stock[r] = b.activeInventory[r] ?? 0;
       } else if (b.status === "completed") {
         if (!allBarrelsPriorInventoryLoaded) return { stock: null, total: null, label: "Unavailable" };
         const pp = priorPicks.find(p => p.sourceBarrelId === b.id) || priorPicks.find(p => !p.sourceBarrelId && p.code === b.code);
@@ -4177,7 +4201,7 @@ function setupContextHowto(){
         showToast("No barrels to export.", "warning");
         return;
       }
-      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", "G&G Stock", "Liberty Stock", "Bethany Stock", "Apollo Stock", "Total Available Bottles", "Inventory Basis", ...COORDINATOR_ROLES.map(r=>r.title)];
+      const headers = ["SSW Barrel Code", "Original Distillery Barrel Number", "Pick Name", "Producer / Distillery", "Product Name", "Proof", "Age Statement", "Age Years", "Age Months", "Status", "Drop Date", "Host Store", "Retail Price", "Taxed Price", "Retailer Yield", ...RETAILERS.map(r => r+" Stock"), "Total Available Bottles", "Inventory Basis", ...COORDINATOR_ROLES.map(r=>r.title)];
       const rows = barrelsStore.map(b => {
         const inv = allBarrelInventory(b);
         const m = computeBarrelMetrics(b);
