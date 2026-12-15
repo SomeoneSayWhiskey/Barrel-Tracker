@@ -3655,6 +3655,13 @@ function setupContextHowto(){
         actions.className="space-y-3 border-t border-amber-500/30 pt-4 mt-5";
         actions.innerHTML=`
           <button type="button" data-inventory class="w-full rounded-lg border border-oak-700 text-stone-300 p-2">Advanced Release Controls</button>
+          ${b.code==="2027-4R-001"&&Number(fresh.distributor_bottles_initial)===0? `<div class="border border-amber-600/60 bg-oak-950 rounded-xl p-3 space-y-2">
+            <h3 class="font-bold text-amber-300 text-sm">TEST-0096 — Legacy Inventory Reconciliation</h3>
+            <p class="text-xs text-stone-300">This sandbox test barrel contains an unbacked 150-bottle G&amp;G allocation. Before recording actual simulated distributor yield, clear that legacy allocation using the protected admin-only transaction. This does NOT record distributor inventory or receipts.</p>
+            <label class="block text-xs">Reason for test-only reconciliation<input data-test-reconcile-reason maxlength="1000" class="block w-full mt-1 rounded bg-oak-900 border border-oak-700 p-2" value="Clear unbacked legacy 150-bottle test allocation before lifecycle fixture initialization"></label>
+            <button type="button" data-test-reconcile class="w-full rounded border border-amber-500 text-amber-300 p-2 font-semibold">Clear Unbacked 150-Bottle Test Allocation</button>
+            <p data-test-reconcile-status class="text-xs text-amber-300" role="status"></p>
+          </div>`:""}
           <div class="border border-oak-700 bg-oak-950 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-sm text-amber-300">Inventory Receiving</h3>
             <p class="text-xs text-stone-400">Confirm the barrel yield in Admin Barrel Management first. Record only bottles physically received at the primary host here; distribute to other stores in the Retailer Portal.</p>
@@ -3673,6 +3680,26 @@ function setupContextHowto(){
         dialog.append(actions);
         const unsaved=()=>new URLSearchParams(new FormData(f)).toString()!==initial||
           new URLSearchParams(new FormData(pf)).toString()!==pickInitial;
+        const reconcile=actions.querySelector("[data-test-reconcile]");
+        if(reconcile)reconcile.onclick=async()=>{
+          if(editingBarrel)return;
+          if(unsaved()){showToast("Save or revert unsaved changes before reconciling inventory.","warning");return;}
+          const reason=actions.querySelector("[data-test-reconcile-reason]")?.value.trim()||"";
+          const message=actions.querySelector("[data-test-reconcile-status]");
+          if(reason.length<10){message.textContent="Enter a specific reconciliation reason of at least 10 characters.";return;}
+          if(!confirm("Clear the unbacked 150-bottle G&G allocation for TEST-0096-LIFECYCLE? This is a test-data reconciliation only; distributor inventory is not created."))return;
+          editingBarrel=true;reconcile.disabled=true;message.textContent="Checking exact test fixture baseline and recording audited correction…";
+          try{
+            const {data,error}=await supabaseClient.rpc("admin_reconcile_test0096_legacy_allocation",{
+              p_barrel_id:b.id,p_expected_bottles:150,p_reason:reason
+            });
+            if(error)throw error;
+            dialog.close();
+            await syncAllFromSupabase({preserveView:true});
+            showToast("TEST-0096 legacy "+Number(data)+"-bottle allocation cleared. Record distributor yield using Admin Barrel Management.","success");
+          }catch(err){message.textContent="No correction saved: "+(err.message||String(err))+". Refresh before retrying.";}
+          finally{editingBarrel=false;reconcile.disabled=false;}
+        };
         actions.querySelector("[data-close]").onclick=()=>{
           if(editingBarrel)return;
           if(unsaved()&&!confirm("Discard unsaved changes to this record?"))return;
