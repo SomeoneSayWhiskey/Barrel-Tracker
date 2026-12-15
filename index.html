@@ -663,6 +663,19 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </table>
         </div>
       </div>
+      <div id="bottle-sales-report" class="glass-card rounded-2xl p-6 space-y-4" hidden>
+        <h2 class="font-display font-bold text-lg text-amber-400">Bottle Sales and Returns</h2>
+        <p class="text-xs text-stone-400">Recorded retailer transactions only. Historical undated sales and OOT orders are excluded. Dates use Central time.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="text-xs">From (inclusive)<input id="bs-from" type="date" class="block w-full bg-oak-950 border border-oak-700 rounded p-2"></label>
+          <label class="text-xs">Through (inclusive)<input id="bs-to" type="date" class="block w-full bg-oak-950 border border-oak-700 rounded p-2"></label>
+          <label class="text-xs">Barrel<select id="bs-barrel" class="block w-full bg-oak-950 border border-oak-700 rounded p-2"></select></label>
+          <label class="text-xs">Retailer<select id="bs-retailer" class="block w-full bg-oak-950 border border-oak-700 rounded p-2"></select></label>
+        </div>
+        <button id="bs-run" type="button" class="bg-amber-600 rounded px-4 py-2 text-sm font-bold">Run Report</button>
+        <p id="bs-status" role="status" class="text-xs text-stone-400"></p>
+        <div id="bs-results" class="overflow-x-auto"></div>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -3063,7 +3076,46 @@ function setupContextHowto(){
       picked: true, upcoming: true, active: true,
       completed: false, archived: false, cancelled: false
     };
+    function centralReportBoundary(day,nextDay=false) {
+      if(!day)return null;
+      const t=new Date(day+"T00:00:00Z");
+      if(!Number.isFinite(t.getTime()))throw Error("Invalid date");
+      if(nextDay)t.setUTCDate(t.getUTCDate()+1);
+      const target=t.getTime(), fmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+      let instant=target;
+      for(let i=0;i<3;i++){const p=Object.fromEntries(fmt.formatToParts(new Date(instant)).map(x=>[x.type,x.value]));instant+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}
+      return new Date(instant).toISOString();
+    }
+    function prepareBottleSalesReport(){
+      const root=document.getElementById("bottle-sales-report");if(!root)return;
+      root.hidden=userRole!=="admin";
+      const out=document.getElementById("bs-results"), status=document.getElementById("bs-status");
+      if(root.hidden){out.replaceChildren();status.textContent="";return;}
+      const fill=(id,rows,label)=>{const el=document.getElementById(id), old=el.value;el.replaceChildren(new Option(label,""));rows.forEach(r=>el.add(new Option(r.label,r.id)));if([...el.options].some(o=>o.value===old))el.value=old;};
+      fill("bs-barrel",barrelsStore.map(b=>({id:b.id,label:(b.code||"")+" — "+b.name})),"All barrels");
+      fill("bs-retailer",retailerDirectory.map(r=>({id:r.id,label:r.name})),"All retailers");
+      const button=document.getElementById("bs-run");
+      button.onclick=async()=>{
+        if(userRole!=="admin"||button.disabled)return;
+        const actor=supabaseSession?.user?.id;button.disabled=true;out.replaceChildren();status.textContent="Loading…";
+        try{
+          const from=document.getElementById("bs-from").value,to=document.getElementById("bs-to").value;
+          if(from&&to&&from>to)throw Error("From date must not follow Through date.");
+          const args={p_from:centralReportBoundary(from),p_to:centralReportBoundary(to,true),p_barrel:document.getElementById("bs-barrel").value||null,p_retailer:document.getElementById("bs-retailer").value||null};
+          const rows=[];for(let offset=0;;offset+=500){const {data,error}=await supabaseClient.rpc("bottle_sales_report",args).order("sales_day").order("barrel_id").order("retailer_id").range(offset,offset+499);if(error)throw Error(error.message);rows.push(...data);if(data.length<500)break;}
+          if(userRole!=="admin"||supabaseSession?.user?.id!==actor)return;
+          const totals=rows.reduce((a,r)=>[a[0]+Number(r.gross_sales),a[1]+Number(r.returns),a[2]+Number(r.net_sales)],[0,0,0]);
+          const table=document.createElement("table");table.className="w-full text-left text-xs";
+          const add=(parent,values,tag)=>{const tr=document.createElement("tr");values.forEach(v=>{const cell=document.createElement(tag);cell.className="p-2 border-b border-oak-800";cell.textContent=v;tr.append(cell);});parent.append(tr);};
+          add(table.createTHead(),["Date","Barrel","Retailer","Gross sales","Returns","Net sales"],"th");
+          const body=table.createTBody();rows.forEach(r=>add(body,[r.sales_day,barrelsStore.find(b=>b.id===r.barrel_id)?.code||r.barrel_id,retailerDirectory.find(t=>t.id===r.retailer_id)?.name||r.retailer_id,r.gross_sales,r.returns,r.net_sales],"td"));
+          add(table.createTFoot(),["Total","","",...totals],"th");out.append(table);status.textContent=rows.length?rows.length+" daily records":"No recorded transactions match these filters.";
+        }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor)status.textContent="Report unavailable: "+e.message;}finally{button.disabled=false;}
+      };
+    }
+
     function renderAllBarrelsReport() {
+      prepareBottleSalesReport();
       renderShippingIssues();
       const tbody = document.getElementById("all-barrels-tbody");
       if (!tbody) return;
