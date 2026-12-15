@@ -934,15 +934,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="oot-setaside-list" class="space-y-3"><p class="text-xs text-stone-400">No data loaded.</p></div>
           <p class="text-xs text-amber-300/90">If commitments change after confirmation, a “Review changed quantity” flag appears. Recheck the physical bottles and save a new verified count. An acknowledgment never blocks ordering or local release.</p>
         </div>
-        <details class="rounded-lg border border-oak-700 p-3 print:hidden"><summary class="text-xs text-stone-400 cursor-pointer">Reservation overview (includes unpaid orders)</summary>
-        <div class="rounded-xl border border-oak-700 overflow-x-auto">
-          <table class="w-full text-left text-xs" id="oot-pull-table">
-            <thead class="bg-oak-950 text-amber-400"><tr><th class="p-3">Bottle / Barrel</th><th class="p-3">Responsible Retailer</th><th class="p-3">Shipping Coordinator</th><th class="p-3 text-right">Bottles to Pull</th></tr></thead>
-            <tbody id="oot-pull-body" class="divide-y divide-oak-800"><tr><td colspan="4" class="p-4 text-stone-400">No data loaded.</td></tr></tbody>
-            <tfoot class="bg-oak-950"><tr><th colspan="3" class="p-3 text-stone-200 text-right">Total Bottles to Pull</th><th id="oot-pull-total" class="p-3 text-right text-amber-400 font-mono">0</th></tr></tfoot>
-          </table>
-        </div>
-        </details>
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
@@ -7178,9 +7169,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     const ootSetAsideStateLabel = state => ({confirmed:"Confirmed",partial:"Partially confirmed",needs_review:"Review changed quantity",not_confirmed:"Not confirmed"}[state] || "Not confirmed");
     async function loadOOTPullSheet() {
       const status = document.getElementById("oot-pull-status");
-      const tbody = document.getElementById("oot-pull-body");
       const filter = document.getElementById("oot-pull-retailer");
-      if (!status || !tbody || !filter) return;
+      if (!status || !filter) return;
       const token = ++ootPullLoadToken;
       ootPullRows = [];
       ootSetAsideRows = [];
@@ -7195,12 +7185,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-pickup-status").textContent = "Loading paid-only pickups…";
       document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-stone-400">Loading set-aside acknowledgments…</p>';
       document.getElementById("oot-setaside-status").textContent = "Loading live set-aside quantities…";
-      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-stone-400">Loading…</td></tr>';
-      document.getElementById("oot-pull-total").textContent = "0";
       status.textContent = "Loading the latest retailer pull quantities…";
       if (!supabaseClient || !supabaseSession || !["admin", "retailer"].includes(userRole)) {
         status.textContent = "Sign in with an authorized SSW administrator or retailer account.";
-        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-stone-400">Access unavailable.</td></tr>';
         return;
       }
       const initialSessionUid = supabaseSession.user.id;
@@ -7240,7 +7227,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         renderOOTPullSheetRows();
       } catch (error) {
         status.textContent = `Unable to load OOT pull sheet: ${error?.message || "Unknown error"}`;
-        tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-rose-300">Pull sheet unavailable. Do not rely on cached quantities.</td></tr>';
         ootSetAsideRows = [];
         document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-rose-300">Set-aside data unavailable. Do not save confirmations.</p>';
         document.getElementById("oot-setaside-status").textContent = `Unable to load acknowledgments: ${error?.message || "Unknown error"}`;
@@ -7249,18 +7235,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
     }
     function renderOOTPullSheetRows() {
-      const filter = document.getElementById("oot-pull-retailer").value;
+      const filter = document.getElementById("oot-pull-retailer")?.value||"";
       const rows = ootPullRows.filter(row => !filter || row.retailer_name === filter);
       const total = rows.reduce((sum, row) => sum + Number(row.bottles_to_pull || 0), 0);
-      const body = document.getElementById("oot-pull-body");
-      body.innerHTML = rows.length ? rows.map(row => `<tr>
-        <td class="p-3"><div class="font-semibold text-stone-100">${escapeHTML(row.bottle_name || "Unnamed bottle")}</div><div class="text-stone-400">${escapeHTML(row.bottle_code || "")} • ${escapeHTML(row.bottle_type || "")}</div></td>
-        <td class="p-3 text-stone-200">${escapeHTML(row.retailer_name || "Unassigned")}</td>
-        <td class="p-3"><div class="text-stone-200">${escapeHTML(row.shipping_coordinator_name || "Coordinator not assigned")}</div>${row.shipping_coordinator_email ? `<div class="text-stone-400">${escapeHTML(row.shipping_coordinator_email)}</div>` : ""}</td>
-        <td class="p-3 font-mono font-bold text-amber-400 text-right">${Number(row.bottles_to_pull || 0)}</td>
-      </tr>`).join("") : '<tr><td colspan="4" class="p-4 text-stone-400">No outstanding OOT bottles for the selected retailer.</td></tr>';
-      document.getElementById("oot-pull-total").textContent = String(total);
-      document.getElementById("oot-pull-status").textContent = `${rows.length} bottle line(s) • ${total} bottle(s) to pull • Current report`;
+      document.getElementById("oot-pull-status").textContent = `${rows.length} reserved bottle line(s) · ${total} reserved bottle(s) · Current data`;
       renderOOTSetAsideRows();
       renderOOTPickupRows();
       document.getElementById("oot-print-sc")?.classList.toggle("hidden",userRole!=="admin");
