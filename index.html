@@ -3778,6 +3778,12 @@ function setupContextHowto(){
       document.getElementById("eb-tasting-notes").value=b.tastingNotes||"";
       document.getElementById("eb-other-notes").value=b.otherNotes||"";
       document.getElementById("eb-status").value = b.status;
+      // UPCOMING → ACTIVE is a gated stage transition in the main UPCOMING editor,
+      // not a direct status edit inside Advanced Release Controls.
+      const legacyStatus=document.getElementById("eb-status");
+      legacyStatus.querySelector('option[value="active"]').disabled=b.status==="upcoming";
+      if(b.status==="upcoming")legacyStatus.title="Use Edit All → Advance to ACTIVE for the validated lifecycle transition.";
+      else legacyStatus.removeAttribute("title");
       document.getElementById("eb-drop-date").value = b.dropDate || "";
       refreshRetailerSelects();
       const editPrimary=document.getElementById("eb-primary-retailer");
