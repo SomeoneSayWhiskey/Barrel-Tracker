@@ -188,6 +188,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
           <button id="retailer-account-open" type="button" class="admin-only hidden bg-oak-900 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Accounts</button>
           <button id="retailer-manage-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Retailers</button>
+          <button id="retailer-transfer-admin-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Transfers</button>
           <button id="distributor-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distributors</button>
           <button id="distillery-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
           <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
@@ -987,6 +988,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
+        <div class="flex flex-wrap gap-2">
+          <button id="retailer-transfer-open" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-xs text-amber-300 font-semibold">Redistribute Host Inventory</button>
+          <p class="text-[11px] text-stone-400 self-center">UPCOMING barrels · only originating host-store stock · audited</p>
+        </div>
         <div id="retailer-portal-content" class="space-y-4">
           <!-- Populated dynamically -->
         </div>
@@ -3851,6 +3856,180 @@ function setupContextHowto(){
         f.onsubmit=e=>{e.preventDefault();load(true);};more.onclick=()=>load(false);await load(true);
       }catch(err){out.textContent=err.message||String(err);}
     }
+
+    // Feature 027-05C: Host-to-store transfer UI. The database RPC is authoritative.
+    let retailerTransferBusy = false;
+    async function openRetailerTransferDialog() {
+      if (!supabaseSession || !["admin","retailer"].includes(userRole) || retailerTransferBusy) return;
+      let dialog = document.getElementById("ssw-retailer-transfer-dialog");
+      if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "ssw-retailer-transfer-dialog";
+        dialog.className = "bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-3xl max-h-[85vh] overflow-auto";
+        document.body.append(dialog);
+        dialog.addEventListener("cancel", e => { if (retailerTransferBusy) e.preventDefault(); });
+      }
+      const previouslySelected = dialog.querySelector("#rt-barrel")?.value || "";
+      try {
+        const {data: stores,error: storesError} = await supabaseClient.from("retailers")
+          .select("id,name,is_active").order("name");
+        if (storesError) throw storesError;
+        const activeStores = (stores || []).filter(r => r.is_active);
+        const byName = name => activeStores.find(r => r.name === name);
+        const candidates = barrelsStore.filter(b =>
+          b.status === "upcoming" && Number(b.distributorInitial) > 0 &&
+          byName(b.primaryRetailer) &&
+          (userRole === "admin" || byName(b.primaryRetailer)?.id === retailerPortalLocationId));
+        const barrel = candidates.find(b => b.id === previouslySelected) || candidates[0] || null;
+        const source = barrel && byName(barrel.primaryRetailer);
+        const targets = activeStores.filter(r => r.id !== source?.id);
+        const opt = (id,title,selected) => `<option value="${escapeHTML(id)}" ${selected?"selected":""}>${escapeHTML(title)}</option>`;
+        dialog.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div><h2 class="font-display text-lg font-bold text-amber-400">Retailer Redistribution</h2>
+            <p class="text-xs text-stone-400 mt-1">Feature 027-05C · UPCOMING barrels only · physical host-to-store transfers</p></div>
+            <button id="rt-close" type="button" class="rounded-lg border border-oak-700 px-3 py-2 text-xs">Close</button>
+          </div>
+          ${barrel ? `
+          <div class="space-y-3 mt-4">
+            <label class="block text-xs">Barrel
+              <select id="rt-barrel" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1">
+                ${candidates.map(b => opt(b.id,b.code+" — "+b.name,b.id===barrel.id)).join("")}
+              </select>
+            </label>
+            <div class="rounded-lg border border-oak-700 bg-oak-950 p-3 text-xs">
+              <div>Originating host retailer: <strong class="text-amber-300">${escapeHTML(source?.name||"Unknown")}</strong></div>
+              <div id="rt-available" class="mt-2 text-stone-300" role="status">Checking receipt-backed inventory…</div>
+              <div class="text-stone-400 mt-2">Distributor inventory will not change when stores redistribute bottles.</div>
+            </div>
+            <form id="rt-form" class="space-y-3 border border-oak-700 rounded-xl p-3">
+              <label class="block text-xs">Destination retailer
+                <select name="destination" required class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1">
+                  <option value="">Choose receiving store</option>
+                  ${targets.map(r => opt(r.id,r.name,false)).join("")}
+                </select>
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="block text-xs">Bottles to transfer
+                  <input name="quantity" type="number" min="1" step="1" required disabled
+                    class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1">
+                </label>
+                <label class="block text-xs">Actual transfer date
+                  <input name="transfer_date" type="date" required
+                    class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1">
+                </label>
+              </div>
+              <label class="block text-xs">Transfer reason / notes
+                <textarea name="reason" rows="2" maxlength="1000" required
+                  class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 mt-1"
+                  placeholder="Record the physical handoff or inventory redistribution"></textarea>
+              </label>
+              <button type="submit" id="rt-submit" disabled class="px-4 py-2 rounded-lg bg-amber-500 text-oak-950 text-xs font-bold disabled:opacity-40">
+                Record Store Transfer
+              </button>
+            </form>
+            <div class="border-t border-oak-700 pt-3">
+              <h3 class="font-semibold text-sm">Recent retailer transfers</h3>
+              <div id="rt-history" class="mt-2 space-y-2 text-xs text-stone-300">Loading…</div>
+            </div>
+          </div>` : `<p class="my-4 text-sm text-stone-300">No eligible UPCOMING barrels are assigned to a host retailer you can manage. Record barrel yield and a physical host receipt first.</p>`}
+          <p id="rt-result" role="status" aria-live="polite" class="text-xs text-amber-300 mt-3"></p>
+        `;
+        dialog.querySelector("#rt-close").onclick = () => { if (!retailerTransferBusy) dialog.close(); };
+        if (!dialog.open) dialog.showModal();
+        if (!barrel || !source) return;
+        dialog.querySelector("#rt-barrel").onchange = () => openRetailerTransferDialog();
+        const form=dialog.querySelector("#rt-form"), field=form.elements;
+        const parts = new Intl.DateTimeFormat("en-CA",{
+          timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"
+        }).formatToParts(new Date());
+        const localPart = key => parts.find(x=>x.type===key)?.value;
+        const today = `${localPart("year")}-${localPart("month")}-${localPart("day")}`;
+        field.transfer_date.value = today;
+        field.transfer_date.max = today;
+        const results = await Promise.all([
+          supabaseClient.from("barrel_retailer_splits")
+            .select("allocated_bottles,sold_online,picked_up_in_store")
+            .eq("barrel_id",barrel.id).eq("retailer_id",source.id).maybeSingle(),
+          supabaseClient.from("distributor_inventory_movements")
+            .select("movement_type,quantity").eq("barrel_id",barrel.id)
+            .eq("retailer_id",source.id),
+          supabaseClient.from("retailer_inventory_transfers")
+            .select("id,source_retailer_id,destination_retailer_id,quantity,transfer_date,created_at,reason")
+            .eq("barrel_id",barrel.id).order("created_at",{ascending:false}).limit(1000)
+        ]);
+        for (const r of results) if (r.error) throw r.error;
+        const split=results[0].data;
+        const received=(results[1].data||[]).reduce((sum,m)=>
+          sum + (m.movement_type==="release"?Number(m.quantity)||0:
+                 m.movement_type==="correction"?-(Number(m.quantity)||0):0),0);
+        const transfers=results[2].data||[];
+        const outgoing=transfers.filter(m=>m.source_retailer_id===source.id)
+          .reduce((sum,m)=>sum+(Number(m.quantity)||0),0);
+        const incoming=transfers.filter(m=>m.destination_retailer_id===source.id)
+          .reduce((sum,m)=>sum+(Number(m.quantity)||0),0);
+        const physical=received+incoming-outgoing;
+        const allocated=Number(split?.allocated_bottles)||0;
+        const uncommitted=allocated-(Number(split?.sold_online)||0)-(Number(split?.picked_up_in_store)||0);
+        const available=physical<0 || allocated>physical ? 0 :
+          Math.max(0,Math.min(physical,uncommitted));
+        dialog.querySelector("#rt-available").textContent =
+          `Receipt-backed host balance: ${physical} · Recorded allocation: ${allocated} · Transferable: ${available} bottles`+
+          (allocated>physical?" — allocation exceeds physical receipts; reconcile first.":"");
+        field.quantity.max=String(available);
+        field.quantity.disabled=available<1 || targets.length===0;
+        dialog.querySelector("#rt-submit").disabled=available<1 || targets.length===0;
+        const history=dialog.querySelector("#rt-history");
+        history.innerHTML=transfers.length?
+          transfers.slice(0,15).map(m=>`<div class="border-b border-oak-800 py-2">
+            <strong>${escapeHTML(stores.find(r=>r.id===m.source_retailer_id)?.name||"Source")} → ${escapeHTML(stores.find(r=>r.id===m.destination_retailer_id)?.name||"Destination")}</strong>
+            · ${Number(m.quantity)||0} bottles · ${escapeHTML(m.transfer_date||"")}
+            <p class="text-stone-400">${escapeHTML(m.reason||"")}</p></div>`).join("")
+          : "No retailer transfers recorded for this barrel.";
+        form.onsubmit=async e=>{
+          e.preventDefault();
+          const quantity=Number(field.quantity.value);
+          const dest=field.destination.value;
+          if(retailerTransferBusy || !Number.isSafeInteger(quantity) || quantity<1 ||
+            quantity>available || !targets.some(r=>r.id===dest) ||
+            !field.transfer_date.value || field.transfer_date.value>today || !field.reason.value.trim()) return;
+          const destName=targets.find(r=>r.id===dest).name;
+          if(!confirm(`Move ${quantity} physical bottles from ${source.name} to ${destName} for ${barrel.code}?\nDistributor inventory will not change.`))return;
+          retailerTransferBusy=true;
+          const controls=[...dialog.querySelectorAll("input,select,textarea,button")];
+          controls.forEach(el=>el.disabled=true);
+          let committed=false;
+          try {
+            const {data,error}=await supabaseClient.rpc("transfer_upcoming_retailer_inventory",{
+              p_barrel_id:barrel.id,p_source_retailer_id:source.id,
+              p_destination_retailer_id:dest,p_quantity:quantity,
+              p_transfer_date:field.transfer_date.value,p_reason:field.reason.value.trim()
+            });
+            if(error)throw error;
+            if(!data)throw new Error("Transfer identifier missing; inspect history before retrying.");
+            committed=true;
+            try {await syncAllFromSupabase({preserveView:true});}
+            catch(refreshError){console.error("Transfer committed; refresh error",refreshError);}
+            showToast(`Transferred ${quantity} bottles from ${source.name} to ${destName}`,"success");
+          } catch(err) {
+            dialog.querySelector("#rt-result").textContent=
+              (committed?"Transfer was saved; refresh failed. Do not submit twice. ":"")+
+              (err.message||String(err));
+          } finally {
+            retailerTransferBusy=false;
+            if(committed) await openRetailerTransferDialog();
+            else controls.forEach(el=>el.disabled=false);
+          }
+        };
+      } catch(err) {
+        const result=dialog.querySelector("#rt-result");
+        if(result) result.textContent=err.message||String(err);
+        else showToast(err.message||String(err),"warning");
+      }
+    }
+
+    document.getElementById("retailer-transfer-admin-open")?.addEventListener("click",openRetailerTransferDialog);
+    document.getElementById("retailer-transfer-open")?.addEventListener("click",openRetailerTransferDialog);
     async function openDistributorInventoryAdmin(){
       if(userRole!=="admin"||!supabaseSession||distributorInventoryBusy)return;
       let dialog=document.getElementById("distributor-inventory-admin");
