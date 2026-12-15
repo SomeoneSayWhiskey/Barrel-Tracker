@@ -3542,6 +3542,7 @@ function setupContextHowto(){
         const actions=document.createElement("div");
         actions.className="space-y-3 border-t border-amber-500/30 pt-4 mt-5";
         actions.innerHTML=`
+          <button type="button" data-inventory class="w-full rounded-lg border border-oak-700 text-stone-300 p-2">Advanced Release Controls</button>
           <div class="border border-oak-700 bg-oak-950 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-sm text-amber-300">Inventory Receiving</h3>
             <p class="text-xs text-stone-400">Confirm the barrel yield in Admin Barrel Management first. Record only bottles physically received at the primary host here; distribute to other stores in the Retailer Portal.</p>
@@ -3549,7 +3550,6 @@ function setupContextHowto(){
             <button type="button" data-host-receipt ${Number(fresh.distributor_bottles_remaining)>0?"":"disabled"}
               class="w-full rounded-lg border border-amber-500 text-amber-300 font-semibold p-2 disabled:opacity-40">Record Host Receipt</button>
           </div>
-          <button type="button" data-inventory class="w-full rounded-lg border border-oak-700 text-stone-300 p-2">Advanced Release Controls</button>
           <p data-record-status role="status" class="text-xs text-amber-300" aria-live="polite"></p>
           <button type="button" data-save-record class="w-full rounded-lg bg-amber-600 text-white font-bold p-3">Save Record</button>
           <button type="button" data-close class="w-full rounded-lg border border-oak-700 p-3">Close</button>`;
@@ -3578,7 +3578,7 @@ function setupContextHowto(){
           const coordination=Object.fromEntries(new FormData(f));
           coordination.has_sticker=coordination.has_sticker==="yes";
           const pick=Object.fromEntries(new FormData(pf));
-          const members=(pick.members||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+          const members=(pick.members||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
           delete pick.members;
           for(const k of ["tasting_proof","estimated_bottles","age_years","age_months"])
             pick[k]=pick[k]==null||pick[k]===""?null:Number(pick[k]);
