@@ -188,7 +188,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
           <button id="retailer-account-open" type="button" class="admin-only hidden bg-oak-900 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Accounts</button>
           <button id="retailer-manage-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Retailers</button>
-          <button id="retailer-transfer-admin-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Retailer Transfers</button>
           <button id="distributor-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distributors</button>
           <button id="distillery-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Manage Distilleries</button>
           <button id="appearance-open" type="button" class="admin-only hidden bg-oak-900 border border-oak-700 rounded-xl px-3 py-2 text-xs text-amber-400">Website Appearance</button>
@@ -989,7 +988,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button id="retailer-transfer-open" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-xs text-amber-300 font-semibold">Redistribute Host Inventory</button>
+          <button id="retailer-transfer-open" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-xs text-amber-300 font-semibold">Redistribute Inventory</button>
           <p class="text-[11px] text-stone-400 self-center">UPCOMING barrels · only originating host-store stock · audited</p>
         </div>
         <div id="retailer-portal-content" class="space-y-4">
@@ -4028,7 +4027,6 @@ function setupContextHowto(){
       }
     }
 
-    document.getElementById("retailer-transfer-admin-open")?.addEventListener("click",openRetailerTransferDialog);
     document.getElementById("retailer-transfer-open")?.addEventListener("click",openRetailerTransferDialog);
     async function openDistributorInventoryAdmin(){
       if(userRole!=="admin"||!supabaseSession||distributorInventoryBusy)return;
