@@ -425,6 +425,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               + New Barrel Pick
             </button>
             <button type="button" id="admin-barrel-inventory-corrections" data-action="admin-barrel-inventory-corrections" class="hidden px-4 py-2 rounded-xl border border-oak-700 text-stone-200 text-xs font-semibold">Receipt History & Corrections</button>
+            <button type="button" id="admin-barrel-host-receipt" data-action="admin-host-receipt-current" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Record Host Receipt</button>
             <button type="button" id="admin-barrel-confirm-yield" data-action="admin-confirm-barrel-yield" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Confirm Barrel Yield</button>
             <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
               Save Changes to Live DB
@@ -2641,6 +2642,11 @@ function setupContextHowto(){
       if (!b) return;
       const correctionButton = document.getElementById("admin-barrel-inventory-corrections");
       if(correctionButton)correctionButton.classList.toggle("hidden",Number(b.distributorInitial)<=0);
+      const hostReceiptButton = document.getElementById("admin-barrel-host-receipt");
+      if(hostReceiptButton)hostReceiptButton.classList.toggle("hidden",! (
+        userRole==="admin" && ["upcoming","active"].includes(b.status) &&
+        Number(b.distributorRemaining)>0 &&
+        retailerDirectory.some(r=>r.name===b.primaryRetailer && r.is_active)));
       const yieldButton = document.getElementById("admin-barrel-confirm-yield");
       if (yieldButton) {
         const distributorActive = distributorDirectory.some(d=>d.id===b.distributorId && d.is_active);
@@ -7568,15 +7574,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       dialog.showModal();
     }
 
-    function openRetailerDistributorReceipt(barrelId) {
+    function openRetailerDistributorReceipt(barrelId, usePrimaryHost=false) {
       const b=barrelsStore.find(x=>x.id===barrelId);
-      const selectedStore=retailerDirectory.find(r=>r.name===assignedStoreName && r.is_active);
-      const locationId = userRole==="admin" ? selectedStore?.id : retailerPortalLocationId;
-      if(!["admin","retailer"].includes(userRole) || !locationId || !selectedStore ||
-        (userRole==="retailer" && locationId!==selectedStore.id) ||
-        !b || Number(b.distributorRemaining)<=0 || !supabaseClient) return;
+      const store=usePrimaryHost ? b?.primaryRetailer : assignedStoreName;
+      const selectedStore=retailerDirectory.find(r=>r.name===store && r.is_active);
+      const locationId = usePrimaryHost || userRole==="admin" ? selectedStore?.id : retailerPortalLocationId;
+      if(!["admin","retailer"].includes(userRole) || (usePrimaryHost && userRole!=="admin") ||
+        !locationId || !selectedStore || (userRole==="retailer" && locationId!==selectedStore.id) ||
+        !b || !["upcoming","active","completed"].includes(b.status) ||
+        Number(b.distributorRemaining)<=0 || !supabaseClient) return;
       if(document.getElementById("retailer-receipt-dialog")) return;
-      const store=assignedStoreName, receivingLocationId=locationId, receivingRole=userRole;
+      const receivingLocationId=locationId, receivingRole=userRole;
       const dialog=document.createElement("dialog"); dialog.id="retailer-receipt-dialog";
       dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-md";
       dialog.innerHTML=`<form class="space-y-3"><h2 class="font-bold text-amber-400">Record Distributor Receipt</h2><p>${escapeHTML(b.code)} — ${escapeHTML(b.name)}</p><p>Receiving retailer: ${escapeHTML(store)}</p><p class="text-xs">Distributor stock: ${b.distributorRemaining} bottles</p><label class="block">Bottles received<input name="quantity" required type="number" min="1" max="${b.distributorRemaining}" step="1" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Physical receipt date<input name="date" required type="date" class="w-full bg-oak-950 border rounded p-2"></label><label class="block">Notes<textarea name="notes" class="w-full bg-oak-950 border rounded p-2"></textarea></label><p role="status" class="text-sm"></p><div class="flex gap-3"><button type="button" class="rr-cancel">Cancel</button><button type="submit" class="bg-amber-600 rounded px-4 py-2">Record receipt</button></div></form>`;
@@ -7585,11 +7593,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
       form.querySelector(".rr-cancel").onclick=()=>{if(!busy)dialog.close();};
       form.onsubmit=async e=>{e.preventDefault();if(busy)return;const q=Number(form.elements.quantity.value),date=form.elements.date.value,notes=form.elements.notes.value;
-        if(userRole!==receivingRole||assignedStoreName!==store||(receivingRole==="retailer" && retailerPortalLocationId!==receivingLocationId)||!Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
+        if(userRole!==receivingRole ||
+          (usePrimaryHost ? (b.primaryRetailer!==store) : assignedStoreName!==store) ||
+          (receivingRole==="retailer" && retailerPortalLocationId!==receivingLocationId) ||
+          !Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
         if(!confirm(`Confirm physical receipt of ${q} bottles at ${store}?`))return;
         busy=true; const controls=[...form.elements];controls.forEach(x=>x.disabled=true);let committed=false;
         try {const {data,error}=await supabaseClient.rpc("receive_distributor_inventory",{p_barrel_id:b.id,p_retailer_id:receivingLocationId,p_quantity:q,p_receipt_date:date,p_notes:notes});if(error)throw error;if(!data)throw new Error("Receipt confirmation unavailable; check history before retrying.");committed=true;
-          await syncAllFromSupabase({preserveView:true});dialog.close();showToast("Receipt recorded. Verify refreshed allocation.","success");
+          await syncAllFromSupabase({preserveView:true});
+          dialog.close();
+          if(usePrimaryHost && !document.getElementById("edit-barrel-modal")?.classList.contains("hidden"))closeEditBarrelModal();
+          showToast("Receipt recorded. Verify refreshed inventory.","success");
         }catch(err){status.textContent=committed?"Receipt saved; refresh the portal before recording another receipt.":`Receipt not confirmed: ${err.message||"Unknown error"}. Check history before retrying.`;if(committed){form.querySelector(".rr-cancel").disabled=false;}else{controls.forEach(x=>x.disabled=false);}}finally{busy=false;}
       };dialog.showModal();
     }
@@ -8141,6 +8155,12 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "admin-barrel-inventory-corrections":
             void openAdminReceiptCorrections();
+            break;
+          case "admin-host-receipt-edit":
+            openRetailerDistributorReceipt(document.getElementById("eb-id")?.value,true);
+            break;
+          case "admin-host-receipt-current":
+            openRetailerDistributorReceipt(getActiveBarrel()?.id,true);
             break;
           case "admin-confirm-barrel-yield":
             openAdminBarrelYield();
