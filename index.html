@@ -1359,6 +1359,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     let ADMIN_ROSTER = [];
     let adminPaymentProfiles = {};
     let barrelsStore = [];
+    // Club-wide PICKED list, read-only and separate from retailer inventory.
+    let retailerPickedRows = [];
+    let retailerPickedLoaded = false;
     let activeBarrelId = null;
     let priorPicks = [];
     let allBarrelsPriorInventoryLoaded = false;
@@ -2097,6 +2100,8 @@ function setupContextHowto(){
       assignedStoreName = null;
       retailerPortalLocationId = null;
       authorizedRetailerLocations = [];
+      retailerPickedRows = [];
+      retailerPickedLoaded = false;
       updateConnectionBadge(false);
       applyRoleVisibility();
       closeSupabaseAuthModal();
@@ -2219,6 +2224,18 @@ function setupContextHowto(){
         // Never retain the prior administrator's distributor directory on logout
         // or retailer/public role changes.
         distributorDirectory = [];
+      }
+      retailerPickedRows = [];
+      retailerPickedLoaded = false;
+      if (userRole === "retailer" && retailerPortalLocationId) {
+        const picked = await supabaseClient.rpc("retailer_picked_barrels_for_location",
+          { p_retailer_id: retailerPortalLocationId });
+        if (!picked.error && Array.isArray(picked.data)) {
+          retailerPickedRows = picked.data;
+          retailerPickedLoaded = true;
+        } else {
+          console.warn("Picked list unavailable", picked.error);
+        }
       }
       applyRoleVisibility();
 
@@ -7881,7 +7898,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
 
     // Preserve the user's collapsed sections across sale/return and inventory refreshes.
-    const retailerGroupOpen = { upcoming: false, active: true, completed: false };
+    const retailerGroupOpen = { picked: false, upcoming: false, active: true, completed: false };
 
     function filterRetailerBarrelCards() {
       const input = document.getElementById("retailer-barrel-search");
@@ -8008,6 +8025,25 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             `;
           }).join("");
 
+      // Picked selections are not retailer-assigned. Display for all authorized partners,
+      // strictly as pick metadata; no inventory, receipt, transfer, or sales controls.
+      const pickedRows = userRole === "admin"
+        ? barrelsStore.filter(b => b.status === "picked").map(b => ({
+            code: b.code, name: b.name, distillery: b.distillery, pick_date: b.pickDate
+          }))
+        : retailerPickedRows;
+      const pickedCards = pickedRows.map(b => `
+        <div data-retailer-barrel-search="${escapeHTML([b.code,b.name,b.distillery,b.pick_date].join(" "))}"
+             class="rounded-lg border border-oak-800 bg-oak-950 px-3 py-2">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+            <div class="min-w-0">
+              <span class="font-mono text-xs text-amber-400">${escapeHTML(b.code)}</span>
+              <span class="ml-2 text-sm font-semibold text-stone-100">${escapeHTML(b.name)}</span>
+              <p class="text-xs text-stone-400">${escapeHTML(b.distillery)}</p>
+            </div>
+            <span class="text-xs text-stone-300 shrink-0">Picked: ${escapeHTML(b.pick_date || "Date not recorded")}</span>
+          </div>
+        </div>`).join("");
       const visiblePriorPicks = priorPicks.filter(pp => pp.inventoryRows?.some(i => i.storeName === store));
       const priorPickSection = `
         <div class="space-y-3">
@@ -8025,6 +8061,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         <button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button>
         <p id="retailer-search-empty" class="hidden rounded-lg border border-oak-700 p-3 text-sm text-stone-400">No barrels match your search.</p>
         <div class="space-y-3">
+          ${section("picked", "Picked", userRole === "retailer" && !retailerPickedLoaded ? "—" : pickedRows.length,
+            userRole === "retailer" && !retailerPickedLoaded
+              ? '<p class="text-sm text-amber-300">Picked list unavailable. Refresh to retry.</p>'
+              : pickedCards || '<p class="text-sm text-stone-400">No barrels currently in Picked.</p>')}
           ${section("upcoming", "Upcoming", barrelsStore.filter(b=>b.status==="upcoming").length, renderCurrentBarrelCards("upcoming"))}
           ${section("active", "Active", barrelsStore.filter(b=>b.status==="active").length, renderCurrentBarrelCards("active"))}
           ${section("completed", "Completed", visiblePriorPicks.length, priorPickSection)}
