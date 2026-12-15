@@ -7880,6 +7880,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       sale.onclick=()=>submit("SALE");ret.onclick=()=>submit("RETURN");
     }
 
+    // Preserve the user's collapsed sections across sale/return and inventory refreshes.
+    const retailerGroupOpen = { upcoming: false, active: true, completed: false };
+
     function filterRetailerBarrelCards() {
       const input = document.getElementById("retailer-barrel-search");
       const content = document.getElementById("retailer-portal-content");
@@ -7895,6 +7898,16 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       });
       const count = document.getElementById("retailer-search-count");
       if (count) count.textContent = words.length ? `${visible} of ${cards.length} barrels` : `${cards.length} barrels`;
+      content.querySelectorAll("[data-retailer-group]").forEach(group => {
+        const kind = group.dataset.retailerGroup;
+        const matching = [...group.querySelectorAll("[data-retailer-barrel-search]")].filter(card => !card.classList.contains("hidden")).length;
+        const total = group.querySelectorAll("[data-retailer-barrel-search]").length;
+        const tally = group.querySelector("[data-retailer-group-count]");
+        if (tally) tally.textContent = words.length ? `${matching} of ${total}` : String(total);
+        group.classList.toggle("hidden", !!words.length && matching === 0);
+        // Searching reveals matches, then restores the prior expanded/collapsed choices on clear.
+        group.open = words.length ? matching > 0 : retailerGroupOpen[kind];
+      });
       const empty = document.getElementById("retailer-search-empty");
       if (empty) empty.classList.toggle("hidden", !words.length || visible !== 0);
     }
@@ -7933,8 +7946,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const store = assignedStoreName || (userRole === "admin" ? "G&G" : "");
       if (titleEl) titleEl.textContent = `${store} — Store Allocation & Prior Pick Stock`;
 
-      const barrelCards = barrelsStore.length
-        ? barrelsStore.filter(b => ["upcoming","active"].includes(b.status)).map(b => {
+      const renderCurrentBarrelCards = (status) => barrelsStore
+        .filter(b => b.status === status).map(b => {
             const split = b.retailerSplitRecords?.[store] || null;
             // Store receipts/transfers are authoritative. Never replace the
             // physical retailer balance with the legacy barrel-yield waterfall.
@@ -7993,17 +8006,34 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                 </div>
               </div>
             `;
-          }).join("")
-        : `<div class="text-xs text-stone-400 p-4 rounded-xl bg-oak-950 border border-oak-800">No barrel allocations found yet.</div>`;
+          }).join("");
 
       const visiblePriorPicks = priorPicks.filter(pp => pp.inventoryRows?.some(i => i.storeName === store));
       const priorPickSection = `
-        <div class="pt-4 border-t border-oak-700 space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Completed Picks — Available Inventory</h3>
+        <div class="space-y-3">
           ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card data-retailer-barrel-search="${escapeHTML([pp.code,pp.name,barrel?.distillery].join(" "))}"><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
-      contentEl.innerHTML = `<button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button><p id="retailer-search-empty" class="hidden rounded-lg border border-oak-700 p-3 text-sm text-stone-400">No barrels match your search.</p><div class="space-y-3">${barrelCards}</div>${priorPickSection}`;contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
+      const section = (kind, heading, count, cards) => `
+        <details data-retailer-group="${kind}" class="rounded-xl border border-oak-700 bg-oak-900/40" ${retailerGroupOpen[kind] ? "open" : ""}>
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-sm text-amber-400">
+            ${heading} <span class="ml-2 text-xs font-normal text-stone-400">(<span data-retailer-group-count>${count}</span>)</span>
+          </summary>
+          <div class="space-y-3 px-3 pb-3">${cards || '<p class="text-sm text-stone-400">No barrels in this section.</p>'}</div>
+        </details>`;
+      contentEl.innerHTML = `
+        <button type="button" id="retailer-movement-history" class="text-amber-400 mb-3">Distributor Movement History</button>
+        <p id="retailer-search-empty" class="hidden rounded-lg border border-oak-700 p-3 text-sm text-stone-400">No barrels match your search.</p>
+        <div class="space-y-3">
+          ${section("upcoming", "Upcoming", barrelsStore.filter(b=>b.status==="upcoming").length, renderCurrentBarrelCards("upcoming"))}
+          ${section("active", "Active", barrelsStore.filter(b=>b.status==="active").length, renderCurrentBarrelCards("active"))}
+          ${section("completed", "Completed", visiblePriorPicks.length, priorPickSection)}
+        </div>`;
+      contentEl.querySelector("#retailer-movement-history").onclick=openDistributorMovementHistory;
+      contentEl.querySelectorAll("[data-retailer-group]").forEach(group => group.addEventListener("toggle", () => {
+        if (!document.getElementById("retailer-barrel-search")?.value.trim())
+          retailerGroupOpen[group.dataset.retailerGroup] = group.open;
+      }));
       filterRetailerBarrelCards();
       contentEl.querySelectorAll("[data-bottle-transaction]").forEach(panel=>loadBottleTransactionPanel(panel,store));
     }
