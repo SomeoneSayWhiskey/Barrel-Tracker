@@ -528,8 +528,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 
           <!-- Partner Store Splits -->
           <div class="glass-card rounded-2xl p-5 space-y-3">
-            <h3 class="font-display font-bold text-sm text-sky-400">2. Partner Store Splits</h3>
-            <p class="text-[11px] text-stone-400">Assign secondary store allocations; primary host receives the net local drop automatically.</p>
+            <h3 class="font-display font-bold text-sm text-sky-400">2. Retailer Inventory (Read-Only)</h3>
+            <p class="text-[11px] text-stone-400">Existing store balances are read-only. Record host receipts here, then transfer bottles through the Retailer Portal.</p>
             <div id="retailer-splits-container" class="space-y-2"></div>
           </div>
 
@@ -617,7 +617,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 class="font-display font-bold text-lg text-amber-400">All Single Barrels Master Directory &amp; Store Inventory</h2>
-            <p class="text-xs text-stone-400">Green counts show available inventory (planned for upcoming picks). Use Edit All to change barrel allocations; adjust completed-pick live stock in Prior Picks.</p>
+            <p class="text-xs text-stone-400">Green counts show inventory by store. Edit All records details and host receipts; use the Retailer Portal to transfer stock. Completed Prior Picks remain separate.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-action="export-barrels-csv" class="px-3.5 py-2 rounded-xl bg-oak-900 hover:bg-oak-800 border border-oak-700 text-xs font-semibold text-stone-200 cursor-pointer">
@@ -2726,39 +2726,25 @@ function setupContextHowto(){
       recalculateAll();
     }
 
+    // Feature 027: store quantities reflect recorded stock and cannot be edited here.
     function renderRetailerSplits() {
-      const b = getActiveBarrel();
-      const container = document.getElementById("retailer-splits-container");
-      if (!b || !container) return;
-      const m = computeBarrelMetrics(b);
-
-      container.innerHTML = RETAILERS.filter(r => retailerActive(r) || r === b.primaryRetailer || Number(b.splits?.[r] || 0) > 0).map(r => {
-        const isPrimary = r === b.primaryRetailer;
-        const inactive = !retailerActive(r);
-        const val = isPrimary ? m.netLocalDrop : (b.splits[r] || 0);
-        return `
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-oak-950 border ${isPrimary ? "border-emerald-500/40" : "border-oak-700"}">
-            <div>
-              <div class="text-xs font-semibold text-stone-100">${escapeHTML(r)} ${inactive ? '<span class="ml-1 text-[10px] text-stone-400">(Inactive — historical only)</span>' : ""} ${isPrimary ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Primary Host</span>' : ""}</div>
-              <div class="text-[10px] text-stone-400">${isPrimary ? "Auto net drop allocation" : "Secondary store split"}</div>
+      const b=getActiveBarrel(), container=document.getElementById("retailer-splits-container");
+      if(!b||!container)return;
+      container.innerHTML=RETAILERS.filter(r=>retailerActive(r)||r===b.primaryRetailer||
+        Number(b.retailerSplitRecords?.[r]?.allocatedBottles ?? b.splits?.[r])>0).map(r=>{
+        const isHost=r===b.primaryRetailer, inactive=!retailerActive(r);
+        const value=Number(b.retailerSplitRecords?.[r]?.allocatedBottles ?? b.splits?.[r])||0;
+        return `<div class="flex items-center justify-between p-2.5 rounded-xl bg-oak-950 border ${isHost?"border-emerald-500/40":"border-oak-700"}">
+          <div>
+            <div class="text-xs font-semibold text-stone-100">${escapeHTML(r)}
+              ${isHost?'<span class="text-[10px] text-emerald-300">Primary Host</span>':""}
+              ${inactive?'<span class="text-[10px] text-stone-400">Inactive · historical only</span>':""}
             </div>
-            ${
-              isPrimary || inactive
-                ? `<span class="font-mono font-bold text-sm text-emerald-400 px-2">${Number(val) || 0} btls</span>`
-                : `<input type="number" min="0" value="${Number(val) || 0}" data-action="update-retailer-split" data-store="${escapeHTML(r)}"
-                    class="w-20 bg-oak-900 border border-oak-700 rounded-lg px-2.5 py-1 text-right text-xs font-mono text-stone-100">`
-            }
+            <div class="text-[10px] text-stone-400">Recorded retailer stock · read-only</div>
           </div>
-        `;
+          <span class="font-mono text-emerald-400 font-bold text-sm px-2">${value} btls</span>
+        </div>`;
       }).join("");
-    }
-
-    function updateRetailerSplit(storeName, qty) {
-      const b = getActiveBarrel();
-      if (!b) return;
-      if (!retailerActive(storeName)) { showToast("Inactive retailers cannot receive new allocations", "warning"); renderRetailerSplits(); return; }
-      b.splits[storeName] = Math.max(0, qty || 0);
-      recalculateAll();
     }
 
     function renderCoordinatorMatrix() {
@@ -8311,8 +8297,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           updateMemberFormEstimate();
         } else if (el.dataset.barrelNumField) {
           updateBarrelField(el.dataset.barrelNumField, Number(el.value));
-        } else if (el.dataset.action === "update-retailer-split") {
-          showToast("Manual allocations are retired. Use inventory transfers.", "warning");
         } else if (el.dataset.action === "update-team-req") {
           updateTeamReq(el.dataset.teamType, Number(el.dataset.idx), Number(el.value));
         } else if (el.dataset.action === "update-picker-name") {
