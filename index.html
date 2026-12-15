@@ -3541,7 +3541,7 @@ function setupContextHowto(){
           ' · Distributor: '+Number(fresh.distributor_bottles_remaining)+
           ' · Retailers: '+total+' · Confirmed yield: '+Number(fresh.distributor_bottles_initial)+'</p>'+
           '<p class="text-xs '+(inventoryOK?'text-emerald-300':'text-rose-300')+'">'+
-          (inventoryOK?'Inventory reconciles; prior receipts and retailer transfers will remain unchanged.':'Inventory must reconcile and include a physical host receipt before activation.')+'</p>'+
+          (inventoryOK?'Bottle count > 0; inventory reconciles, and receipt/transfer history will remain unchanged.':'Activation blocked: confirmed bottle count must be > 0, physically received retailer stock must be > 0, and distributor plus retailer totals must reconcile.')+'</p>'+
           '<p class="text-xs">Proof: '+escapeHTML(String(fresh.proof??"Not set"))+
           ' · Age: '+escapeHTML(fresh.age_statement==="nas"?"Unstated":fresh.age_statement==="stated"?"Stated":"Not confirmed")+'</p></section>'+
           '<section class="space-y-3"><h3 class="font-semibold text-amber-300">Required ACTIVE release fields</h3>'+
