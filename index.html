@@ -7833,7 +7833,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                   </div>
                   <div class="sm:text-right">
                     <div class="text-[10px] uppercase text-stone-400">${escapeHTML(store)} Current Inventory</div>
-                    <div data-current-inventory class="text-2xl font-mono font-bold text-emerald-400">${b.status==="active" ? "Loading…" : remaining == null ? "Unavailable" : remaining+" btls"}</div>
+                    <div data-current-inventory class="text-2xl font-mono font-bold text-emerald-400">${b.status==="active" ? (editable ? "Loading…" : "Inventory Unavailable") : remaining == null ? "Inventory Unavailable" : remaining+" btls"}</div>
                     ${!split && userRole === "retailer" ? '<div class="text-[10px] text-stone-500">Store inventory record unavailable</div>' : ""}
                   </div>
                 </div>
