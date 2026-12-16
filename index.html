@@ -8430,6 +8430,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         quantity
       }));
       const manualNotes = document.getElementById("mem-prior-notes").value.trim();
+      syncMemberMuleNotesRequirement();
       const handoffNotes = document.getElementById("mem-handoff-notes").value.trim();
       if(document.getElementById("mem-fulfillment").value==="Mule/Proxy"&&!handoffNotes){
         const input=document.getElementById("mem-handoff-notes");
@@ -8533,11 +8534,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         el("mem-review-button").type="button"; el("mem-final").disabled=true; el("mem-final").textContent="Submission disabled in preview"; el("mem-review-button").classList.remove("hidden");
         memberStatus("Preview only — review a simulated order. No verification or submission.");
       });
+      // Keep browser validation current even for autofill, paste, and script changes.
+      // Native form validation can prevent the submit event from firing at all.
+      el("mem-handoff-notes").addEventListener("change",syncMemberMuleNotesRequirement);
+      el("mem-handoff-notes").addEventListener("blur",syncMemberMuleNotesRequirement);
+      el("oot-member-form").addEventListener("invalid",event=>{
+        if(event.target.id==="mem-handoff-notes")syncMemberMuleNotesRequirement();
+      },true);
       el("mem-review-button").addEventListener("click",async e=>{
         if(!adminPreview)return;
         e.preventDefault();
         const notice=el("mem-review-error");
         notice.classList.add("hidden");
+        // Recompute derived validity before checking inputs. Browser autofill,
+        // scripted fills and prior attempts can leave customValidity stale.
+        syncMemberMuleNotesRequirement();
         const invalid=Array.from(el("mem-details").querySelectorAll("input,select,textarea")).find(x=>x.willValidate&&!x.validity.valid);
         if(invalid){const msg="Complete or correct: "+(invalid.closest("label")?.textContent.trim()||invalid.id.replace(/^mem-/,"").replaceAll("-"," "))+". "+invalid.validationMessage;notice.textContent=msg;notice.classList.remove("hidden");memberStatus(msg);invalid.reportValidity();return;}
         try{await handleMemberFormSubmit(e);if(!el("mem-review").classList.contains("hidden")){el("mem-review").scrollIntoView({block:"start"});}else{notice.textContent=el("mem-status").textContent||"Review could not open. Check quantities and payment method.";notice.classList.remove("hidden");}}catch(err){console.error(err);notice.textContent=err.message||"Preview review failed.";notice.classList.remove("hidden");memberStatus(notice.textContent);}
