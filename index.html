@@ -153,13 +153,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <!-- Portal Switcher & Auth Trigger -->
         <div class="flex flex-wrap items-center gap-2">
           <nav class="flex flex-wrap bg-oak-900 p-1 rounded-xl border border-oak-700/80" role="tablist">
-            <!-- Public Route (Always Visible) -->
+            <!-- Approved navigation order; OOT History is accessed from Reports. -->
             <button id="tab-member" type="button" data-action="switch-view" data-view="member" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 bg-amber-500 text-oak-950 shadow cursor-pointer">
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
               <span>Member Drop Form</span>
             </button>
-
-            <!-- Restricted Admin Views -->
             <button id="tab-admin" type="button" data-action="switch-view" data-view="admin" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
               <span>Admin Portal</span>
@@ -173,23 +171,17 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <span>OOT Ops</span>
               <span id="oot-badge-count" class="ml-0.5 px-1.5 py-0.2 bg-oak-800 text-amber-400 rounded-full text-[10px] font-mono">0</span>
             </button>
-            <button id="tab-history" type="button" data-action="switch-view" data-view="history" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
-              <i data-lucide="history" class="w-3.5 h-3.5"></i>
-              <span>OOT History</span>
+            <button id="tab-oot-pull" type="button" data-action="switch-view" data-view="oot-pull" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i><span>OOT Pull Sheet</span>
+            </button>
+            <button id="tab-retailer" type="button" data-action="switch-view" data-view="retailer" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
+              <i data-lucide="store" class="w-3.5 h-3.5"></i>
+              <span>Retailer Portal</span>
             </button>
             <button id="tab-store-overview" type="button" data-action="switch-view" data-view="store-overview" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">Store Inventory</button>
             <button id="tab-profiles" type="button" data-action="switch-view" data-view="profiles" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
               <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
               <span>Admin Profiles</span>
-            </button>
-
-            <!-- Retailer Portal (Visible to Admins + Partner Store Logins) -->
-            <button id="tab-retailer" type="button" data-action="switch-view" data-view="retailer" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
-              <i data-lucide="store" class="w-3.5 h-3.5"></i>
-              <span>Retailer Portal</span>
-            </button>
-            <button id="tab-oot-pull" type="button" data-action="switch-view" data-view="oot-pull" class="admin-or-store hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer">
-              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i><span>OOT Pull Sheet</span>
             </button>
             <button id="tab-reports" type="button" data-action="switch-view" data-view="reports" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="chart-column" class="w-3.5 h-3.5"></i><span>Reports</span></button>
             <button id="tab-howto" type="button" data-action="switch-view" data-view="howto" class="hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>SSW How-To</span></button>
@@ -671,6 +663,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- ===================================================================== -->
     <section id="view-reports" class="hidden space-y-6">
       <h1 class="font-display font-bold text-xl text-amber-400">Reports</h1>
+      <div class="glass-card rounded-xl p-4 space-y-2">
+        <h2 class="text-sm font-semibold text-stone-200">OOT Member History</h2>
+        <p class="text-xs text-stone-400">Review cross-drop member purchases, historical totals and existing CSV exports.</p>
+        <button id="tab-history" type="button" data-action="switch-view" data-view="history" class="admin-only hidden px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 border border-amber-500/40 bg-oak-900 text-amber-300 hover:bg-oak-800 cursor-pointer">
+              <i data-lucide="history" class="w-3.5 h-3.5"></i>
+              <span>OOT History</span>
+            </button>
+      </div>
       <div id="bottle-sales-report" class="glass-card rounded-2xl p-6 space-y-4" hidden>
         <h2 class="font-display font-bold text-lg text-amber-400">Bottle Sales and Returns</h2>
         <p class="text-xs text-stone-400">Recorded retailer transactions only. Historical undated sales and OOT orders are excluded. Dates use Central time.</p>
@@ -774,6 +774,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- VIEW 6: CROSS-DROP OOT MEMBER PURCHASE HISTORY REPORT                 -->
     <!-- ===================================================================== -->
     <section id="view-history" class="hidden space-y-6">
+      <div><button type="button" data-action="switch-view" data-view="reports" class="rounded-lg border border-oak-700 bg-oak-900 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-oak-800">← Back to Reports</button></div>
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card rounded-2xl p-4">
           <div class="text-[11px] text-stone-400 uppercase">Unique OOT Members</div>
@@ -1614,7 +1615,7 @@ function setupContextHowto(){
       document.querySelectorAll('[data-context-howto-view]').forEach(b=>{b.hidden=!contextHowtoEligible(b.dataset.contextHowtoView)});
       if (!howtoEligible()) clearHowto({hideTab: true});
       else void refreshHowto(currentView === "howto");
-      if (userRole !== "admin") {hideOOTSandbox023Controls();prepareBottleSalesReport();if(currentView==="reports")switchView("member");}
+      if (userRole !== "admin") {hideOOTSandbox023Controls();prepareBottleSalesReport();if(currentView==="reports"||currentView==="history")switchView("member");}
       const adminTabs = document.querySelectorAll(".admin-only");
       const storeTabs = document.querySelectorAll(".store-only");
       const adminOrStoreTabs = document.querySelectorAll(".admin-or-store");
@@ -1878,7 +1879,7 @@ function setupContextHowto(){
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
         if (tab) {
-          if (v === view) {
+          if (v === view || (v === "reports" && view === "history")) {
             tab.classList.add("bg-amber-500", "text-oak-950", "shadow");
             tab.classList.remove("text-stone-300");
           } else {
