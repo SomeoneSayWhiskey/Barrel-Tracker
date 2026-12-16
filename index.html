@@ -932,6 +932,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </label>
           <div class="text-xs text-stone-400">Read-only report • Updates when orders are reserved or released</div>
         </div>
+        <div class="rounded-xl border border-amber-500/40 p-4 space-y-3" id="feature027a-named-panel">
+          <div class="flex flex-wrap gap-3 items-center justify-between"><div><h3 class="font-display text-amber-300 font-bold">Named Set-Aside Pull Sheet</h3><p class="text-xs text-stone-400">Fixed host-store allocations for Club Admins, Pick Team, and sticker Artist. Separate from OOT and Shipping Coordinator pulls.</p></div><button type="button" id="feature027a-named-print" class="px-3 py-2 bg-amber-600 text-oak-950 rounded text-xs font-bold">Print Named Pull Sheet</button></div>
+          <div id="feature027a-named-status" role="status" class="text-xs text-stone-300">Refresh to load the authorized named allocations.</div><div id="feature027a-named-table" class="overflow-x-auto"></div>
+        </div>
         <div id="oot-pull-status" role="status" aria-live="polite" class="text-xs text-stone-400">Open this page to load the latest reservations.</div>
         <div class="rounded-xl border border-amber-600/40 bg-oak-950/70 p-4 space-y-3" id="oot-setaside-panel">
           <div class="flex flex-wrap justify-between items-center gap-3">
@@ -3552,7 +3556,7 @@ function setupContextHowto(){
         // Feature 015: store bottle inputs are generated dynamically and no longer
         // have legacy IDs such as eb-inv-gg. Never dereference a missing node.
         if (!el) continue;
-        el.disabled = managed;
+        el.disabled = managed || field==="hb-artists";
         el.classList.toggle("opacity-60", managed);
       }
     }
@@ -3610,19 +3614,21 @@ function setupContextHowto(){
       dialog.onclose=()=>dialog.remove();
       dialog.showModal();
       try{
-        const [barrelResult,rolesResult,profilesResult,cutoffResult,storesResult,receiptsResult]=await Promise.all([
+        const [barrelResult,rolesResult,profilesResult,cutoffResult,storesResult,receiptsResult,allocationResult]=await Promise.all([
           supabaseClient.from("barrels").select("*").eq("id",barrelId).eq("status","upcoming").single(),
           supabaseClient.from("barrel_coordinators").select("role_key,admin_profile_id").eq("barrel_id",barrelId),
           supabaseClient.from("admin_profiles").select("id,full_name,is_active").eq("is_active",true).order("full_name"),
           supabaseClient.rpc("get_oot_payment_cutoff",{p_barrel_id:barrelId}),
           supabaseClient.from("barrel_retailer_splits").select("allocated_bottles,retailer_id").eq("barrel_id",barrelId),
-          supabaseClient.from("distributor_inventory_movements").select("retailer_id,movement_type").eq("barrel_id",barrelId).eq("movement_type","release")
+          supabaseClient.from("distributor_inventory_movements").select("retailer_id,movement_type").eq("barrel_id",barrelId).eq("movement_type","release"),
+          supabaseClient.rpc("feature027a_activation_context",{p_id:barrelId})
         ]);
         // The cutoff reader can be unavailable for never-activated barrels; rely on the
         // required form input rather than preventing activation form entry.
-        for(const result of [barrelResult,rolesResult,profilesResult,storesResult,receiptsResult])
+        for(const result of [barrelResult,rolesResult,profilesResult,storesResult,receiptsResult,allocationResult])
           if(result.error)throw result.error;
         const fresh=barrelResult.data;
+        const allocation=allocationResult.data;
         const records=storesResult.data||[];
         const total=records.reduce((n,x)=>n+Number(x.allocated_bottles||0),0);
         const hostReceipt=(receiptsResult.data||[]).some(x=>x.retailer_id===fresh.primary_retailer_id);
@@ -3646,7 +3652,7 @@ function setupContextHowto(){
         dialog.innerHTML='<form class="space-y-4">'+
           '<h2 class="text-lg font-bold text-emerald-300">Advance to ACTIVE — '+escapeHTML(fresh.code)+'</h2>'+
           '<div class="grid grid-cols-4 gap-1 text-center text-xs"><span>PICKED</span><span>UPCOMING</span><strong class="bg-emerald-700 rounded p-2">ACTIVE</strong><span>COMPLETED</span></div>'+
-          '<p class="text-xs text-stone-300">Finalize the release before activating. This stage transition does not move or allocate bottles.</p>'+
+          '<p class="text-xs text-stone-300">Finalize fixed named set-asides and ACTIVE settings together. This does not move physical bottles; special allocations come only from the primary host.</p>'+
           '<section class="border border-oak-700 rounded p-3 space-y-2"><h3 class="font-semibold text-amber-300">Verified prerequisites</h3>'+
           '<p class="text-xs">Host inventory received: '+(hostReceipt?'Yes':'No')+
           ' · Distributor: '+Number(fresh.distributor_bottles_remaining)+
@@ -3667,6 +3673,15 @@ function setupContextHowto(){
           '</div><label class="block text-xs">Payment &amp; Shipping Coordinator'+
           '<select name="shipping" required class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">'+
           '<option value="">Select an active coordinator</option>'+shippingOptions+'</select></label></section>'+
+          '<section class="rounded border border-amber-600/50 p-3 space-y-2"><h3 class="font-semibold text-amber-300">Named allocations — primary host only</h3>'+
+          '<p class="text-xs">Tater Sticker artist: '+escapeHTML(allocation.artist_name||'None')+' — separate from the Design Coordinator. Store/gift holdbacks: '+Number(allocation.other_holdbacks||0)+'.</p>'+ 
+          (fresh.has_sticker?'<fieldset class="rounded border border-oak-700 p-2"><legend class="text-sm font-semibold">Did the artist accept the retailer-purchased bottle?</legend><label class="mr-4 text-sm"><input type="radio" name="artist_accepts" value="yes" required> Yes — reserve 1 bottle</label><label class="text-sm"><input type="radio" name="artist_accepts" value="no" required> No — artist declined (0 bottles)</label><p class="text-xs text-stone-400">Artist credit and sticker remain even if the artist declines. An artist who is also an Admin may decline and keep their separate Admin allocation.</p></fieldset>':'<p class="text-xs">No sticker: artist allocation is 0.</p>')+
+          '<p class="text-xs">Host physically uncommitted: <strong>'+Number(allocation.host_uncommitted||0)+'</strong> · Remaining after special allocations: <strong data-remaining></strong></p>'+
+          '<h4 class="text-xs font-semibold">Club Admins (fixed roster)</h4>'+
+          allocation.admins.map(a=>'<label class="grid grid-cols-[1fr_6rem] gap-2 items-center text-xs"><span>'+escapeHTML(a.name)+'</span><input type="number" min="0" max="2147483647" step="1" required data-named="admin" data-id="'+escapeHTML(a.id)+'" value="0" class="bg-oak-950 border border-oak-700 rounded p-2"></label>').join('')+
+          '<h4 class="text-xs font-semibold">Pick Team (fixed roster)</h4>'+
+          allocation.pickers.map(a=>'<label class="grid grid-cols-[1fr_6rem] gap-2 items-center text-xs"><span>'+escapeHTML(a.name)+'</span><input type="number" min="0" max="2147483647" step="1" required data-named="picker" data-id="'+escapeHTML(a.id)+'" value="'+escapeHTML(String(a.quantity??0))+'" class="bg-oak-950 border border-oak-700 rounded p-2"></label>').join('')+
+          '<p data-allocation-error class="text-xs text-rose-300" role="alert"></p></section>'+
           '<label class="flex gap-2 items-start text-xs"><input type="checkbox" name="confirm" required class="mt-0.5">'+
           '<span>I confirm these ACTIVE release details and that physically received bottles and store transfers are accurately recorded.</span></label>'+
           '<p data-status role="status" aria-live="polite" class="text-sm text-amber-300"></p>'+
@@ -3674,6 +3689,21 @@ function setupContextHowto(){
           '<button type="button" data-cancel class="w-full border border-oak-700 rounded p-3">Cancel</button></form>';
         const form=dialog.querySelector("form"),status=dialog.querySelector("[data-status]");
         form.querySelector("[data-cancel]").onclick=()=>{if(!editingBarrel)dialog.close();};
+        const allocationInputs=[...form.querySelectorAll("[data-named]")];
+        const checkNamed=()=>{
+          const artistDecision=fresh.has_sticker?form.querySelector('input[name="artist_accepts"]:checked')?.value:"no";
+          let sum=(artistDecision==="yes"?1:0)+Number(allocation.other_holdbacks||0),valid=true;
+          for(const input of allocationInputs){const v=Number(input.value);if(!/^\d+$/.test(input.value)||!Number.isSafeInteger(v)||v<0||v>2147483647){valid=false;continue;}sum+=v;}
+          const remaining=Number(allocation.host_uncommitted||0)-sum;
+          form.querySelector("[data-remaining]").textContent=String(remaining);
+          const err=form.querySelector("[data-allocation-error]");
+          err.textContent=!valid?"Every quantity must be a whole, nonnegative number.":remaining<0?"Special allocations exceed uncommitted bottles at the host.":"";
+          form.querySelector('[type="submit"]').disabled=!inventoryOK||!valid||remaining<0||Boolean(fresh.has_sticker&&(!allocation.artist_name||!artistDecision));
+          return valid&&remaining>=0&&!(fresh.has_sticker&&(!allocation.artist_name||!artistDecision));
+        };
+        for(const input of allocationInputs)input.addEventListener("input",checkNamed);
+        for(const choice of form.querySelectorAll('input[name="artist_accepts"]'))choice.addEventListener("change",checkNamed);
+        checkNamed();
         const toCentralISO=value=>{
           // User-supplied wall time is explicitly interpreted in America/Chicago;
           // SQL is authoritative for calendar ordering.
@@ -3691,13 +3721,13 @@ function setupContextHowto(){
         };
         form.onsubmit=async e=>{
           e.preventDefault();
-          if(editingBarrel||!form.reportValidity())return;
+          if(editingBarrel||!form.reportValidity()||!checkNamed())return;
           editingBarrel=true;
           const btn=form.querySelector('[type="submit"]');btn.disabled=true;status.textContent="Activating…";
           let committed=false;
           try{
             const data=new FormData(form);
-            const {error}=await supabaseClient.rpc("advance_upcoming_barrel",{
+            const {error}=await supabaseClient.rpc("feature027a_advance_upcoming_barrel",{
               p_id:barrelId,
               p_drop_date:data.get("drop"),
               p_oot_open:toCentralISO(data.get("open")),
@@ -3706,7 +3736,10 @@ function setupContextHowto(){
               p_retail_cost:Number(data.get("price")),
               p_tax_rate:Number(data.get("tax")),
               p_max_bottles:data.get("limit")===""?null:Number(data.get("limit")),
-              p_shipping_coordinator_id:data.get("shipping")
+              p_shipping_coordinator_id:data.get("shipping"),
+              p_admin_allocations:allocationInputs.filter(x=>x.dataset.named==="admin").map(x=>({id:x.dataset.id,quantity:Number(x.value)})),
+              p_picker_allocations:allocationInputs.filter(x=>x.dataset.named==="picker").map(x=>({id:x.dataset.id,quantity:Number(x.value)})),
+              p_artist_accepts:fresh.has_sticker?data.get("artist_accepts")==="yes":false
             });
             if(error)throw error;
             committed=true;dialog.close();if(parentDialog?.open)parentDialog.close();
@@ -3739,13 +3772,18 @@ function setupContextHowto(){
         const input=(name,label,value,type="text",attrs="")=>`<label class="block text-xs">${label}<input name="${name}" type="${type}" value="${escapeHTML(String(value??""))}" ${attrs} class="w-full bg-oak-950 rounded p-2"></label>`;
         const area=(name,label,value)=>`<label class="block text-xs">${label}<textarea name="${name}" class="w-full bg-oak-950 rounded p-2" rows="3">${escapeHTML(value||"")}</textarea></label>`;
         const dialog=document.createElement("dialog");dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-2xl max-h-[85vh] overflow-auto";document.body.append(dialog);
-        dialog.innerHTML=`<form class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Edit All — ${escapeHTML(b.code)}</h2><div class="grid grid-cols-4 gap-1 text-center text-xs"><span>PICKED</span><strong class="bg-violet-700 rounded p-2">UPCOMING</strong><span>ACTIVE</span><span>COMPLETED</span></div><p class="text-xs">Release coordination — bottled and purchase order issued.</p><label class="block text-xs">Pick name<input required name="name" class="w-full bg-oak-950 rounded p-2" value="${escapeHTML(fresh.name)}"></label><label class="block text-xs">Product name<input required name="product_name" class="w-full bg-oak-950 rounded p-2" value="${escapeHTML(fresh.product_name)}"></label><p>Brand: ${escapeHTML(fresh.distillery)}</p>${select("primary_retailer_id","Host retailer",hosts.filter(x=>x.is_active),fresh.primary_retailer_id)}${role("barrel","Barrel Coordinator")}${role("sticker","Tater Sticker Coordinator")}<fieldset><legend>Will there be a Tater Sticker for this Release?</legend><label class="mr-4"><input required type="radio" name="has_sticker" value="yes" ${fresh.has_sticker?"checked":""}> Yes</label><label><input required type="radio" name="has_sticker" value="no" ${!fresh.has_sticker?"checked":""}> No</label></fieldset><div data-design>${role("design","Design Coordinator")}</div><p class="text-xs">Selecting No removes the current design assignment and artwork reference; history is retained.</p><p class="text-xs text-stone-400">Changes to release coordination and pick information are saved together using Save Record at the bottom.</p></form><form data-pick class="space-y-3 mt-5 border-t border-oak-700 pt-4"><h3 class="font-bold">Pick Information</h3>${input("pick_date","Pick date",fresh.pick_date,"date","required")}${input("original_barrel_number","Original barrel number",fresh.original_barrel_number)}${input("proof","Bottling proof (required for ACTIVE)",fresh.proof,"number",'required min="0.000001" max="200" step="any"')}${input("tasting_proof","Tasting proof",fresh.tasting_proof,"number",'min="0" max="200" step="any"')}${input("estimated_bottles","Estimated bottles",fresh.estimated_bottles,"number",'min="0" step="1"')}<label class="block text-xs">Age statement<select name="age_statement" class="w-full bg-oak-950 rounded p-2"><option value="nas" ${fresh.age_statement==="nas"?"selected":""}>Unstated</option><option value="stated" ${fresh.age_statement==="stated"?"selected":""}>Stated</option></select></label><div data-age class="grid grid-cols-2 gap-2">${input("age_years","Years",fresh.age_years,"number",'min="0" step="1"')}${input("age_months","Months",fresh.age_months,"number",'min="0" max="11" step="1"')}</div>${area("tasting_notes","Tasting notes",fresh.tasting_notes)}${area("other_notes","Other notes",fresh.other_notes)}${area("members","Pick team (non-admin names, one per line)",teamResult.data.map(x=>x.member_name).join("\n"))}<p class="text-xs">Participants with bottle allocations cannot be removed here.</p></form>`;
+        dialog.innerHTML=`<form class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Edit All — ${escapeHTML(b.code)}</h2><div class="grid grid-cols-4 gap-1 text-center text-xs"><span>PICKED</span><strong class="bg-violet-700 rounded p-2">UPCOMING</strong><span>ACTIVE</span><span>COMPLETED</span></div><p class="text-xs">Release coordination — bottled and purchase order issued.</p><label class="block text-xs">Pick name<input required name="name" class="w-full bg-oak-950 rounded p-2" value="${escapeHTML(fresh.name)}"></label><label class="block text-xs">Product name<input required name="product_name" class="w-full bg-oak-950 rounded p-2" value="${escapeHTML(fresh.product_name)}"></label><p>Brand: ${escapeHTML(fresh.distillery)}</p>${select("primary_retailer_id","Host retailer",hosts.filter(x=>x.is_active),fresh.primary_retailer_id)}${role("barrel","Barrel Coordinator")}${role("sticker","Tater Sticker Coordinator")}<fieldset><legend>Will there be a Tater Sticker for this Release?</legend><label class="mr-4"><input required type="radio" name="has_sticker" value="yes" ${fresh.has_sticker?"checked":""}> Yes</label><label><input required type="radio" name="has_sticker" value="no" ${!fresh.has_sticker?"checked":""}> No</label></fieldset><div data-design>${role("design","Design Coordinator")}</div><label data-artist class="block text-xs">Tater Sticker Artist (name and attribution)<input name="artist_name" maxlength="160" class="w-full bg-oak-950 rounded p-2" placeholder="Artist full name"><span class="text-stone-400">Artist acceptance or decline is confirmed at activation; artist credit is retained either way. This is NOT the Design Coordinator.</span></label><p class="text-xs">Selecting No removes the current design assignment and artwork reference; history is retained.</p><p class="text-xs text-stone-400">Changes to release coordination and pick information are saved together using Save Record at the bottom.</p></form><form data-pick class="space-y-3 mt-5 border-t border-oak-700 pt-4"><h3 class="font-bold">Pick Information</h3>${input("pick_date","Pick date",fresh.pick_date,"date","required")}${input("original_barrel_number","Original barrel number",fresh.original_barrel_number)}${input("proof","Bottling proof (required for ACTIVE)",fresh.proof,"number",'required min="0.000001" max="200" step="any"')}${input("tasting_proof","Tasting proof",fresh.tasting_proof,"number",'min="0" max="200" step="any"')}${input("estimated_bottles","Estimated bottles",fresh.estimated_bottles,"number",'min="0" step="1"')}<label class="block text-xs">Age statement<select name="age_statement" class="w-full bg-oak-950 rounded p-2"><option value="nas" ${fresh.age_statement==="nas"?"selected":""}>Unstated</option><option value="stated" ${fresh.age_statement==="stated"?"selected":""}>Stated</option></select></label><div data-age class="grid grid-cols-2 gap-2">${input("age_years","Years",fresh.age_years,"number",'min="0" step="1"')}${input("age_months","Months",fresh.age_months,"number",'min="0" max="11" step="1"')}</div>${area("tasting_notes","Tasting notes",fresh.tasting_notes)}${area("other_notes","Other notes",fresh.other_notes)}${area("members","Pick team — fixed since PICKED (read-only)",teamResult.data.map(x=>x.member_name).join("\n"))}<p class="text-xs">Pick Team membership was established during PICKED; bottle allocations are set at activation only.</p></form>`;
         const f=dialog.querySelector("form"),design=f.elements.design_coordinator_id;
-        const toggle=()=>{const yes=f.elements.has_sticker.value==="yes";dialog.querySelector("[data-design]").classList.toggle("hidden",!yes);design.disabled=!yes;design.required=yes;};for(const radio of f.querySelectorAll('input[name="has_sticker"]'))radio.onchange=toggle;toggle();
+        // Artist is held in 027A coordination state; fetch via restricted admin RPC.
+        const artistResult=await supabaseClient.rpc("feature027a_artist_for_coordination",{p_id:b.id});
+        if(artistResult.error)throw artistResult.error;
+        f.elements.artist_name.value=artistResult.data||"";
+        const toggle=()=>{const yes=f.elements.has_sticker.value==="yes";dialog.querySelector("[data-design]").classList.toggle("hidden",!yes);design.disabled=!yes;design.required=yes;dialog.querySelector("[data-artist]").classList.toggle("hidden",!yes);f.elements.artist_name.disabled=!yes;f.elements.artist_name.required=false;};for(const radio of f.querySelectorAll('input[name="has_sticker"]'))radio.onchange=toggle;toggle();
         const initial=new URLSearchParams(new FormData(f)).toString();
         dialog.onclose=()=>dialog.remove();
         f.onsubmit=e=>e.preventDefault(); // Save Record is the only ordinary save action.
         const pf=dialog.querySelector("[data-pick]"),age=pf.elements.age_statement;
+        pf.elements.members.readOnly=true;
         const ageToggle=()=>{const stated=age.value==="stated";pf.querySelector("[data-age]").classList.toggle("hidden",!stated);for(const k of ["age_years","age_months"]){pf.elements[k].disabled=!stated;if(!stated)pf.elements[k].value="";}};age.onchange=ageToggle;ageToggle();
         const pickInitial=new URLSearchParams(new FormData(pf)).toString();
         pf.onsubmit=e=>e.preventDefault(); // Pick details are included in Save Record.
@@ -3948,6 +3986,8 @@ function setupContextHowto(){
       document.getElementById("eb-retailer-btls").value = b.retailerBottles;
       document.getElementById("eb-hb-store").value = b.holdbacks.store;
       document.getElementById("eb-hb-artists").value = b.holdbacks.artists;
+      // 027A: artist is always 0/1, server computed at activation. Never editable here.
+      document.getElementById("eb-hb-artists").disabled=true;
       document.getElementById("eb-hb-gifts").value = b.holdbacks.gifts;
 
       const hostReceipt=document.getElementById("eb-host-receipt");
@@ -7467,11 +7507,44 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootPullLoadToken = 0;
     const ootSetAsideKey = (retailerId, bottleType, bottleId) => `${retailerId}::${bottleType}::${bottleId}`;
     const ootSetAsideStateLabel = state => ({confirmed:"Confirmed",partial:"Partially confirmed",needs_review:"Review changed quantity",not_confirmed:"Not confirmed"}[state] || "Not confirmed");
+    let feature027aNamedRows=[];
+    async function loadFeature027aNamedSheet(){
+      const status=document.getElementById("feature027a-named-status"),container=document.getElementById("feature027a-named-table");
+      if(!status||!container)return;
+      feature027aNamedRows=[];
+      if(!supabaseSession||!["admin","retailer"].includes(userRole)){status.textContent="Authorized retailer or administrator login required.";container.replaceChildren();return;}
+      const {data,error}=await supabaseClient.rpc("feature027a_named_pull_sheet");
+      if(error){status.textContent="Cannot load named allocations: "+(error.message||String(error));container.replaceChildren();return;}
+      feature027aNamedRows=data||[];
+      const requested=document.getElementById("oot-pull-retailer")?.value||"";
+      const rows=feature027aNamedRows.filter(x=>!requested||x.retailer_id===requested);
+      const qty=rows.reduce((n,x)=>n+Number(x.quantity||0),0);
+      status.textContent=`${rows.length} named allocation line(s) · ${qty} bottle(s) · Host-only · Read-only`;
+      const columns=["Barrel","Host retailer","Group","Recipient","Bottles"];
+      container.innerHTML='<table class="w-full text-xs border-collapse"><thead><tr>'+columns.map(c=>'<th class="border border-oak-700 p-2 text-left">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.barrel_code+' — '+r.barrel_name,r.retailer_name,r.allocation_group,r.recipient_name,r.quantity].map(v=>'<td class="border border-oak-700 p-2">'+escapeHTML(String(v??""))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    }
+    function printFeature027aNamedSheet(){
+      const retailer=document.getElementById("oot-pull-retailer")?.value||"";
+      const rows=feature027aNamedRows.filter(x=>!retailer||x.retailer_id===retailer);
+      if(!rows.length){showToast("No named allocations are available for the selected host.","warning");return;}
+      const win=window.open("","_blank","width=900,height=740");
+      if(!win){showToast("Allow the print window to open.","warning");return;}
+      win.opener=null;
+      const cell=x=>escapeHTML(String(x??""));
+      const key=x=>x.barrel_id+"|"+x.retailer_id;
+      const groups=new Map();for(const r of rows){const k=key(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+      let content='<h1>SSW — Named Set-Aside Pull Sheet</h1><p>Separate from OOT, SC and previous pickups. Host retailer provides all named bottles.</p>';
+      for(const lines of groups.values()){
+        const r=lines[0];content+='<section><h2>'+cell(r.barrel_code)+' — '+cell(r.barrel_name)+' · '+cell(r.retailer_name)+' ('+cell(r.lifecycle)+')</h2><table><thead><tr><th>Group</th><th>Name</th><th>Qty</th></tr></thead><tbody>'+lines.map(x=>'<tr><td>'+cell(x.allocation_group)+'</td><td>'+cell(x.recipient_name)+'</td><td>'+cell(x.quantity)+'</td></tr>').join('')+'</tbody></table><p><strong>Total: '+lines.reduce((a,x)=>a+Number(x.quantity||0),0)+' bottles</strong></p></section>';
+      }
+      win.document.open();win.document.write('<!doctype html><html><head><title>SSW Named Set-Asides</title><style>body{font:13px Arial;margin:25px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:7px;text-align:left}section{break-inside:avoid;margin:18px 0}h1{font-size:20px}h2{font-size:15px}</style></head><body>'+content+'</body></html>');win.document.close();win.focus();win.print();
+    }
     async function loadOOTPullSheet() {
       const status = document.getElementById("oot-pull-status");
       const filter = document.getElementById("oot-pull-retailer");
       if (!status || !filter) return;
       const token = ++ootPullLoadToken;
+      loadFeature027aNamedSheet().catch(err=>console.warn("Named pull sheet unavailable",err));
       ootPullRows = [];
       ootSetAsideRows = [];
       ootPickupRows = [];
@@ -8859,7 +8932,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       });
 
       document.getElementById('view-oot')?.addEventListener('click',handleOOTCutoffAction);
-      document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
+      document.getElementById("oot-pull-retailer")?.addEventListener("change", ()=>{renderOOTPullSheetRows();loadFeature027aNamedSheet();});
+      document.getElementById("feature027a-named-print")?.addEventListener("click",printFeature027aNamedSheet);
       document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
       document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
       document.getElementById("oot-print-sc")?.addEventListener("click",()=>printOOTPullSheet("sc"));
