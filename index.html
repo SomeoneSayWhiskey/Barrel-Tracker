@@ -338,6 +338,16 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
+        <!-- Feature 026A: explicit order referral source (never defaulted). -->
+        <fieldset class="rounded-xl border border-oak-700 p-3 space-y-2">
+          <legend class="text-sm font-semibold text-amber-300 px-1">Where did you receive the link for this purchase? *</legend>
+          <div class="flex flex-wrap gap-5 text-sm">
+            <label class="flex items-center gap-2"><input type="radio" name="mem-referral-source" value="SSW" required> Someone Say Whiskey (SSW)</label>
+            <label class="flex items-center gap-2"><input type="radio" name="mem-referral-source" value="BRTC" required> BRTC</label>
+          </div>
+          <p class="text-xs text-stone-400">BRTC orders are coordinated by Randall Sullivan. Eligible prior picks may be bundled. BRTC orders do not enter the held-order workflow.</p>
+        </fieldset>
+
         <!-- Bottle Quantity, Fulfillment & Payment Platform -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-oak-800 text-xs">
           <div>
@@ -365,7 +375,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
 
         <!-- Prior Picks Bundling -->
-        <div class="space-y-2.5 pt-2 border-t border-oak-800">
+        <div id="mem-prior-picks-section" class="space-y-2.5 pt-2 border-t border-oak-800">
           <div class="flex items-center justify-between">
             <label class="text-xs font-semibold text-stone-200">Bundle Available Prior Picks (Optional — Saves on Combined Shipping)</label>
             <span class="text-[11px] text-stone-400">+$5 S&amp;H per bundled bottle</span>
@@ -714,8 +724,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <p class="font-bold text-sky-300">[SANDBOX TEST] Order Entry</p><label class="block text-xs">Test Member <select id="sandbox-order-member-select" class="block w-full bg-oak-950 border rounded p-2 mt-1"></select></label><p id="sandbox-order-member" class="text-xs"></p>
               <p class="text-xs">Active releases — enter quantity (0 excludes)</p><div id="sandbox-order-releases" class="space-y-1 max-h-60 overflow-auto"></div>
               <p class="text-xs">Prior Picks — optional</p><div id="sandbox-order-priors" class="space-y-1 max-h-48 overflow-auto"></div>
+              <label class="block text-xs">Where did you receive the purchase link? * <select id="sandbox-order-referral" class="block w-full bg-oak-950 border rounded p-2 mt-1" required><option value="">Choose referral source</option><option value="SSW">Someone Say Whiskey (SSW)</option><option value="BRTC">BRTC — Randall Sullivan</option></select></label>
               <label class="block text-xs">Fulfillment <select id="sandbox-order-method" class="bg-oak-950 border rounded p-2"><option>Ship</option><option>Mule/Proxy</option></select></label>
-              <label class="block text-xs"><span id="sandbox-order-handoff-label">Delivery Notes (Optional)</span><input id="sandbox-order-handoff-notes" type="text" class="block w-full bg-oak-950 border rounded p-2 mt-1" placeholder="Optional for Ship"></label><label class="block text-xs">Payment <select id="sandbox-order-payment" class="bg-oak-950 border rounded p-2"><option>Venmo</option><option>Zelle</option><option>PayPal</option><option>Cash App</option></select></label>
+              <label class="block text-xs"><span id="sandbox-order-handoff-label">Delivery Notes (Optional)</span><input id="sandbox-order-handoff-notes" type="text" class="block w-full bg-oak-950 border rounded p-2 mt-1" placeholder="Optional for Ship"></label><label class="block text-xs">Payment <select id="sandbox-order-payment" class="bg-oak-950 border rounded p-2" disabled><option value="">Choose referral and releases first</option></select></label>
               <label class="block text-xs"><input type="checkbox" id="sandbox-order-medallion" checked> Include medallion</label>
               <button type="button" data-action="sandbox-order-review" class="bg-sky-700 rounded p-2 text-xs">Review Sandbox Order</button>
               <div id="sandbox-order-summary" class="text-xs space-y-1" aria-live="polite"></div>
@@ -923,7 +934,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
           <div class="flex items-end gap-2">
             <button type="button" id="oot-pull-refresh" class="px-3 py-2 rounded-lg bg-oak-900 border border-oak-700 text-xs text-amber-400">Refresh</button>
-            <button type="button" id="oot-print-retailer" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Retailer Set-Asides</button><button type="button" id="oot-print-sc" class="px-3 py-2 rounded-lg bg-sky-700 text-white font-bold text-xs">Print SC Collection Sheet</button>
+            <button type="button" id="oot-print-retailer" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Retailer Set-Asides</button><button type="button" id="oot-print-brtc" class="px-3 py-2 rounded-lg border border-amber-500 text-amber-300 font-bold text-xs">Print BRTC Pull Sheet</button><button type="button" id="oot-print-sc" class="px-3 py-2 rounded-lg bg-sky-700 text-white font-bold text-xs">Print SC Collection Sheet</button>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-end">
@@ -987,7 +998,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </select>
           </div>
         </div>
-
         <div class="flex flex-col sm:flex-row sm:items-center gap-2">
           <label for="retailer-barrel-search" class="text-sm font-semibold text-stone-200">Search barrels</label>
           <input id="retailer-barrel-search" type="search" maxlength="200" autocomplete="off"
@@ -1658,8 +1668,27 @@ function setupContextHowto(){
       notes.placeholder=required?"Required: proxy name or handoff instructions":"Optional for Ship";
       if(label)label.textContent=required?"Mule / Proxy Notes *":"Delivery Notes (Optional)";
     }
-    function sandboxOrderReset(){if(soEl("handoff-notes"))soEl("handoff-notes").value="";syncSandboxMuleNotesRequirement();sandboxOrderMember=null;sandboxOrderQuote=null;soEl("form")?.classList.add("hidden");if(soEl("summary"))soEl("summary").replaceChildren();if(soEl("message"))soEl("message").textContent="";if(soEl("confirm"))soEl("confirm").checked=false;const b=document.querySelector('[data-action="sandbox-order-submit"]');if(b)b.disabled=true;}
-    function sandboxOrderPayload(){const collect=(id,key)=>Array.from(soEl(id).querySelectorAll("input")).filter(e=>Number(e.value)!==0).map(e=>{const quantity=Number(e.value);if(!Number.isSafeInteger(quantity)||quantity<1||!e.checkValidity())throw Error("Invalid bottle quantity");return {[key]:e.dataset.id,quantity};});return {p_registry_id:sandboxOrderMember.id,p_releases:collect("releases","barrel_id"),p_prior_picks:collect("priors","prior_pick_id"),p_method:soEl("method").value};}
+    let sandboxPaymentEpoch=0;
+    async function refreshSandboxPaymentOptions(){
+      const select=soEl("payment"), referral=soEl("referral")?.value||"", epoch=++sandboxPaymentEpoch;
+      if(!select)return;
+      const selected=select.value;
+      select.disabled=true;
+      select.replaceChildren(new Option("Loading payment options…",""));
+      const ids=Array.from(soEl("releases")?.querySelectorAll("input")||[]).filter(i=>Number(i.value)>0).map(i=>i.dataset.id).sort();
+      if(!referral||!ids.length){select.replaceChildren(new Option(!referral?"Select referral source first":"Select releases first",""));return;}
+      try{
+        const r=await supabaseClient.rpc("oot_payment_options_026a",{p_barrel_ids:ids,p_referral_source:referral});
+        if(epoch!==sandboxPaymentEpoch)return;
+        if(r.error)throw r.error;
+        const options=(r.data||[]).filter(v=>["Venmo","PayPal","Zelle","Cash App"].includes(v));
+        select.replaceChildren(new Option(options.length?"Select payment":"No available payment methods",""),...options.map(x=>new Option(x,x)));
+        select.disabled=!options.length;
+        if(options.includes(selected))select.value=selected;
+      }catch(e){if(epoch!==sandboxPaymentEpoch)return;select.replaceChildren(new Option("Payment options unavailable",""));soEl("message").textContent="Payment options unavailable: "+(e.message||e);}
+    }
+    function sandboxOrderReset(){sandboxPaymentEpoch++;if(soEl("referral"))soEl("referral").value="";if(soEl("payment")){soEl("payment").disabled=true;soEl("payment").replaceChildren(new Option("Choose referral and releases first",""));}if(soEl("handoff-notes"))soEl("handoff-notes").value="";syncSandboxMuleNotesRequirement();sandboxOrderMember=null;sandboxOrderQuote=null;soEl("form")?.classList.add("hidden");if(soEl("summary"))soEl("summary").replaceChildren();if(soEl("message"))soEl("message").textContent="";if(soEl("confirm"))soEl("confirm").checked=false;const b=document.querySelector('[data-action="sandbox-order-submit"]');if(b)b.disabled=true;}
+    function sandboxOrderPayload(){const collect=(id,key)=>Array.from(soEl(id).querySelectorAll("input")).filter(e=>Number(e.value)!==0).map(e=>{const quantity=Number(e.value);if(!Number.isSafeInteger(quantity)||quantity<1||!e.checkValidity())throw Error("Invalid bottle quantity");return {[key]:e.dataset.id,quantity};});return {p_registry_id:sandboxOrderMember.id,p_releases:collect("releases","barrel_id"),p_prior_picks:collect("priors","prior_pick_id"),p_method:soEl("method").value,p_referral_source:soEl("referral").value};}
     async function sandboxOrderAction(action){
       if(!sandbox023AccessApproved||sandboxOrderBusy||userRole!=="admin"||currentView!=="oot")return;
       const epoch=sandbox023AccessEpoch, uid=supabaseSession?.user?.id, valid=()=>epoch===sandbox023AccessEpoch&&uid===supabaseSession?.user?.id&&sandbox023AccessApproved&&currentView==="oot";
@@ -1673,14 +1702,15 @@ function setupContextHowto(){
           const fill=(id,rows)=>{soEl(id).replaceChildren();for(const x of rows){const label=document.createElement("label");label.className="flex justify-between gap-2 text-xs";const t=document.createElement("span");t.textContent=x.code+" — "+x.name;const n=document.createElement("input");n.type="number";n.min="0";n.step="1";n.value="0";if(x.max!=null)n.max=String(x.max);n.dataset.id=x.id;n.className="w-20 bg-oak-950 border rounded p-1";label.append(t,n);soEl(id).append(label);}if(!rows.length)soEl(id).textContent="None available.";};
           fill("releases",barrelsStore.filter(b=>b.status==="active").map(b=>({...b,max:b.maxBottles})));
           fill("priors",priorPicks.map(p=>({...p,max:Number(p.stock?.[barrelsStore.find(b=>b.id===p.sourceBarrelId)?.primaryRetailer]||0)})).filter(p=>p.max>0));
-          soEl("method").value="Ship";soEl("handoff-notes").value="";syncSandboxMuleNotesRequirement();soEl("payment").value="Venmo";soEl("medallion").checked=true;soEl("form").classList.remove("hidden");return;
+          soEl("method").value="Ship";soEl("handoff-notes").value="";syncSandboxMuleNotesRequirement();soEl("referral").value="";void refreshSandboxPaymentOptions();soEl("medallion").checked=true;soEl("form").classList.remove("hidden");return;
         }
-        if(!sandboxOrderMember)throw Error("Open order entry first.");const payload=sandboxOrderPayload();if(!payload.p_releases.length)throw Error("Select at least one release.");
+        if(!sandboxOrderMember)throw Error("Open order entry first.");const payload=sandboxOrderPayload();if(!["SSW","BRTC"].includes(payload.p_referral_source))throw Error("Select where the purchase link came from.");if(!payload.p_releases.length)throw Error("Select at least one release.");
         const handoffNotes=soEl("handoff-notes").value.trim();
         if(payload.p_method==="Mule/Proxy"&&!handoffNotes){soEl("handoff-notes").focus();throw Error("Mule/Proxy notes are required. Enter a proxy name or handoff instructions.");}
+        if(soEl("payment").disabled||!soEl("payment").value)throw Error("Choose an available payment method.");
         const prefs={p_payment_platform:soEl("payment").value,p_include_medallion:soEl("medallion").checked,p_handoff_notes:handoffNotes||null};const fingerprint=JSON.stringify({...payload,...prefs});
-        if(action==="review"){sandboxOrderQuote=null;soEl("confirm").checked=false;soEl("summary").replaceChildren();const r=await supabaseClient.rpc("oot_sandbox_review_order",payload);if(!valid())return;if(r.error)throw r.error;const q=r.data;const money=n=>"$"+Number(n).toFixed(2);const lines=[...q.lines.map(l=>l.name+" — "+l.quantity+" × "+money(l.unit_price)+" = "+money(l.subtotal)),"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total: "+money(q.order_total),"Payment: "+prefs.p_payment_platform,"Destination: "+sandboxOrderMember.destination];for(const t of lines){const p=document.createElement("p");p.textContent=t;soEl("summary").append(p);}sandboxOrderQuote={q,fingerprint};msg.textContent="Review complete. Confirm and submit.";}
-        if(action==="submit"){if(!sandboxOrderQuote||sandboxOrderQuote.fingerprint!==fingerprint)throw Error("Selections changed; review again.");if(!soEl("confirm").checked)throw Error("Confirm the test order first.");if(!confirm("Create this sandbox order and reserve test inventory?"))return;const key="ssw023_order_"+uid;let pending=JSON.parse(sessionStorage.getItem(key)||"null");if(pending&&pending.fingerprint!==fingerprint)throw Error("An unresolved submission exists. Retry the original selections before starting another order.");if(!pending){pending={fingerprint,id:crypto.randomUUID()};sessionStorage.setItem(key,JSON.stringify(pending));}const r=await supabaseClient.rpc("oot_sandbox_submit_order",{...payload,...prefs,p_request_key:pending.id,p_accepted_quote:sandboxOrderQuote.q,p_address_confirmed:true});if(r.error)throw r.error;if(!r.data)throw Error("No order ID returned; retry same selections.");sessionStorage.removeItem(key);sandboxOrderQuote=null;if(!valid())return;showToast("Sandbox order created: "+r.data,"success");await syncAllFromSupabase({preserveView:true});if(valid())msg.textContent="Sandbox order created: "+r.data;}
+        if(action==="review"){sandboxOrderQuote=null;soEl("confirm").checked=false;soEl("summary").replaceChildren();const r=await supabaseClient.rpc("oot_sandbox_review_order_026a",payload);if(!valid())return;if(r.error)throw r.error;const q=r.data;const money=n=>"$"+Number(n).toFixed(2);const lines=[...q.lines.map(l=>l.name+" — "+l.quantity+" × "+money(l.unit_price)+" = "+money(l.subtotal)),"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total: "+money(q.order_total),"Referral source: "+payload.p_referral_source,"Payment: "+prefs.p_payment_platform,"Destination: "+sandboxOrderMember.destination];for(const t of lines){const p=document.createElement("p");p.textContent=t;soEl("summary").append(p);}sandboxOrderQuote={q,fingerprint};msg.textContent="Review complete. Confirm and submit.";}
+        if(action==="submit"){if(!sandboxOrderQuote||sandboxOrderQuote.fingerprint!==fingerprint)throw Error("Selections changed; review again.");if(!soEl("confirm").checked)throw Error("Confirm the test order first.");if(!confirm("Create this sandbox order and reserve test inventory?"))return;const key="ssw023_order_"+uid;let pending=JSON.parse(sessionStorage.getItem(key)||"null");if(pending&&pending.fingerprint!==fingerprint)throw Error("An unresolved submission exists. Retry the original selections before starting another order.");if(!pending){pending={fingerprint,id:crypto.randomUUID()};sessionStorage.setItem(key,JSON.stringify(pending));}const r=await supabaseClient.rpc("oot_sandbox_submit_order_026a",{...payload,...prefs,p_request_key:pending.id,p_accepted_quote:sandboxOrderQuote.q,p_address_confirmed:true});if(r.error)throw r.error;if(!r.data)throw Error("No order ID returned; retry same selections.");sessionStorage.removeItem(key);sandboxOrderQuote=null;if(!valid())return;showToast("Sandbox order created: "+r.data,"success");await syncAllFromSupabase({preserveView:true});if(valid())msg.textContent="Sandbox order created: "+r.data;}
       }catch(e){if(valid()){soEl("form").classList.remove("hidden");msg.textContent=e.message||"Sandbox request failed.";}}finally{sandboxOrderBusy=false;if(valid())submit.disabled=!sandboxOrderQuote;}
     }
     function hideOOTSandbox023Controls() {
@@ -1966,8 +1996,7 @@ function setupContextHowto(){
         if (authForm) authForm.classList.add("hidden");
         if (emailDisplay) emailDisplay.textContent = supabaseSession.user.email;
       } else {
-        if (signedInPanel) signedInPanel.classList.add("hidden");
-        if (authForm) authForm.classList.remove("hidden");
+        if (signedInPanel) signedInPanel.classList.add("hidden");        if (authForm) authForm.classList.remove("hidden");
       }
 
       modal.classList.remove("hidden");
@@ -2966,8 +2995,7 @@ function setupContextHowto(){
         oot_window_open: b.ootWindowOpen ? new Date(b.ootWindowOpen).toISOString() : null,
         oot_window_close: b.ootWindowClose ? new Date(b.ootWindowClose).toISOString() : null,
         status: b.status,
-        updated_at: new Date().toISOString()
-      };
+        updated_at: new Date().toISOString()      };
 
       const { error } = await supabaseClient.from("barrels").update(payload).eq("id", b.id);
       if (error) {
@@ -3966,8 +3994,7 @@ function setupContextHowto(){
       // COMPLETED → ARCHIVED requires authoritative zero-inventory readiness.
       legacyStatus.querySelector('option[value="archived"]').disabled=b.status!=="archived";
       const archiveButton=document.getElementById("eb-advance-archived");
-      archiveButton.classList.toggle("hidden",b.status!=="completed"||userRole!=="admin");
-      archiveButton.onclick=()=>openCompletedArchival(b.id);
+      archiveButton.classList.toggle("hidden",b.status!=="completed"||userRole!=="admin");      archiveButton.onclick=()=>openCompletedArchival(b.id);
       document.getElementById("eb-drop-date").value = b.dropDate || "";
       refreshRetailerSelects();
       const editPrimary=document.getElementById("eb-primary-retailer");
@@ -4966,8 +4993,7 @@ function setupContextHowto(){
       }
       if(request!==shipmentReversalReadinessRequest)return;
       if(currentView==="history")renderOOTMemberHistoryReport();
-      if(currentView==="oot")renderOOTPortalTable();
-    }
+      if(currentView==="oot")renderOOTPortalTable();    }
     function openShipmentReversal(key,chosenStatus="Held") {
       if(userRole!=="admin"||!supabaseSession||shipmentReversalBusy)return;
       const g=shippedCorrectionGroups().find(x=>x.key===key);if(!g){showToast("Shipment changed. Refresh and retry.","warning");return;}
@@ -5966,8 +5992,7 @@ function setupContextHowto(){
           const priorPickQty = Number(o.priorPickQty) || 0;
           const totalQty = currentQty + priorPickQty;
           const shipFee = o.method === "Ship" ? (25 + Math.max(0, currentQty - 1) * 5) : 0;
-          // Prefer the persisted order total, which includes bundled prior picks
-          // and the actual shipping charge. Keep a legacy fallback for old rows.
+          // Prefer the persisted order total, which includes bundled prior picks          // and the actual shipping charge. Keep a legacy fallback for old rows.
           const totalSpend = o.orderTotal != null && Number.isFinite(Number(o.orderTotal)) ? Number(o.orderTotal) : null;
 
           if (!membersMap.has(commonKey)) {
@@ -6966,8 +6991,7 @@ QRCode.prototype = {
 		this.makeImpl(false, this.getBestMaskPattern() );
 	},
 	
-	makeImpl : function(test, maskPattern) {
-		
+	makeImpl : function(test, maskPattern) {		
 		this.moduleCount = this.typeNumber * 4 + 17;
 		this.modules = new Array(this.moduleCount);
 		
@@ -7535,11 +7559,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const initialSessionUid = supabaseSession.user.id;
       try {
         const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult, namedResult] = await Promise.all([
-          supabaseClient.rpc("oot_pull_sheet_rows"),
+          supabaseClient.rpc("oot_pull_sheet_rows_by_referral"),
           supabaseClient.rpc("oot_set_aside_status"),
-          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null}),
-          userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations") : Promise.resolve({data:[],error:null}),
-          userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status_by_coordinator") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations_by_coordinator") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null}),
           supabaseClient.rpc("feature027a_named_pull_sheet")
@@ -7669,56 +7693,45 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       finally {ootSetAsideBusy = false;save.disabled = false;}
     }
     function renderOOTPickupRows() {
-      const panel = document.getElementById("oot-pickup-panel");
-      const list = document.getElementById("oot-pickup-list");
-      const status = document.getElementById("oot-pickup-status");
-      if (!panel || !list || !status) return;
-      panel.classList.toggle("hidden", userRole !== "admin");
-      if (userRole !== "admin") {list.replaceChildren();return;}
-      const filter = document.getElementById("oot-pull-retailer").value;
-      const entries = ootPickupRows.filter(r => (!filter || r.retailer_name === filter) && (Number(r.outstanding_quantity||0)>0 || r.pickup_state==="needs_review"));
-      list._visiblePickupRows = entries;
-      const byRetailer = new Map();
+      const panel=document.getElementById("oot-pickup-panel"),list=document.getElementById("oot-pickup-list"),status=document.getElementById("oot-pickup-status");
+      if(!panel||!list||!status)return;
+      panel.classList.toggle("hidden",userRole!=="admin");
+      if(userRole!=="admin"){list.replaceChildren();return;}
+      const filter=document.getElementById("oot-pull-retailer").value;
+      const entries=ootPickupRows.filter(r=>(!filter||r.retailer_name===filter)&&(Number(r.outstanding_quantity||0)>0||r.pickup_state==="needs_review"));
+      list._visiblePickupRows=entries;
+      const groups=new Map();
       entries.forEach((r,i)=>{
-        if(!byRetailer.has(r.retailer_id))byRetailer.set(r.retailer_id,{name:r.retailer_name||"Retailer",rows:[],outstanding:0,hasReview:false});
-        const group=byRetailer.get(r.retailer_id);
-        group.rows.push({row:r,index:i});
-        group.outstanding+=Number(r.outstanding_quantity||0);
-        group.hasReview ||= r.pickup_state==="needs_review";
+        const key=[r.retailer_id,r.coordinator_id||""].join("|");
+        if(!groups.has(key))groups.set(key,{retailer_id:r.retailer_id,coordinator_id:r.coordinator_id,name:r.retailer_name||"Retailer",coordinator:r.coordinator_name||"Unassigned SC",rows:[],outstanding:0,hasReview:false});
+        const g=groups.get(key);g.rows.push({row:r,index:i});g.outstanding+=Number(r.outstanding_quantity||0);g.hasReview ||=r.pickup_state==="needs_review";
       });
-      list.innerHTML = byRetailer.size ? [...byRetailer.entries()].map(([retailerId,group]) => `<div class="rounded-xl border ${group.hasReview?"border-rose-500/60":"border-oak-700"} p-3 space-y-3">
-        <div class="flex flex-wrap justify-between gap-2 items-start"><div class="font-semibold text-stone-100">${escapeHTML(group.name)}</div><div class="text-xs font-semibold text-sky-300">${group.outstanding} paid bottle(s) to collect</div></div>
-        ${group.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2">
-          <div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div>
-          <div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div></div>
-          <button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button>
-        </div>`).join("")}
-        ${group.hasReview?'<p class="text-xs text-rose-300">Pickup commitments changed; reconcile the recorded history before confirming this retailer.</p>':""}
-        <button type="button" data-pickup-save="${escapeHTML(retailerId)}" ${group.hasReview||group.outstanding<=0?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Confirm ALL ${group.outstanding} paid bottles collected from ${escapeHTML(group.name)}</button>
-      </div>`).join("") : '<p class="text-xs text-stone-400">No paid OOT bottles awaiting SC pickup for the selected retailer.</p>';
-      status.textContent = `${byRetailer.size} retailer(s) · ${entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0)} paid bottle(s) still to collect. Confirm each retailer separately after physical collection; inventory is not deducted again.`;
+      list._pickupGroups=Array.from(groups.values());
+      const signedInCoordinatorId=Object.values(adminPaymentProfiles).find(p=>p.authUserId===supabaseSession?.user?.id)?.id||null;
+      list.innerHTML=list._pickupGroups.length?list._pickupGroups.map((g,i)=>`<div class="rounded-xl border ${g.hasReview?"border-rose-500/60":"border-oak-700"} p-3 space-y-3">
+        <div class="flex flex-wrap justify-between gap-2"><div class="font-semibold text-stone-100">${escapeHTML(g.name)} — ${escapeHTML(g.coordinator)}</div><div class="text-xs text-sky-300 font-semibold">${g.outstanding} paid bottle(s) to collect</div></div>
+        ${g.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2"><div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div><div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div></div><button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button></div>`).join("")}
+        ${g.hasReview?'<p class="text-xs text-rose-300">Coordinator pickup quantities need reconciliation before collection.</p>':""}
+        <button type="button" data-pickup-save="${i}" ${g.hasReview||g.outstanding<=0||!g.coordinator_id||g.coordinator_id!==signedInCoordinatorId?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Confirm ALL ${g.outstanding} paid bottles collected by ${escapeHTML(g.coordinator)} from ${escapeHTML(g.name)}</button>
+      </div>`).join(""):'<p class="text-xs text-stone-400">No paid OOT bottles awaiting SC pickup for the selected retailer.</p>';
+      status.textContent=`${groups.size} retailer/coordinator group(s) · ${entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0)} bottles due. Confirm each coordinator separately; inventory is not deducted again.`;
     }
     function renderOOTPickupCorrections(){
-      const list=document.getElementById("oot-pickup-correction-list");
-      if(!list)return;
+      const list=document.getElementById("oot-pickup-correction-list");if(!list)return;
       const filter=document.getElementById("oot-pull-retailer")?.value||"";
-      const rows=ootPickupAllocations.filter(r=>!filter||r.retailer_name===filter);
-      const groups=new Map();
+      const rows=ootPickupAllocations.filter(r=>!filter||r.retailer_name===filter),groups=new Map();
       for(const row of rows){
-        if(!groups.has(row.retailer_id))groups.set(row.retailer_id,{retailer_id:row.retailer_id,retailer_name:row.retailer_name||"Retailer",bottles:0,orders:new Set(),lines:0});
-        const group=groups.get(row.retailer_id);
-        group.bottles+=Number(row.quantity||0);
-        group.orders.add(row.order_id);
-        group.lines+=1;
+        const key=[row.retailer_id,row.coordinator_id||""].join("|");
+        if(!groups.has(key))groups.set(key,{retailer_id:row.retailer_id,retailer_name:row.retailer_name||"Retailer",coordinator_id:row.coordinator_id,coordinator_name:row.coordinator_name||"Unassigned SC",bottles:0,orders:new Set(),lines:0});
+        const g=groups.get(key);g.bottles+=Number(row.quantity||0);g.orders.add(row.order_id);g.lines++;
       }
-      const retailers=[...groups.values()];
-      list._correctionRetailers=retailers;
-      list.innerHTML=retailers.length?retailers.map((r,i)=>`<div class="rounded-lg border border-oak-700 p-3 space-y-3">
-        <div class="text-sm font-semibold text-stone-100">${escapeHTML(r.retailer_name)} — Entire pickup correction</div>
-        <div class="text-xs text-stone-400">Recorded: <strong>${r.bottles} bottles</strong> across ${r.orders.size} paid order(s) / ${r.lines} bottle line(s). Reversal clears ALL recorded pickup allocations for this retailer, never a partial quantity.</div>
-        <label class="text-xs text-stone-300 block">Reason for wrong retailer pickup<input data-correction-reason="${i}" maxlength="1000" placeholder="Example: selected Apollo but meant to record Liberty" class="block w-full mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
-        <label class="flex items-start gap-2 text-xs text-amber-200"><input type="checkbox" data-correction-attest="${i}" class="mt-0.5">I confirm this retailer was selected by mistake and NONE of these bottles were physically collected from ${escapeHTML(r.retailer_name)}.</label>
-        <button type="button" data-correction-save="${i}" class="border border-amber-600/60 text-amber-200 rounded px-3 py-2 text-xs font-semibold">Reverse ALL ${r.bottles} recorded bottles at ${escapeHTML(r.retailer_name)}</button>
+      const grouped=[...groups.values()];list._correctionRetailers=grouped;
+      list.innerHTML=grouped.length?grouped.map((r,i)=>`<div class="rounded-lg border border-oak-700 p-3 space-y-3">
+        <div class="text-sm font-semibold text-stone-100">${escapeHTML(r.retailer_name)} — ${escapeHTML(r.coordinator_name)} pickup correction</div>
+        <div class="text-xs text-stone-400">Recorded: <strong>${r.bottles} bottles</strong> across ${r.orders.size} paid orders / ${r.lines} lines. Reversal affects this coordinator's entire pickup allocation at the selected retailer, never another SC.</div>
+        <label class="text-xs text-stone-300 block">Reason<input data-correction-reason="${i}" maxlength="1000" class="block w-full mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
+        <label class="flex items-start gap-2 text-xs text-amber-200"><input type="checkbox" data-correction-attest="${i}" class="mt-0.5">I confirm these bottles were NOT physically collected from ${escapeHTML(r.retailer_name)} by ${escapeHTML(r.coordinator_name)}.</label>
+        <button type="button" data-correction-save="${i}" ${!r.coordinator_id?"disabled":""} class="border border-amber-600/60 text-amber-200 rounded px-3 py-2 text-xs font-semibold">Reverse ALL ${r.bottles} recorded bottles for ${escapeHTML(r.coordinator_name)}</button>
       </div>`).join(""):'<p class="text-xs text-stone-400">No recorded retailer pickups to reverse.</p>';
     }
     async function handleOOTPickupCorrection(event){
@@ -7736,8 +7749,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if(!confirm(`Reverse the ENTIRE recorded pickup of ${r.bottles} bottle(s) at ${r.retailer_name}? This clears every recorded pickup allocation at that retailer and preserves a correction audit entry for each. You must separately confirm pickup at the correct retailer.`))return;
       ootPickupBusy=true;button.disabled=true;
       try{
-        const {data,error}=await supabaseClient.rpc("admin_reverse_oot_retailer_pickup",{
-          p_retailer_id:r.retailer_id,p_expected_bottles:r.bottles,p_reason:reason,p_confirm_wrong_retailer:true
+        const {data,error}=await supabaseClient.rpc("admin_reverse_oot_retailer_pickup_by_coordinator",{
+          p_retailer_id:r.retailer_id,p_coordinator_id:r.coordinator_id,p_expected_bottles:r.bottles,p_reason:reason,p_confirm_wrong_retailer:true
         });
         if(error)throw error;
         await loadOOTPullSheet();
@@ -7761,27 +7774,31 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         content.textContent="Loading pickup history…";
         dlg.showModal();
         try {
-          const {data,error}=await supabaseClient.rpc("oot_pickup_history",{p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
+          const {data,error}=await supabaseClient.rpc("oot_pickup_history_by_coordinator",{p_retailer_id:row.retailer_id,p_coordinator_id:row.coordinator_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
           if(error)throw error;
-          content.innerHTML=(data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · +${Number(item.additional_quantity)} collected · Total ${Number(item.picked_total_after)} / ${Number(item.paid_eligible_at_pickup)} paid</div>`).join("") : '<p class="text-xs text-stone-400">No pickup history.</p>';
+          content.innerHTML=(data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · +${Number(item.additional_quantity)} collected · ${item.historical_unattributed?'Legacy retailer-wide event — coordinator unknown; totals are retailer-wide, not this SC':`Coordinator total ${Number(item.picked_total_after)} / ${Number(item.paid_eligible_at_pickup)} paid`}</div>`).join("") : '<p class="text-xs text-stone-400">No pickup history for this retailer/bottle.</p>';
         } catch(e){content.textContent=`Pickup history unavailable: ${e.message||e}`;}
         return;
       }
-      const retailerId=save.dataset.pickupSave;
-      const entries=(list._visiblePickupRows||[]).filter(r=>r.retailer_id===retailerId);
-      if(!entries.length||entries.some(r=>r.pickup_state==="needs_review")){status.textContent="Refresh and reconcile retailer pickup history before confirming.";return;}
-      const retailerName=entries[0].retailer_name||"this retailer";
-      const qty=entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0);
-      if(qty<=0){status.textContent="No outstanding paid bottles for this retailer.";return;}
-      if(!confirm(`Confirm that ALL ${qty} currently due PAID bottle(s) have been physically collected from ${retailerName}? This records the entire retailer pickup, not a partial pickup, and does not deduct inventory again.`))return;
-      ootPickupBusy=true;save.disabled=true;
-      status.textContent="Recording full paid-bottle retailer pickup…";
-      try {
-        const {data,error}=await supabaseClient.rpc("record_oot_paid_retailer_pickup",{p_retailer_id:retailerId});
+      const group=(list._pickupGroups||[])[Number(save.dataset.pickupSave)];
+      if(!group||!group.coordinator_id){status.textContent="Coordinator identity missing; cannot confirm pickup.";return;}
+      const ownProfile=Object.values(adminPaymentProfiles).find(p=>p.authUserId===supabaseSession?.user?.id);
+      if(!ownProfile||ownProfile.id!==group.coordinator_id){status.textContent="Sign in as the selected Shipping Coordinator to confirm physical collection.";return;}
+      const entries=group.rows.map(x=>x.row);
+      if(!entries.length||entries.some(r=>r.pickup_state==="needs_review")){status.textContent="Refresh and reconcile the coordinator's pickup history before confirming.";return;}
+      const expected=entries.filter(r=>Number(r.outstanding_quantity||0)>0)
+        .map(r=>({bottle_type:r.bottle_type,bottle_id:r.bottle_id,quantity:Number(r.outstanding_quantity)}))
+        .sort((a,b)=>a.bottle_type.localeCompare(b.bottle_type)||a.bottle_id.localeCompare(b.bottle_id));
+      const qty=expected.reduce((n,r)=>n+r.quantity,0);
+      if(qty<=0){status.textContent="No outstanding paid bottles for this coordinator.";return;}
+      if(!confirm(`Confirm that ALL ${qty} currently due paid bottles have been collected by ${group.coordinator} from ${group.name}? This confirms only this coordinator's bottles and does not deduct inventory again.`))return;
+      ootPickupBusy=true;save.disabled=true;status.textContent="Recording coordinator-specific paid pickup…";
+      try{
+        const {data,error}=await supabaseClient.rpc("confirm_oot_retailer_paid_pickup_by_coordinator",{p_retailer_id:group.retailer_id,p_coordinator_id:group.coordinator_id,p_expected_lines:expected});
         if(error)throw error;
         await loadOOTPullSheet();
-        document.getElementById("oot-pickup-status").textContent=`Recorded all ${Number(data)} paid bottle(s) physically collected from ${retailerName}. Inventory remains unchanged.`;
-      }catch(e){status.textContent=`Pickup NOT recorded: ${e.message||e}. Refresh and recheck all paid orders for that retailer.`;}
+        document.getElementById("oot-pickup-status").textContent=`Recorded ${Number(data?.[0]?.bottles_confirmed||0)} paid bottles for ${group.coordinator} from ${group.name}. Other coordinators unchanged.`;
+      }catch(e){status.textContent=`Pickup NOT recorded: ${e.message||e}. Refresh and reconcile this coordinator's orders.`;}
       finally{ootPickupBusy=false;save.disabled=false;}
     }
     const ootMoney=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(n)||0);
@@ -7802,15 +7819,22 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const names=new Map(ootPullRows.map(r=>[ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id),r]));
         const groups=new Map();
         for(const r of ootSetAsideRows){
-          if(r.acknowledgment_state==="confirmed" || Number(r.expected_quantity||0)===0)continue;
-          const expected=Number(r.expected_quantity||0);
-          const outstanding=Math.max(0,expected-Number(r.acknowledged_quantity||0));
-          if(!outstanding && r.acknowledgment_state!=="needs_review")continue;
+          const expected=Number(r.expected_quantity||0),acked=Number(r.acknowledged_quantity||0);
+          if(r.acknowledgment_state==="confirmed"||expected<=0)continue;
+          const outstanding=Math.max(0,expected-acked);
+          if(!outstanding&&r.acknowledgment_state!=="needs_review")continue;
           const info=names.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id))||{};
           const store=info.retailer_name||retailerDirectory.find(t=>t.id===r.retailer_id)?.name||"Retailer";
           if(filter&&store!==filter)continue;
-          if(!groups.has(store))groups.set(store,[]);
-          groups.get(store).push({name:info.bottle_name||info.bottle_code||"Bottle",qty:outstanding});
+          const sourceRows=ootPullRows.filter(x=>x.retailer_id===r.retailer_id&&x.bottle_type===r.bottle_type&&x.bottle_id===r.bottle_id);
+          const sourceTotal=sourceRows.reduce((n,x)=>n+Number(x.bottles_to_pull||0),0);
+          if(sourceTotal!==expected){showToast(`Set-aside/referral totals disagree at ${store}; refresh and reconcile before printing.`,"warning");return;}
+          if(!groups.has(store))groups.set(store,{ssw:[],brtc:[],outstanding:0,acked:0});
+          const g=groups.get(store);g.outstanding+=outstanding;g.acked+=acked;
+          for(const x of sourceRows){
+            const row={name:`${x.bottle_name||x.bottle_code||"Bottle"} (${x.bottle_type})`,qty:Number(x.bottles_to_pull||0)};
+            g[x.referral_source==="BRTC"?"brtc":"ssw"].push(row);
+          }
         }
         // Append fixed named holds to the SAME retailer sheet; OOT counts and named
         // holds are distinct physical obligations and must never be merged in inventory.
@@ -7821,32 +7845,50 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           if(!namedGroups.has(store))namedGroups.set(store,[]);
           namedGroups.get(store).push({name:`${r.barrel_code||"Barrel"} — ${r.allocation_group}: ${r.recipient_name}`,qty:Number(r.quantity)});
         }
-        html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>OOT bottles outstanding + fixed named Admin / Pick Team / Artist allocations · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
+        html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>One physical sheet: SSW + BRTC + named allocations · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
         const stores=new Set([...groups.keys(),...namedGroups.keys()]);
         for(const store of stores){
-          const oot=groups.get(store)||[], named=namedGroups.get(store)||[];
-          const ootTotal=oot.reduce((n,r)=>n+r.qty,0),namedTotal=named.reduce((n,r)=>n+r.qty,0);
+          const group=groups.get(store)||{ssw:[],brtc:[],outstanding:0,acked:0},named=namedGroups.get(store)||[];
+          const sswQty=group.ssw.reduce((n,r)=>n+r.qty,0),brtcQty=group.brtc.reduce((n,r)=>n+r.qty,0);
+          const namedTotal=named.reduce((n,r)=>n+r.qty,0);
           html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>`;
-          if(oot.length)html+=`<h3>OOT outstanding set-asides</h3>${table(oot)}<p>${ootTotal} OOT bottles</p>`;
+          if(group.ssw.length)html+=`<h3>SSW OOT bottles — barrel SC</h3>${table(group.ssw)}<p>${sswQty} SSW committed bottles</p>`;
+          if(group.brtc.length)html+=`<h3>BRTC Bottles — Randall Sullivan</h3>${table(group.brtc)}<p>${brtcQty} BRTC committed bottles</p>`;
+          if(group.acked)html+=`<p><strong>${group.acked} OOT bottles already physically acknowledged across SSW/BRTC.</strong> Source rows above show total commitments, not additional bottles to re-pull. Confirm the physical source split before allocating the ${group.outstanding} outstanding bottles.</p>`;
           if(named.length)html+=`<h3>Named Admin / Pick Team / Artist set-asides</h3>${table(named)}<p>${namedTotal} named bottles</p>`;
-          html+=`<p class="sheet-total">${ootTotal+namedTotal} bottles to set aside at ${escapeHTML(store)}</p></div>`;
+          html+=`<p class="sheet-total">${group.outstanding} OOT bottles remain to set aside + ${namedTotal} named bottles = ${group.outstanding+namedTotal} bottles outstanding at ${escapeHTML(store)}</p></div>`;
         }
         if(!stores.size)html+="<p>No outstanding retailer set-asides or named allocations.</p>";
+      }else if(kind==="brtc"){
+        const rows=ootPullRows.filter(r=>r.referral_source==="BRTC"&&(!filter||r.retailer_name===filter));
+        html=`<h1>BRTC — Bottle Pull Sheet</h1><p>Retailer bottle commitments routed to Randall Sullivan · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
+        const grouped=new Map();
+        for(const r of rows){
+          const store=r.retailer_name||"Retailer";
+          if(!grouped.has(store))grouped.set(store,[]);
+          grouped.get(store).push({name:`${r.bottle_name||r.bottle_code||"Bottle"} (${r.bottle_type})`,qty:Number(r.bottles_to_pull||0)});
+        }
+        for(const [store,lines] of grouped){
+          const total=lines.reduce((n,r)=>n+r.qty,0);
+          html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>${table(lines)}<p class="sheet-total">${total} BRTC bottles assigned to Randy</p></div>`;
+        }
+        if(!grouped.size)html+="<p>No BRTC bottle commitments for the selected retailer.</p>";
       }else{
         if(userRole!=="admin")return;
         html=`<h1>SSW — SC Collection & Custody Sheet</h1><p>Paid retailer pickups and held bottles by original SC · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
         const groups=new Map();let purchaseTotal=0,retailerBottles=0;
         for(const r of ootSCCollectionRows){
           if(filter&&r.retailer_name!==filter)continue;
-          const store=r.retailer_name||"Retailer";
-          if(!groups.has(store))groups.set(store,{lines:new Map(),total:0,qty:0});
-          const g=groups.get(store),key=r.bottle_type+"|"+r.bottle_id;
-          if(!g.lines.has(key))g.lines.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",qty:0});
+          const store=r.retailer_name||"Retailer",coordinator=r.coordinator_name||"Unassigned SC",source=r.referral_source==="BRTC"?"BRTC":"SSW";
+          const key=[store,r.coordinator_id||"",source].join("|");
+          if(!groups.has(key))groups.set(key,{store,coordinator,source,lines:new Map(),total:0,qty:0});
+          const g=groups.get(key),lineKey=r.bottle_type+"|"+r.bottle_id;
+          if(!g.lines.has(lineKey))g.lines.set(lineKey,{name:r.bottle_name||r.bottle_code||"Bottle",qty:0});
           const n=Number(r.quantity_to_collect||0);
-          g.lines.get(key).qty+=n;g.qty+=n;g.total+=Number(r.estimated_retail_total||0);
+          g.lines.get(lineKey).qty+=n;g.qty+=n;g.total+=Number(r.estimated_retail_total||0);
           purchaseTotal+=Number(r.estimated_retail_total||0);retailerBottles+=n;
         }
-        for(const [store,g] of groups)html+=`<div class="print-section"><h2>Purchase / collect from ${escapeHTML(store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Expected purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
+        for(const g of groups.values())html+=`<div class="print-section"><h2>${escapeHTML(g.source)} — ${escapeHTML(g.coordinator)}: purchase/collect from ${escapeHTML(g.store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Expected retail purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
         if(!groups.size)html+="<p>No outstanding paid retailer pickups.</p>";
         const heldGroups=new Map();let shippingFunds=0,heldBottles=0;
         for(const r of [...ootSCHeldRows].sort((a,b)=>
@@ -7948,8 +7990,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       input.oninput=controls;
       const submit=async type=>{
         if(!validContext()||busy||pending)return;
-        const q=Number(input.value);if(!Number.isSafeInteger(q)||q<1||q>2147483647||q>(type==="SALE"?quote.available:quote.returnable))return;
-        if(!confirm(`Confirm ${type==="SALE"?"sale":"return"} of ${q} bottles at ${store}? Current Inventory: ${quote.available}. New Current Inventory: ${quote.available+(type==="SALE"?-q:q)}.`))return;
+        const q=Number(input.value);if(!Number.isSafeInteger(q)||q<1||q>2147483647||q>(type==="SALE"?quote.available:quote.returnable))return;        if(!confirm(`Confirm ${type==="SALE"?"sale":"return"} of ${q} bottles at ${store}? Current Inventory: ${quote.available}. New Current Inventory: ${quote.available+(type==="SALE"?-q:q)}.`))return;
         pending={p_id:crypto.randomUUID(),p_barrel:barrelId,p_retailer:retailerId,p_type:type,p_quantity:q,p_expected:quote.available,p_lifecycle:quote.lifecycle};
         try {sessionStorage.setItem(pendingKey,JSON.stringify(pending));}catch(e){pending=null;status.textContent="Unable to store transaction recovery information. No transaction sent.";controls();return;}
         await send();
@@ -8265,17 +8306,25 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if(currentView==="member"){renderMemberActiveBarrelBanner(false);updateMemberFormEstimate();}
     }
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
+    const memberReferralSource=()=>document.querySelector('input[name="mem-referral-source"]:checked')?.value||"";
+    function syncMemberReferralSource(){
+      paymentOptionsKey="";
+      void refreshMemberPaymentOptions(true);
+      updateMemberFormEstimate();
+    }
     let paymentOptionsRequest=0, paymentOptionsKey="", paymentOptionsPreference="";
     async function refreshMemberPaymentOptions(force=false){
       const select=document.getElementById("mem-platform"), status=document.getElementById("mem-payment-status");
-      const ids=memberSelections().filter(x=>x.quantity>0).map(x=>x.barrel_id).sort(), key=ids.join(",");
+      const ids=memberSelections().filter(x=>x.quantity>0).map(x=>x.barrel_id).sort();
+      const source=memberReferralSource(), key=source+":"+ids.join(",");
       if(!force&&key===paymentOptionsKey)return;
       paymentOptionsKey=key; const request=++paymentOptionsRequest;
       const previous=select.value||paymentOptionsPreference; select.disabled=true; select.replaceChildren(new Option("Loading payment methods…",""));
       status.textContent="";
       try{
+        if(!source){select.replaceChildren(new Option("Select referral source first",""));return;}
         if(!ids.length){select.replaceChildren(new Option("Select releases first",""));return;}
-        const {data,error}=await (memberAuth||supabaseClient).rpc("oot_payment_options",{p_barrel_ids:ids});
+        const {data,error}=await (memberAuth||supabaseClient).rpc("oot_payment_options_026a",{p_barrel_ids:ids,p_referral_source:source});
         if(request!==paymentOptionsRequest)return;
         if(error)throw error;
         const methods=(data||[]).filter(x=>["Venmo","PayPal","Zelle","Cash App"].includes(x));
@@ -8520,6 +8569,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         return;
       }
 
+      const referralSource=memberReferralSource();
+      if(!["SSW","BRTC"].includes(referralSource)){memberStatus("Select where you received the purchase link.");return;}
       const paymentSelect=document.getElementById("mem-platform");
       if(paymentSelect.disabled||!paymentSelect.value){memberStatus("Select an available payment method before continuing.");return;}
       const newOrder = {
@@ -8537,6 +8588,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         qty: qtyRequested,
         method: document.getElementById("mem-fulfillment").value,
         platform: document.getElementById("mem-platform").value,
+        referralSource,
         priorPicksList: combinedPriorNotes || "None",
         paid: false,
         submittedAt: new Date().toISOString()
@@ -8549,7 +8601,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const subtotal=items.reduce((n,x)=>n+Math.round(x.price*100)*x.quantity,0)/100;
         const count=items.reduce((n,x)=>n+x.quantity,0);
         const shipping=newOrder.method==="Ship"?25+5*(count-1):0;
-        const lines=["SIMULATION ONLY — no order, reservation or email will be created.",...items.map(x=>`${x.name} — ${x.quantity} × ${money(x.price)} = ${money(x.quantity*x.price)}`),"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(subtotal),"Shipping: "+money(shipping),"Estimated total: "+money(subtotal+shipping),"Previously held bottles are excluded from this simulation."];
+        const lines=["SIMULATION ONLY — no order, reservation or email will be created.",...items.map(x=>`${x.name} — ${x.quantity} × ${money(x.price)} = ${money(x.quantity*x.price)}`),"Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(subtotal),"Shipping: "+money(shipping),"Estimated total: "+money(subtotal+shipping),"Previously held bottles are excluded from this simulation."];
         if(newOrder.method==="Mule/Proxy")lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship")lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
@@ -8564,13 +8616,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
       try {
-        const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
-        const {data:q,error}=await memberAuth.rpc("review_combined_oot_order",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone});
+        const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,referral_source:referralSource,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
+        const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
         if(error) throw error;
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
         const lines=q.lines.map(l=>`${l.name} — ${l.quantity} × ${money(l.unit_price)} = ${money(l.subtotal)}`);
-        lines.push("Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
+        lines.push("Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
         if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
         if(newOrder.method==="Mule/Proxy") lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
@@ -8587,7 +8639,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     function resetAdminPreview(){
       adminPreview=false; adminPreviewMode="live"; sharedReleaseStock=new Map(); ++sharedStockRequest;
       const el=id=>document.getElementById(id);
-      el("oot-member-form").reset();syncMemberMuleNotesRequirement(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
+      el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
       el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
       el("mem-review-button").type="submit"; el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("mem-review-button").classList.remove("hidden"); memberStatus("");
@@ -8624,10 +8676,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       el("admin-preview-exit").addEventListener("click",()=>switchView("admin"));
       const run=(id,fn)=>el(id).addEventListener("click",async()=>{if(adminPreview)return;el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
       run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
-      run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();syncMemberMuleNotesRequirement();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
-      run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
+      run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
+      run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -8872,7 +8924,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
       document.addEventListener("change", (e) => {
         const el = e.target;
-        if (el.classList.contains("mem-prior-checkbox")) {
+        if (el.name === "mem-referral-source") {
+          memberEdit();
+          syncMemberReferralSource();
+        } else if (el.classList.contains("mem-prior-checkbox")) {
           const card = el.closest("[data-prior-pick-card]");
           const quantityWrap = card?.querySelector(".mem-prior-quantity-wrap");
           const quantityInput = card?.querySelector(".mem-prior-quantity");
@@ -8885,6 +8940,12 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         } else if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-quantity")) {
           if(el.id==="mem-fulfillment")syncMemberMuleNotesRequirement();
           updateMemberFormEstimate();
+        } else if(el.id==="sandbox-order-referral" || el.closest?.("#sandbox-order-releases")){
+          sandboxOrderQuote=null;
+          soEl("confirm").checked=false;
+          soEl("summary").replaceChildren();
+          document.querySelector('[data-action="sandbox-order-submit"]').disabled=true;
+          void refreshSandboxPaymentOptions();
         } else if(el.id==="sandbox-order-method"){
           syncSandboxMuleNotesRequirement();sandboxOrderQuote=null;soEl("summary")?.replaceChildren();
         } else if (el.id === "barrel-selector") {
@@ -8928,8 +8989,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById('view-oot')?.addEventListener('click',handleOOTCutoffAction);
       document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("feature027a-named-print")?.addEventListener("click",printFeature027aNamedSheet);
-      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
-      document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
+      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);      document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
+      document.getElementById("oot-print-brtc")?.addEventListener("click",()=>printOOTPullSheet("brtc"));
       document.getElementById("oot-print-sc")?.addEventListener("click",()=>printOOTPullSheet("sc"));
       document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
       document.getElementById("oot-pickup-list")?.addEventListener("click", handleOOTPickupAction);
