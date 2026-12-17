@@ -762,7 +762,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <button type="button" id="marketing-save-mode" class="rounded-xl bg-amber-500 text-oak-950 px-4 py-2 font-semibold">Save Mode</button>
       <button type="button" id="marketing-refresh" class="rounded-xl border border-amber-500 text-amber-300 px-4 py-2">Refresh</button>
     </div>
-    <div class="border-t border-oak-700 pt-4 space-y-2">
+    <div id="marketing-manual-section" class="hidden border-t border-oak-700 pt-4 space-y-2" hidden>
       <h3 class="font-semibold text-amber-300">Current OOT opening — manual announcement</h3>
       <p class="text-xs text-stone-400">Choose an open ACTIVE barrel. Manual dispatch is also protected against duplicates if automatic delivery has already been queued.</p>
       <select id="marketing-barrel-select" class="w-full max-w-xl bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"><option value="">Loading open barrels…</option></select>
@@ -770,6 +770,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <button type="button" id="marketing-preview" class="rounded-xl border border-amber-500 text-amber-300 px-4 py-2">Preview Release</button>
         <button type="button" id="marketing-manual-send" class="rounded-xl bg-amber-500 text-oak-950 px-4 py-2 font-semibold">Queue Announcement</button>
       </div>
+      <p id="marketing-manual-hint" class="text-xs text-amber-300" role="status"></p>
       <div id="marketing-preview-content" class="text-sm text-stone-300" aria-live="polite"></div>
     </div>
     <p id="marketing-action-result" class="text-sm text-amber-200" role="status"></p>
@@ -9194,16 +9195,30 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
 
     // Feature 026B: member-consented OOT announcements, admin operations and Reports history.
-    let marketingBusy=false,marketingOpenBarrels=[];
+    let marketingBusy=false,marketingOpenBarrels=[],marketingSavedMode=null;
     const marketEl=(id)=>document.getElementById(id);
     function marketEsc(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[ch]));}
     function marketDate(v){if(!v)return '—';try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));}catch{return String(v);}}
+    function renderManualMarketingSection(){
+      const selected=marketEl("marketing-mode-select")?.value;
+      const section=marketEl("marketing-manual-section");
+      if(section){section.hidden=selected!=="manual";section.classList.toggle("hidden",selected!=="manual");}
+      const queue=marketEl("marketing-manual-send");
+      if(queue)queue.disabled=selected!=="manual"||marketingSavedMode!=="manual";
+      const note=marketEl("marketing-manual-hint");
+      if(note)note.textContent=selected==="manual"&&marketingSavedMode!=="manual"?"Save Manual mode before queuing an announcement.":"";
+    }
+    document.addEventListener("change",event=>{
+      if(event.target?.id==="marketing-mode-select")renderManualMarketingSection();
+    });
     async function refreshMarketingDashboard(){
       if(userRole!=='admin'||!supabaseClient||!supabaseSession)return;
       const feedback=marketEl('marketing-action-result');
       const {data,error}=await supabaseClient.rpc('ssw_marketing_admin_dashboard');
       if(error){if(feedback)feedback.textContent='Marketing status unavailable: '+error.message;return;}
-      if(marketEl('marketing-mode-select'))marketEl('marketing-mode-select').value=data.mode||'automatic';
+      marketingSavedMode=data.mode||'automatic';
+      if(marketEl('marketing-mode-select'))marketEl('marketing-mode-select').value=marketingSavedMode;
+      renderManualMarketingSection();
       if(marketEl('marketing-mode-status'))marketEl('marketing-mode-status').textContent='Mode: '+String(data.mode||'unknown').toUpperCase()+' • Opted-in members: '+(data.subscribers??0)+' • Automatic start: '+marketDate(data.enabled_after);
       const rows=Array.isArray(data.history)?data.history:[];
       const history=marketEl('marketing-history-list');
@@ -9244,6 +9259,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           if(error)throw error;
           feedback.textContent='Announcement mode saved: '+mode;
         } else if(id==='marketing-manual-send'){
+          if(marketEl('marketing-mode-select')?.value!=='manual'||marketingSavedMode!=='manual'){
+            feedback.textContent='Save Manual mode before queuing an announcement.';
+            return;
+          }
           const b=marketingOpenBarrels.find(x=>x.id===marketEl('marketing-barrel-select')?.value);
           if(!b){feedback.textContent='Select an open OOT release first.';return;}
           if(!confirm('Queue one announcement for '+b.code+' to eligible opted-in members?'))return;
