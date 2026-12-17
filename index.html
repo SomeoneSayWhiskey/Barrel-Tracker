@@ -3684,11 +3684,11 @@ function setupContextHowto(){
       const f=dialog.querySelector("form"), age=f.elements.age_statement;
       const toggle=()=>{const stated=age.value==="stated";f.querySelector("[data-age]").classList.toggle("hidden",!stated);for(const k of ["age_years","age_months"]){f.elements[k].disabled=!stated;if(!stated)f.elements[k].value="";}};age.onchange=toggle;toggle();const showDistributor=()=>{f.querySelector("[data-distributor]").textContent=assigned(brands.find(x=>x.id===f.elements.distillery_id.value)?.distributor_id)?.name||"Select a brand with an active distributor";};showDistributor();
       dialog.querySelector("[data-close]").onclick=()=>dialog.close();
-      f.onsubmit=async e=>{e.preventDefault();if(editingBarrel||userRole!=="admin"||!supabaseSession)return;const v=Object.fromEntries(new FormData(f));for(const k of ["name","product_name"])if(!v[k].trim()){showToast("Required name missing","warning");return;}for(const k of ["tasting_proof","estimated_bottles","age_years","age_months"])v[k]=v[k]==null||v[k]===""?null:Number(v[k]);if(v.age_statement==="stated"&&v.age_years===null&&v.age_months===null){showToast("Enter stated age","warning");return;}if(v.tasting_proof!==null&&!(v.tasting_proof>0&&v.tasting_proof<=200)){showToast("Tasting proof must be greater than 0 and at most 200","warning");return;}const members=v.members.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);delete v.members;editingBarrel=true;const btn=f.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("edit_picked_barrel",{p_id:b.id,p:v,members});if(error)throw error;saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Pick information saved","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
-      const initial=new URLSearchParams(new FormData(f)).toString();
+      f.onsubmit=async e=>{e.preventDefault();if(editingBarrel||userRole!=="admin"||!supabaseSession)return;const v=Object.fromEntries(new FormData(f));for(const k of ["name","product_name"])if(!v[k].trim()){showToast("Required name missing","warning");return;}for(const k of ["tasting_proof","estimated_bottles","age_years","age_months"])v[k]=v[k]==null||v[k]===""?null:Number(v[k]);if(v.age_statement==="stated"&&v.age_years===null&&v.age_months===null){showToast("Enter stated age","warning");return;}if(v.tasting_proof!==null&&!(v.tasting_proof>0&&v.tasting_proof<=200)){showToast("Tasting proof must be greater than 0 and at most 200","warning");return;}const members=v.members.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);delete v.members;editingBarrel=true;const btn=f.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("edit_picked_barrel",{p_id:b.id,p:v,members});if(error)throw error;saved=true;initial=new URLSearchParams(new FormData(f)).toString();await syncAllFromSupabase({preserveView:true});showToast("Pick information saved. You may advance without reopening this editor.","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
+      let initial=new URLSearchParams(new FormData(f)).toString();
       dialog.querySelector("[data-advance]").onclick=()=>{
         if(editingBarrel)return;
-        if(new URLSearchParams(new FormData(f)).toString()!==initial){showToast("Save Pick Information and reopen EDIT ALL before advancing.","warning");return;}
+        if(new URLSearchParams(new FormData(f)).toString()!==initial){showToast("Save Pick Information before advancing.","warning");return;}
         const advance=document.createElement("dialog");advance.className=dialog.className;document.body.append(advance);
         advance.innerHTML=`<form class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Advance to UPCOMING</h2><label class="block"><input type="checkbox" name="bottled" required> Barrel has been bottled</label><label class="block"><input type="checkbox" name="po" required> Purchase order has been issued</label><label class="block"><input type="checkbox" name="confirmed" required> Product, host and coordinator assignments confirmed</label><fieldset><legend>Will there be a Tater Sticker for this Release?</legend><label class="mr-4"><input type="radio" name="sticker" value="yes" required> Yes</label><label><input type="radio" name="sticker" value="no" required> No</label></fieldset><div data-design class="hidden">${select("design","Design Coordinator",profiles.filter(x=>x.is_active),null)}</div><label class="block text-xs font-semibold text-amber-300">Confirmed total distributor yield (bottles) *<input type="number" name="confirmed_yield" required min="1" step="1" value="" placeholder="Actual bottles produced, not the estimate" class="mt-1 w-full bg-oak-950 border border-amber-500/50 rounded p-2 text-stone-100"></label><label class="block text-xs">Distributor yield confirmation notes (optional)<textarea name="yield_notes" maxlength="1000" rows="2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded p-2" placeholder="Distributor confirmation reference / notes"></textarea></label><p class="text-xs text-stone-400">The confirmed yield is recorded at the distributor at the same time this barrel advances to UPCOMING. No retailer receives bottles automatically. Record actual host deliveries separately. The barrel code remains unchanged and OOT ordering stays closed.</p><button type="button" data-cancel class="border rounded p-2">Cancel</button><button type="submit" class="bg-amber-600 rounded p-2">Advance to UPCOMING</button></form>`;
         const af=advance.querySelector("form"), design=af.elements.design;
@@ -3786,6 +3786,37 @@ function setupContextHowto(){
           '<button type="submit" '+(inventoryOK?'':'disabled')+' class="w-full bg-emerald-700 rounded p-3 font-bold disabled:opacity-40">Confirm &amp; Advance to ACTIVE</button>'+
           '<button type="button" data-cancel class="w-full border border-oak-700 rounded p-3">Cancel</button></form>';
         const form=dialog.querySelector("form"),status=dialog.querySelector("[data-status]");
+        const blockerPanel=document.createElement("div");
+        blockerPanel.setAttribute("role","alert");
+        blockerPanel.className="rounded-lg border border-rose-600/60 bg-oak-950 p-3 text-sm text-rose-200 space-y-1";
+        form.querySelector('[type="submit"]').before(blockerPanel);
+        const updateBlockers=(namedValid=true,remaining=0,artistDecision="no")=>{
+          const reasons=[];
+          if(Number(fresh.distributor_bottles_initial)<=0)reasons.push("Confirm distributor yield before activation.");
+          if(total<=0)reasons.push("Record physical bottles received at a retailer before activation.");
+          if(total+Number(fresh.distributor_bottles_remaining)!==Number(fresh.distributor_bottles_initial))reasons.push("Distributor and retailer bottle counts do not reconcile.");
+          if(!hostReceipt)reasons.push("Record at least one actual host retailer receipt before activation.");
+          if(!(Number(fresh.proof)>0))reasons.push("Save a valid bottling proof in Edit All before activating.");
+          if(!form.elements.drop.value)reasons.push("Select a drop date.");
+          if(!form.elements.open.value)reasons.push("Select the OOT form opening date and time.");
+          if(!form.elements.close.value)reasons.push("Select the OOT form closing date and time.");
+          if(!form.elements.cutoff.value)reasons.push("Select the final payment cutoff date.");
+          if(!form.elements.price.value||!(Number(form.elements.price.value)>0))reasons.push("Enter a retail cost greater than $0.00.");
+          if(form.elements.tax.value==="")reasons.push("Enter the tax rate.");
+          if(!form.elements.shipping.value)reasons.push("Select an active payment and shipping coordinator.");
+          if(fresh.has_sticker&&!allocation.artist_name)reasons.push("Enter the Tater Sticker artist in Edit All before activating.");
+          if(fresh.has_sticker&&!artistDecision)reasons.push("Confirm whether the artist accepted their bottle.");
+          if(!namedValid)reasons.push("Correct the named bottle allocation quantities.");
+          if(remaining<0)reasons.push("Named allocations exceed available host inventory.");
+          if(reasons.length){
+            blockerPanel.classList.remove("hidden");
+            blockerPanel.innerHTML='<strong>Resolve these ACTIVE readiness items:</strong><ul class="list-disc pl-5">'+reasons.map(x=>'<li>'+escapeHTML(x)+'</li>').join("")+'</ul>';
+          }else{
+            blockerPanel.classList.add("hidden");
+            blockerPanel.textContent="";
+          }
+          return reasons;
+        };
         form.querySelector("[data-cancel]").onclick=()=>{if(!editingBarrel)dialog.close();};
         const allocationInputs=[...form.querySelectorAll("[data-named]")];
         const checkNamed=()=>{
@@ -3796,11 +3827,21 @@ function setupContextHowto(){
           form.querySelector("[data-remaining]").textContent=String(remaining);
           const err=form.querySelector("[data-allocation-error]");
           err.textContent=!valid?"Every quantity must be a whole, nonnegative number.":remaining<0?"Special allocations exceed uncommitted bottles at the host.":"";
-          form.querySelector('[type="submit"]').disabled=!inventoryOK||!valid||remaining<0||Boolean(fresh.has_sticker&&(!allocation.artist_name||!artistDecision));
+          const reasons=updateBlockers(valid,remaining,artistDecision);
+          form.querySelector('[type="submit"]').disabled=reasons.some(x=>
+            x.startsWith("Confirm distributor")||x.startsWith("Record physical bottles")||
+            x.startsWith("Distributor and retailer")||x.startsWith("Record at least one")||
+            x.startsWith("Save a valid bottling proof")||x.startsWith("Enter the Tater Sticker artist")||
+            x.startsWith("Confirm whether the artist")||x.startsWith("Correct the named")||
+            x.startsWith("Named allocations exceed"));
           return valid&&remaining>=0&&!(fresh.has_sticker&&(!allocation.artist_name||!artistDecision));
         };
         for(const input of allocationInputs)input.addEventListener("input",checkNamed);
         for(const choice of form.querySelectorAll('input[name="artist_accepts"]'))choice.addEventListener("change",checkNamed);
+        for(const field of form.querySelectorAll('input[name="drop"],input[name="open"],input[name="close"],input[name="cutoff"],input[name="price"],input[name="tax"],select[name="shipping"]')){
+          field.addEventListener("input",checkNamed);
+          field.addEventListener("change",checkNamed);
+        }
         checkNamed();
         const toCentralISO=value=>{
           // User-supplied wall time is explicitly interpreted in America/Chicago;
@@ -3819,7 +3860,15 @@ function setupContextHowto(){
         };
         form.onsubmit=async e=>{
           e.preventDefault();
-          if(editingBarrel||!form.reportValidity()||!checkNamed())return;
+          if(editingBarrel)return;
+          if(!form.reportValidity()){
+            status.textContent="Complete the highlighted required fields before activating.";
+            return;
+          }
+          if(!checkNamed()){
+            status.textContent="Resolve the allocation and readiness errors shown above.";
+            return;
+          }
           editingBarrel=true;
           const btn=form.querySelector('[type="submit"]');btn.disabled=true;status.textContent="Activating…";
           let committed=false;
@@ -3845,8 +3894,12 @@ function setupContextHowto(){
             showToast("Barrel advanced to ACTIVE. Distributor and retailer inventory preserved.","success");
           }catch(err){
             if(committed)showToast("Barrel activated; refresh to verify before retrying.","warning");
-            else status.textContent=err.message||String(err);
-          }finally{editingBarrel=false;btn.disabled=false;}
+            else {
+              status.textContent="ACTIVE transition not saved: "+(err.message||String(err));
+              status.classList.add("text-rose-300");
+              status.scrollIntoView({block:"nearest",behavior:"smooth"});
+            }
+          }finally{editingBarrel=false;checkNamed();}
         };
       }catch(err){
         dialog.innerHTML='<div class="space-y-3"><h2 class="font-bold text-rose-300">Unable to load activation</h2><p role="alert">'+escapeHTML(err.message||String(err))+'</p><button type="button" data-cancel class="border rounded p-2">Close</button></div>';
@@ -3877,13 +3930,13 @@ function setupContextHowto(){
         if(artistResult.error)throw artistResult.error;
         f.elements.artist_name.value=artistResult.data||"";
         const toggle=()=>{const yes=f.elements.has_sticker.value==="yes";dialog.querySelector("[data-design]").classList.toggle("hidden",!yes);design.disabled=!yes;design.required=yes;dialog.querySelector("[data-artist]").classList.toggle("hidden",!yes);f.elements.artist_name.disabled=!yes;f.elements.artist_name.required=false;};for(const radio of f.querySelectorAll('input[name="has_sticker"]'))radio.onchange=toggle;toggle();
-        const initial=new URLSearchParams(new FormData(f)).toString();
+        let initial=new URLSearchParams(new FormData(f)).toString();
         dialog.onclose=()=>dialog.remove();
         f.onsubmit=e=>e.preventDefault(); // Save Record is the only ordinary save action.
         const pf=dialog.querySelector("[data-pick]"),age=pf.elements.age_statement;
         pf.elements.members.readOnly=true;
         const ageToggle=()=>{const stated=age.value==="stated";pf.querySelector("[data-age]").classList.toggle("hidden",!stated);for(const k of ["age_years","age_months"]){pf.elements[k].disabled=!stated;if(!stated)pf.elements[k].value="";}};age.onchange=ageToggle;ageToggle();
-        const pickInitial=new URLSearchParams(new FormData(pf)).toString();
+        let pickInitial=new URLSearchParams(new FormData(pf)).toString();
         pf.onsubmit=e=>e.preventDefault(); // Pick details are included in Save Record.
         const section=document.createElement("form");section.className="space-y-2 mt-5 border-t border-oak-700 pt-4";section.innerHTML='<h3 class="font-bold">Distributor Assignment</h3><p>Current: '+escapeHTML(current?.name||"Unassigned")+'</p><p>Brand Directory: '+escapeHTML(replacement?.name||"No active assignment")+'</p>';
         if(eligible){section.innerHTML+='<label class="block text-xs">Reassignment reason<textarea required name="reason" class="w-full bg-oak-950 rounded p-2"></textarea></label><button type="submit" class="w-full bg-amber-600 rounded p-2 font-bold">Approve Distributor Reassignment</button>';section.onsubmit=async e=>{e.preventDefault();if(editingBarrel)return;if(new URLSearchParams(new FormData(f)).toString()!==initial||new URLSearchParams(new FormData(pf)).toString()!==pickInitial){showToast("Save or revert pending changes first.","warning");return;}if(!confirm("Approve distributor reassignment? Historical assignment will be retained."))return;editingBarrel=true;const btn=section.querySelector("button");btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("reassign_upcoming_distributor",{p_id:b.id,p_expected_old:fresh.distributor_id,p_replacement:replacement.id,p_reason:section.elements.reason.value});if(error)throw error;saved=true;dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Distributor reassignment saved","success");}catch(err){showToast(saved?"Saved; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};}else if(mismatch){section.innerHTML+='<p class="text-xs">Inventory history or quantities prevent ordinary reassignment. Controlled reconciliation required.</p>';}dialog.append(section);
@@ -3978,13 +4031,20 @@ function setupContextHowto(){
         };
         actions.querySelector("[data-advance-active]").onclick=()=>{
           if(editingBarrel)return;
-          if(unsaved()){showToast("Save Record and reopen Edit All before advancing to ACTIVE.","warning");return;}
+          if(unsaved()){
+            actions.querySelector("[data-record-status]").textContent="Unsaved changes: click Save Record, then Advance to ACTIVE. This window will stay open.";
+            actions.querySelector("[data-record-status]").scrollIntoView({block:"nearest"});
+            return;
+          }
           openUpcomingActivation(b.id,dialog);
         };
         const saveButton=actions.querySelector("[data-save-record]");
         saveButton.onclick=async()=>{
           if(editingBarrel)return;
-          if(!f.reportValidity()||!pf.reportValidity())return;
+          if(!f.reportValidity()||!pf.reportValidity()){
+            actions.querySelector("[data-record-status]").textContent="Complete the required fields highlighted above before saving.";
+            return;
+          }
           const coordination=Object.fromEntries(new FormData(f));
           coordination.has_sticker=coordination.has_sticker==="yes";
           const pick=Object.fromEntries(new FormData(pf));
@@ -4009,9 +4069,13 @@ function setupContextHowto(){
             });
             if(error)throw error;
             saved=true;
-            dialog.close();
+            // A successful save resets both dirty baselines without closing the editor.
+            // Keeping the dialog alive allows an immediate ACTIVE transition.
+            initial=new URLSearchParams(new FormData(f)).toString();
+            pickInitial=new URLSearchParams(new FormData(pf)).toString();
+            actions.querySelector("[data-record-status]").textContent="Saved. You can now advance to ACTIVE or continue editing.";
             await syncAllFromSupabase({preserveView:true});
-            showToast("Record saved: coordination and pick details updated together.","success");
+            showToast("Record saved. Editor remains open; continue to ACTIVE when ready.","success");
           }catch(err){
             if(saved){showToast("Record saved; refresh to view the latest values. Do not resubmit.","warning");}
             else {actions.querySelector("[data-record-status]").textContent=err.message||String(err);}
