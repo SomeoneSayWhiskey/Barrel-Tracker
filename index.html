@@ -959,14 +959,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
-            <p class="text-xs text-stone-400 mt-1">Only verified PAID shipping-coordinator collection bottles are eligible: SSW Ship, BRTC Ship, and BRTC Mule/Proxy. SSW Mule/Proxy uses its existing Mule/Proxy handoff instead and does not appear here. Quantities are grouped by retailer, coordinator and bottle; individual order references appear underneath. Confirm ALL bottles for your coordinator when physically collected; inventory is not deducted again.</p>
+            <p class="text-xs text-stone-400 mt-1">Verified PAID OOT bottles for both Ship and Mule/Proxy appear here. SSW and BRTC have separate pickup sections, each grouped by retailer and assigned coordinator. Only that coordinator may confirm physical collection. Individual order references appear underneath; pickups never deduct inventory again.</p>
           </div><span class="text-[11px] text-sky-300 border border-sky-600/40 rounded-lg px-3 py-2">Shipping Coordinator / SSW Admin only</span></div>
           <p id="oot-pickup-status" role="status" aria-live="polite" class="text-xs text-stone-300">Open the pull sheet to load paid-only pickup balances.</p>
           <div id="oot-pickup-list" class="space-y-3"><p class="text-xs text-stone-400">No pickup data loaded.</p></div>
           <p class="text-xs text-amber-300">Confirm all due paid bottles at each retailer when physically collected. If the wrong retailer was selected, the correction panel reverses that retailer’s ENTIRE recorded pickup, never a partial quantity. Corrections are audited and do not change inventory.</p>
           <details class="rounded-lg border border-amber-700/40 p-3 bg-oak-950/60">
             <summary class="text-xs font-bold text-amber-300 cursor-pointer">Admin: Correct mistaken pickup record</summary>
-            <p class="text-xs text-stone-400 mt-2">Reverse the complete pickup at a retailer selected by mistake (for example, Apollo instead of Liberty). No per-order or per-bottle quantity adjustments are permitted. Original pickup events remain in history; audited corrections require a reason and confirmation that no bottles were collected at the wrong retailer.</p>
+            <p class="text-xs text-stone-400 mt-2">Reverse the complete pickup for one referral and coordinator at a retailer selected by mistake (for example, Apollo instead of Liberty). No per-order or per-bottle quantity adjustments are permitted. Original pickup events remain in history; audited corrections require a reason and confirmation that no bottles were collected at the wrong retailer.</p>
             <p id="oot-pickup-correction-status" role="status" class="text-xs text-stone-300 mt-2">No corrections requested.</p>
             <div id="oot-pickup-correction-list" class="mt-3 space-y-3"></div>
           </details>
@@ -7562,9 +7562,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const [pullResult, setAsideResult, pickupResult, pickupDetailResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult, namedResult] = await Promise.all([
           supabaseClient.rpc("oot_pull_sheet_rows_by_referral"),
           supabaseClient.rpc("oot_set_aside_status"),
-          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status_by_coordinator") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("oot_pickup_status_by_referral_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_pickup_order_details_026a") : Promise.resolve({data:[],error:null}),
-          userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations_by_coordinator") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations_by_referral_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null}),
@@ -7706,32 +7706,39 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       list._visiblePickupRows=entries;
       const groups=new Map();
       entries.forEach((r,i)=>{
-        const key=[r.retailer_id,r.coordinator_id||""].join("|");
-        if(!groups.has(key))groups.set(key,{retailer_id:r.retailer_id,coordinator_id:r.coordinator_id,name:r.retailer_name||"Retailer",coordinator:r.coordinator_name||"Unassigned SC",rows:[],outstanding:0,hasReview:false});
+        const source=r.referral_source==="BRTC"?"BRTC":"SSW";
+        const key=[source,r.retailer_id,r.coordinator_id||""].join("|");
+        if(!groups.has(key))groups.set(key,{referral_source:source,retailer_id:r.retailer_id,coordinator_id:r.coordinator_id,name:r.retailer_name||"Retailer",coordinator:r.coordinator_name||"Unassigned SC",rows:[],outstanding:0,hasReview:false});
         const g=groups.get(key);g.rows.push({row:r,index:i});g.outstanding+=Number(r.outstanding_quantity||0);g.hasReview ||=r.pickup_state==="needs_review";
       });
-      list._pickupGroups=Array.from(groups.values());
+      list._pickupGroups=Array.from(groups.values()).sort((a,b)=>a.referral_source.localeCompare(b.referral_source)||a.name.localeCompare(b.name)||a.coordinator.localeCompare(b.coordinator));
       const signedInCoordinatorId=Object.values(adminPaymentProfiles).find(p=>p.authUserId===supabaseSession?.user?.id)?.id||null;
-      list.innerHTML=list._pickupGroups.length?list._pickupGroups.map((g,i)=>`<div class="rounded-xl border ${g.hasReview?"border-rose-500/60":"border-oak-700"} p-3 space-y-3">
+      const renderGroup=(g,i)=>`<div class="rounded-xl border ${g.hasReview?"border-rose-500/60":"border-oak-700"} p-3 space-y-3">
         <div class="flex flex-wrap justify-between gap-2"><div class="font-semibold text-stone-100">${escapeHTML(g.name)} — ${escapeHTML(g.coordinator)}</div><div class="text-xs text-sky-300 font-semibold">${g.outstanding} paid bottle(s) to collect</div></div>
-        ${g.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2"><div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div><div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div><div class="text-stone-400 mt-1">Orders: ${ootSCPickupOrderDetails.filter(d=>d.retailer_id===r.retailer_id&&d.coordinator_id===r.coordinator_id&&d.bottle_type===r.bottle_type&&d.bottle_id===r.bottle_id).map(d=>`${escapeHTML(d.order_reference)} (${escapeHTML(d.referral_source)}, ${Number(d.quantity_to_collect)} bottle(s))`).join(", ")||"No active order details"}</div></div><button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button></div>`).join("")}
-        ${g.hasReview?'<p class="text-xs text-rose-300">Coordinator pickup quantities need reconciliation before collection.</p>':""}
-        <button type="button" data-pickup-save="${i}" ${g.hasReview||g.outstanding<=0||!g.coordinator_id||g.coordinator_id!==signedInCoordinatorId?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Confirm ALL ${g.outstanding} paid bottles collected by ${escapeHTML(g.coordinator)} from ${escapeHTML(g.name)}</button>
-      </div>`).join(""):'<p class="text-xs text-stone-400">No paid OOT bottles awaiting SC pickup for the selected retailer.</p>';
-      status.textContent=`${groups.size} retailer/coordinator group(s) · ${entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0)} bottles due. Confirm each coordinator separately; inventory is not deducted again.`;
+        ${g.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2"><div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div><div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div><div class="text-stone-400 mt-1">Orders: ${ootSCPickupOrderDetails.filter(d=>d.referral_source===g.referral_source&&d.retailer_id===r.retailer_id&&d.coordinator_id===r.coordinator_id&&d.bottle_type===r.bottle_type&&d.bottle_id===r.bottle_id).map(d=>`${escapeHTML(d.order_reference)} (${escapeHTML(d.fulfillment_method)}, ${Number(d.quantity_to_collect)} bottle(s))`).join(", ")||"No active order details"}</div></div><button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button></div>`).join("")}
+        ${g.hasReview?'<p class="text-xs text-rose-300">Pickup quantities need reconciliation before collection.</p>':""}
+        <button type="button" data-pickup-save="${i}" ${g.hasReview||g.outstanding<=0||!g.coordinator_id||g.coordinator_id!==signedInCoordinatorId?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Confirm ALL ${g.outstanding} ${g.referral_source} bottles collected by ${escapeHTML(g.coordinator)} from ${escapeHTML(g.name)}</button>
+        ${g.coordinator_id&&g.coordinator_id!==signedInCoordinatorId?`<p class="text-xs text-stone-400">Only ${escapeHTML(g.coordinator)} can confirm this pickup while signed in.</p>`:""}
+      </div>`;
+      list.innerHTML=["SSW","BRTC"].map(source=>{
+        const matches=list._pickupGroups.map((g,i)=>({g,i})).filter(({g})=>g.referral_source===source);
+        const bottles=matches.reduce((n,{g})=>n+g.outstanding,0);
+        return `<section class="space-y-3 border border-oak-700/60 rounded-xl p-3 mb-4"><div class="flex flex-wrap justify-between items-center gap-3 border-b border-oak-700 pb-2"><h4 class="text-sm font-bold text-sky-300">${source} — Paid SC Pickups</h4><span class="text-xs text-stone-300">${matches.length} retailer/coordinator group(s) · ${bottles} bottle(s) due</span></div>${matches.length?matches.map(({g,i})=>renderGroup(g,i)).join(""):'<p class="text-xs text-stone-400">No paid pickups due for this referral.</p>'}</section>`;
+      }).join("");
+      status.textContent=`${list._pickupGroups.length} referral/retailer/coordinator group(s) · ${entries.reduce((n,r)=>n+Number(r.outstanding_quantity||0),0)} bottles due. SSW and BRTC are counted separately; only each assigned coordinator can confirm collection.`;
     }
     function renderOOTPickupCorrections(){
       const list=document.getElementById("oot-pickup-correction-list");if(!list)return;
       const filter=document.getElementById("oot-pull-retailer")?.value||"";
       const rows=ootPickupAllocations.filter(r=>!filter||r.retailer_name===filter),groups=new Map();
       for(const row of rows){
-        const key=[row.retailer_id,row.coordinator_id||""].join("|");
-        if(!groups.has(key))groups.set(key,{retailer_id:row.retailer_id,retailer_name:row.retailer_name||"Retailer",coordinator_id:row.coordinator_id,coordinator_name:row.coordinator_name||"Unassigned SC",bottles:0,orders:new Set(),lines:0});
+        const key=[row.referral_source,row.retailer_id,row.coordinator_id||""].join("|");
+        if(!groups.has(key))groups.set(key,{retailer_id:row.retailer_id,retailer_name:row.retailer_name||"Retailer",coordinator_id:row.coordinator_id,coordinator_name:row.coordinator_name||"Unassigned SC",referral_source:row.referral_source,bottles:0,orders:new Set(),lines:0});
         const g=groups.get(key);g.bottles+=Number(row.quantity||0);g.orders.add(row.order_id);g.lines++;
       }
       const grouped=[...groups.values()];list._correctionRetailers=grouped;
       list.innerHTML=grouped.length?grouped.map((r,i)=>`<div class="rounded-lg border border-oak-700 p-3 space-y-3">
-        <div class="text-sm font-semibold text-stone-100">${escapeHTML(r.retailer_name)} — ${escapeHTML(r.coordinator_name)} pickup correction</div>
+        <div class="text-sm font-semibold text-stone-100">${escapeHTML(r.referral_source)} / ${escapeHTML(r.retailer_name)} — ${escapeHTML(r.coordinator_name)} pickup correction</div>
         <div class="text-xs text-stone-400">Recorded: <strong>${r.bottles} bottles</strong> across ${r.orders.size} paid orders / ${r.lines} lines. Reversal affects this coordinator's entire pickup allocation at the selected retailer, never another SC.</div>
         <label class="text-xs text-stone-300 block">Reason<input data-correction-reason="${i}" maxlength="1000" class="block w-full mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
         <label class="flex items-start gap-2 text-xs text-amber-200"><input type="checkbox" data-correction-attest="${i}" class="mt-0.5">I confirm these bottles were NOT physically collected from ${escapeHTML(r.retailer_name)} by ${escapeHTML(r.coordinator_name)}.</label>
@@ -7750,11 +7757,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const attested=list.querySelector(`[data-correction-attest="${i}"]`)?.checked===true;
       if(reason.length<10){status.textContent="Enter a specific reason of at least 10 characters.";return;}
       if(!attested){status.textContent="Confirm that no bottles were physically collected from the incorrectly selected retailer.";return;}
-      if(!confirm(`Reverse the ENTIRE recorded pickup of ${r.bottles} bottle(s) at ${r.retailer_name}? This clears every recorded pickup allocation at that retailer and preserves a correction audit entry for each. You must separately confirm pickup at the correct retailer.`))return;
+      if(!confirm(`Reverse the ENTIRE ${r.referral_source} recorded pickup of ${r.bottles} bottle(s) at ${r.retailer_name} for ${r.coordinator_name}? This clears every recorded pickup allocation at that retailer and preserves a correction audit entry for each. You must separately confirm pickup at the correct retailer.`))return;
       ootPickupBusy=true;button.disabled=true;
       try{
-        const {data,error}=await supabaseClient.rpc("admin_reverse_oot_retailer_pickup_by_coordinator",{
-          p_retailer_id:r.retailer_id,p_coordinator_id:r.coordinator_id,p_expected_bottles:r.bottles,p_reason:reason,p_confirm_wrong_retailer:true
+        const {data,error}=await supabaseClient.rpc("admin_reverse_oot_retailer_pickup_by_referral_026a",{
+          p_retailer_id:r.retailer_id,p_coordinator_id:r.coordinator_id,p_referral_source:r.referral_source,p_expected_bottles:r.bottles,p_reason:reason,p_confirm_wrong_retailer:true
         });
         if(error)throw error;
         await loadOOTPullSheet();
@@ -7778,7 +7785,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         content.textContent="Loading pickup history…";
         dlg.showModal();
         try {
-          const {data,error}=await supabaseClient.rpc("oot_pickup_history_by_coordinator",{p_retailer_id:row.retailer_id,p_coordinator_id:row.coordinator_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
+          const {data,error}=await supabaseClient.rpc("oot_pickup_history_by_referral_026a",{p_retailer_id:row.retailer_id,p_coordinator_id:row.coordinator_id,p_referral_source:row.referral_source,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
           if(error)throw error;
           content.innerHTML=(data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · +${Number(item.additional_quantity)} collected · ${item.historical_unattributed?'Legacy retailer-wide event — coordinator unknown; totals are retailer-wide, not this SC':`Coordinator total ${Number(item.picked_total_after)} / ${Number(item.paid_eligible_at_pickup)} paid`}</div>`).join("") : '<p class="text-xs text-stone-400">No pickup history for this retailer/bottle.</p>';
         } catch(e){content.textContent=`Pickup history unavailable: ${e.message||e}`;}
@@ -7795,13 +7802,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         .sort((a,b)=>a.bottle_type.localeCompare(b.bottle_type)||a.bottle_id.localeCompare(b.bottle_id));
       const qty=expected.reduce((n,r)=>n+r.quantity,0);
       if(qty<=0){status.textContent="No outstanding paid bottles for this coordinator.";return;}
-      if(!confirm(`Confirm that ALL ${qty} currently due paid bottles have been collected by ${group.coordinator} from ${group.name}? This confirms only this coordinator's bottles and does not deduct inventory again.`))return;
+      if(!confirm(`Confirm that ALL ${qty} currently due ${group.referral_source} paid bottles have been collected by ${group.coordinator} from ${group.name}? This confirms only this coordinator's bottles and does not deduct inventory again.`))return;
       ootPickupBusy=true;save.disabled=true;status.textContent="Recording coordinator-specific paid pickup…";
       try{
-        const {data,error}=await supabaseClient.rpc("confirm_oot_retailer_paid_pickup_by_coordinator",{p_retailer_id:group.retailer_id,p_coordinator_id:group.coordinator_id,p_expected_lines:expected});
+        const {data,error}=await supabaseClient.rpc("confirm_oot_retailer_paid_pickup_by_referral_026a",{p_retailer_id:group.retailer_id,p_coordinator_id:group.coordinator_id,p_referral_source:group.referral_source,p_expected_lines:expected});
         if(error)throw error;
         await loadOOTPullSheet();
-        document.getElementById("oot-pickup-status").textContent=`Recorded ${Number(data?.[0]?.bottles_confirmed||0)} paid bottles for ${group.coordinator} from ${group.name}. Other coordinators unchanged.`;
+        document.getElementById("oot-pickup-status").textContent=`Recorded ${Number(data?.[0]?.bottles_confirmed||0)} ${group.referral_source} paid bottles for ${group.coordinator} from ${group.name}. Other coordinators and referral sources unchanged.`;
       }catch(e){status.textContent=`Pickup NOT recorded: ${e.message||e}. Refresh and reconcile this coordinator's orders.`;}
       finally{ootPickupBusy=false;save.disabled=false;}
     }
