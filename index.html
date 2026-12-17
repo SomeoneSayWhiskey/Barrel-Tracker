@@ -400,6 +400,44 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         </div>
       <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
+
+      <!-- Feature 026B-01: standalone member registration; available with no open OOT release. -->
+      <section id="member-profile-registration" class="glass-card rounded-2xl p-6 space-y-4" aria-labelledby="member-profile-heading">
+        <div class="border-b border-oak-700 pb-3">
+          <h2 id="member-profile-heading" class="font-display font-bold text-lg text-amber-400">Member Registration &amp; OOT Announcements</h2>
+          <p class="text-xs text-stone-400 mt-1">Register or update your SSW member contact and shipping information at any time—even when no bottle release is open. Registration does not place an order or subscribe you to marketing announcements.</p>
+        </div>
+        <div id="profile-auth-step" class="space-y-3">
+          <label class="block text-xs text-stone-300" for="profile-auth-email">Email address *</label>
+          <input id="profile-auth-email" type="email" autocomplete="email" maxlength="254" required class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100" placeholder="you@example.com">
+          <button type="button" id="profile-send-code" class="rounded-xl bg-amber-500 px-4 py-2.5 text-oak-950 text-xs font-bold">Send six-digit verification code</button>
+          <div id="profile-code-step" class="hidden space-y-2">
+            <label class="block text-xs text-stone-300" for="profile-code">Email verification code *</label>
+            <input id="profile-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100" placeholder="Six-digit code">
+            <button type="button" id="profile-verify-code" class="rounded-xl bg-amber-500 px-4 py-2.5 text-oak-950 text-xs font-bold">Verify email</button>
+          </div>
+        </div>
+        <form id="profile-details-form" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-xs text-emerald-300">Verified: <strong id="profile-verified-email"></strong></p>
+            <button id="profile-change-email" type="button" class="text-amber-400 text-xs underline">Change verified email</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="block text-stone-300">Facebook Full Name *<input id="profile-fb-name" name="fb_full_name" type="text" maxlength="200" required autocomplete="name" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">Mobile Phone *<input id="profile-phone" name="phone" type="tel" maxlength="40" required autocomplete="tel" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">Shipping First Name *<input id="profile-first" name="ship_first_name" type="text" maxlength="100" required autocomplete="given-name" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">Shipping Last Name *<input id="profile-last" name="ship_last_name" type="text" maxlength="100" required autocomplete="family-name" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300 sm:col-span-2">Shipping Street *<input id="profile-street" name="mailing_street" type="text" maxlength="300" required autocomplete="address-line1" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">Apartment / Suite / Unit<input id="profile-unit" name="mailing_unit" type="text" maxlength="120" autocomplete="address-line2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">City *<input id="profile-city" name="mailing_city" type="text" maxlength="120" required autocomplete="address-level2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+            <label class="block text-stone-300">State (two letters) *<input id="profile-state" name="mailing_state" type="text" minlength="2" maxlength="2" pattern="[A-Za-z]{2}" required autocomplete="address-level1" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 uppercase"></label>
+            <label class="block text-stone-300">ZIP Code *<input id="profile-zip" name="mailing_zip" type="text" maxlength="10" pattern="[0-9]{5}(-[0-9]{4})?" required autocomplete="postal-code" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
+          </div>
+          <p class="text-xs text-stone-400">Your saved details will prefill future SSW and BRTC requests after email verification. Shipping details are still confirmed for each order. Marketing notification preferences are separate and will not change when you save this profile.</p>
+          <button id="profile-save" type="submit" class="rounded-xl bg-amber-500 px-5 py-3 text-oak-950 text-xs font-bold">Save member profile</button>
+        </form>
+        <p id="profile-status" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
+      </section>
     </section>
 
     <!-- ===================================================================== -->
@@ -8655,6 +8693,68 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
       el("mem-review-button").type="submit"; el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("mem-review-button").classList.remove("hidden"); memberStatus("");
     }
+    // Feature 026B-01 standalone verified member-profile workflow.
+    // Never shares an admin/retailer session. Does not record marketing consent.
+    function setupStandaloneMemberProfile(){
+      const el=id=>document.getElementById(id);
+      const fieldMap={fb_full_name:"profile-fb-name",phone:"profile-phone",ship_first_name:"profile-first",ship_last_name:"profile-last",mailing_street:"profile-street",mailing_unit:"profile-unit",mailing_city:"profile-city",mailing_state:"profile-state",mailing_zip:"profile-zip"};
+      let client=null,verifiedEmail=null,busy=false;
+      const status=t=>{el("profile-status").textContent=t;};
+      const run=async(button,task)=>{
+        if(busy)return;
+        busy=true;button.disabled=true;
+        try{await task();}catch(e){console.error("Member profile request failed:",e);status(e.message||"Request failed. Try again.");}
+        finally{busy=false;button.disabled=false;}
+      };
+      const getClient=()=>{
+        if(!supabaseClient)throw Error("Database connection unavailable.");
+        if(!client)client=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_profile_ephemeral"}});
+        return client;
+      };
+      const reset=async()=>{
+        if(client)await client.auth.signOut({scope:"local"});
+        client=null;verifiedEmail=null;el("profile-details-form").reset();
+        el("profile-details-form").classList.add("hidden");el("profile-auth-step").classList.remove("hidden");
+        el("profile-code-step").classList.add("hidden");el("profile-code").value="";
+        el("profile-auth-email").readOnly=false;status("");
+      };
+      el("profile-send-code").addEventListener("click",()=>run(el("profile-send-code"),async()=>{
+        const email=el("profile-auth-email").value.trim().toLowerCase();
+        if(!email||!el("profile-auth-email").checkValidity())throw Error("Enter a valid email address.");
+        const {error}=await getClient().auth.signInWithOtp({email});if(error)throw error;
+        el("profile-auth-email").readOnly=true;el("profile-code-step").classList.remove("hidden");
+        status("Check your email for the six-digit verification code.");
+      }));
+      el("profile-verify-code").addEventListener("click",()=>run(el("profile-verify-code"),async()=>{
+        const email=el("profile-auth-email").value.trim().toLowerCase(),token=el("profile-code").value.trim();
+        if(!/^\d{6}$/.test(token))throw Error("Enter the six-digit verification code.");
+        const {error}=await getClient().auth.verifyOtp({email,token,type:"email"});if(error)throw error;
+        const {data,error:lookupError}=await client.rpc("get_verified_member_profile");
+        if(lookupError)throw lookupError;
+        if(!data||data.email!==email)throw Error("Verified email does not match the member profile.");
+        verifiedEmail=data.email;el("profile-details-form").reset();
+        for(const [key,id] of Object.entries(fieldMap))el(id).value=data.profile?.[key]??"";
+        el("profile-verified-email").textContent=verifiedEmail;
+        el("profile-auth-step").classList.add("hidden");el("profile-details-form").classList.remove("hidden");
+        status(data.returning_member?"Email verified. Review or update your saved details.":"Email verified. Complete your member profile.");
+      }));
+      el("profile-change-email").addEventListener("click",()=>run(el("profile-change-email"),reset));
+      el("profile-details-form").addEventListener("submit",event=>{
+        event.preventDefault();
+        run(el("profile-save"),async()=>{
+          if(!verifiedEmail)throw Error("Verify your email before saving.");
+          const form=el("profile-details-form");if(!form.reportValidity())return;
+          const profile={email:verifiedEmail};
+          for(const [key,id] of Object.entries(fieldMap))profile[key]=el(id).value.trim();
+          profile.mailing_state=profile.mailing_state.toUpperCase();
+          const {data,error}=await getClient().rpc("save_verified_member_profile",{p_profile:profile});
+          if(error)throw error;
+          if(data?.saved!==true||data.email!==verifiedEmail)throw Error("Profile save could not be confirmed.");
+          status("Member profile saved. You can return to update these details after verifying your email.");
+        });
+      });
+    }
+
     function setupMemberVerification(){
       const el=id=>document.getElementById(id);
       el("admin-preview-open").addEventListener("click",async()=>{
@@ -9010,6 +9110,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("oot-setaside-history-dialog")?.querySelector("[data-setaside-history-close]")?.addEventListener("click",()=>document.getElementById("oot-setaside-history-dialog").close());
       document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
       setupMemberVerification();
+      setupStandaloneMemberProfile();
       document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
       bindStickerUpload("eb");
       document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
