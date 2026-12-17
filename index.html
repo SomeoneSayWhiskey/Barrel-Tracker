@@ -3690,13 +3690,13 @@ function setupContextHowto(){
         if(editingBarrel)return;
         if(new URLSearchParams(new FormData(f)).toString()!==initial){showToast("Save Pick Information and reopen EDIT ALL before advancing.","warning");return;}
         const advance=document.createElement("dialog");advance.className=dialog.className;document.body.append(advance);
-        advance.innerHTML=`<form class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Advance to UPCOMING</h2><label class="block"><input type="checkbox" name="bottled" required> Barrel has been bottled</label><label class="block"><input type="checkbox" name="po" required> Purchase order has been issued</label><label class="block"><input type="checkbox" name="confirmed" required> Product, host and coordinator assignments confirmed</label><fieldset><legend>Will there be a Tater Sticker for this Release?</legend><label class="mr-4"><input type="radio" name="sticker" value="yes" required> Yes</label><label><input type="radio" name="sticker" value="no" required> No</label></fieldset><div data-design class="hidden">${select("design","Design Coordinator",profiles.filter(x=>x.is_active),null)}</div><p class="text-xs">The SSW barrel code remains unchanged. This does not open OOT ordering or create inventory.</p><button type="button" data-cancel class="border rounded p-2">Cancel</button><button type="submit" class="bg-amber-600 rounded p-2">Advance to UPCOMING</button></form>`;
+        advance.innerHTML=`<form class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Advance to UPCOMING</h2><label class="block"><input type="checkbox" name="bottled" required> Barrel has been bottled</label><label class="block"><input type="checkbox" name="po" required> Purchase order has been issued</label><label class="block"><input type="checkbox" name="confirmed" required> Product, host and coordinator assignments confirmed</label><fieldset><legend>Will there be a Tater Sticker for this Release?</legend><label class="mr-4"><input type="radio" name="sticker" value="yes" required> Yes</label><label><input type="radio" name="sticker" value="no" required> No</label></fieldset><div data-design class="hidden">${select("design","Design Coordinator",profiles.filter(x=>x.is_active),null)}</div><label class="block text-xs font-semibold text-amber-300">Confirmed total distributor yield (bottles) *<input type="number" name="confirmed_yield" required min="1" step="1" value="" placeholder="Actual bottles produced, not the estimate" class="mt-1 w-full bg-oak-950 border border-amber-500/50 rounded p-2 text-stone-100"></label><label class="block text-xs">Distributor yield confirmation notes (optional)<textarea name="yield_notes" maxlength="1000" rows="2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded p-2" placeholder="Distributor confirmation reference / notes"></textarea></label><p class="text-xs text-stone-400">The confirmed yield is recorded at the distributor at the same time this barrel advances to UPCOMING. No retailer receives bottles automatically. Record actual host deliveries separately. The barrel code remains unchanged and OOT ordering stays closed.</p><button type="button" data-cancel class="border rounded p-2">Cancel</button><button type="submit" class="bg-amber-600 rounded p-2">Advance to UPCOMING</button></form>`;
         const af=advance.querySelector("form"), design=af.elements.design;
         const toggleDesign=()=>{const yes=af.elements.sticker.value==="yes";advance.querySelector("[data-design]").classList.toggle("hidden",!yes);design.disabled=!yes;design.required=yes;if(!yes)design.value="";};
         for(const radio of af.querySelectorAll('input[name="sticker"]'))radio.addEventListener("change",toggleDesign);toggleDesign();
         advance.onclose=()=>advance.remove();
         advance.querySelector("[data-cancel]").onclick=()=>advance.close();
-        af.onsubmit=async e=>{e.preventDefault();if(editingBarrel)return;editingBarrel=true;const btn=af.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const {error}=await supabaseClient.rpc("advance_picked_barrel",{p_id:b.id,p_bottled:af.elements.bottled.checked,p_po_issued:af.elements.po.checked,p_details_confirmed:af.elements.confirmed.checked,p_has_sticker:af.elements.sticker.value==="yes",p_design_id:design.value||null});if(error)throw error;saved=true;advance.close();dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Barrel advanced to UPCOMING","success");}catch(err){showToast(saved?"Advanced; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
+        af.onsubmit=async e=>{e.preventDefault();if(editingBarrel)return;editingBarrel=true;const btn=af.querySelector('[type="submit"]');btn.disabled=true;let saved=false;try{const yieldQty=Number(af.elements.confirmed_yield.value);if(!Number.isSafeInteger(yieldQty)||yieldQty<1)throw new Error("Enter a valid positive confirmed distributor yield.");const {error}=await supabaseClient.rpc("advance_picked_barrel_with_yield",{p_id:b.id,p_bottled:af.elements.bottled.checked,p_po_issued:af.elements.po.checked,p_details_confirmed:af.elements.confirmed.checked,p_has_sticker:af.elements.sticker.value==="yes",p_design_id:design.value||null,p_confirmed_yield:yieldQty,p_yield_notes:af.elements.yield_notes.value.trim()||"PICKED to UPCOMING distributor yield confirmation"});if(error)throw error;saved=true;advance.close();dialog.close();await syncAllFromSupabase({preserveView:true});showToast("Barrel advanced to UPCOMING; distributor yield confirmed.","success");}catch(err){showToast(saved?"Advanced; refresh to view changes.":err.message,"warning");}finally{editingBarrel=false;btn.disabled=false;}};
         advance.showModal();
       };
       dialog.showModal();
@@ -3920,7 +3920,7 @@ function setupContextHowto(){
         const actions=document.createElement("div");
         actions.className="space-y-3 border-t border-amber-500/30 pt-4 mt-5";
         actions.innerHTML=`
-          <button type="button" data-inventory class="w-full rounded-lg border border-oak-700 text-stone-300 p-2">Advanced Release Controls</button>
+          
           ${b.code==="2027-4R-001"&&Number(fresh.distributor_bottles_initial)===0? `<div class="border border-amber-600/60 bg-oak-950 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-amber-300 text-sm">TEST-0096 — Legacy Inventory Reconciliation</h3>
             <p class="text-xs text-stone-300">This sandbox test barrel contains an unbacked 150-bottle G&amp;G allocation. Before recording actual simulated distributor yield, clear that legacy allocation using the protected admin-only transaction. This does NOT record distributor inventory or receipts.</p>
@@ -3930,7 +3930,7 @@ function setupContextHowto(){
           </div>`:""}
           <div class="border border-oak-700 bg-oak-950 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-sm text-amber-300">Inventory Receiving</h3>
-            <p class="text-xs text-stone-400">Confirm the barrel yield in Admin Barrel Management first. Record only bottles physically received at the primary host here; distribute to other stores in the Retailer Portal.</p>
+            <p class="text-xs text-stone-400">Distributor yield is confirmed during PICKED → UPCOMING. For older UPCOMING barrels with no confirmed yield, use Admin Barrel Management. Record only bottles physically delivered to the host here; distribute to other stores in the Retailer Portal.</p>
             <p class="text-xs">Host: <strong>${escapeHTML(hosts.find(h=>h.id===fresh.primary_retailer_id)?.name||"Unassigned")}</strong> · Remaining at distributor: <strong>${Number(fresh.distributor_bottles_remaining)||0} bottles</strong></p>
             <button type="button" data-host-receipt ${Number(fresh.distributor_bottles_remaining)>0?"":"disabled"}
               class="w-full rounded-lg border border-amber-500 text-amber-300 font-semibold p-2 disabled:opacity-40">Record Host Receipt</button>
@@ -3970,11 +3970,6 @@ function setupContextHowto(){
           if(editingBarrel)return;
           if(unsaved()&&!confirm("Discard unsaved changes to this record?"))return;
           dialog.close();
-        };
-        actions.querySelector("[data-inventory]").onclick=()=>{
-          if(editingBarrel)return;
-          if(unsaved()){showToast("Save or revert record changes before opening advanced controls.","warning");return;}
-          dialog.close();openEditBarrelModal(b.id,true);
         };
         actions.querySelector("[data-host-receipt]").onclick=()=>{
           if(editingBarrel)return;
