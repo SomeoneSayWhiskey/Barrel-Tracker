@@ -183,6 +183,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
               <span>Admin Profiles</span>
             </button>
+            <button id="tab-marketing" type="button" data-action="switch-view" data-view="marketing" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="megaphone" class="w-3.5 h-3.5"></i><span>Marketing Portal</span></button>
             <button id="tab-reports" type="button" data-action="switch-view" data-view="reports" class="admin-only hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="chart-column" class="w-3.5 h-3.5"></i><span>Reports</span></button>
             <button id="tab-howto" type="button" data-action="switch-view" data-view="howto" class="hidden nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 text-stone-300 hover:text-white cursor-pointer"><i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>SSW How-To</span></button>
           </nav>
@@ -746,8 +747,44 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     <!-- ===================================================================== -->
     <!-- VIEW 4: OOT OPS PORTAL (PAYMENT VERIFICATION, MANIFEST & DELETE)      -->
     <!-- ===================================================================== -->
-    <section id="view-reports" class="hidden space-y-6">
+    <section id="view-marketing" class="hidden space-y-6">
+  <h1 class="font-display font-bold text-xl text-amber-400">SSW Marketing Portal</h1>
+  <div class="glass-card rounded-2xl p-5 space-y-4">
+    <h2 class="font-display text-lg font-semibold text-amber-300">OOT Release Announcements</h2>
+    <p class="text-xs text-stone-400">Automatic announcements trigger when the SSW OOT request form actually opens, not when the barrel turns ACTIVE. Eligible, opted-in members only; each release opening and recipient is deduplicated.</p>
+    <p id="marketing-mode-status" class="text-sm text-amber-200" role="status">Loading announcement settings…</p>
+    <div class="flex flex-wrap gap-3 items-end">
+      <label class="text-sm text-stone-300">Announcement mode
+        <select id="marketing-mode-select" class="block mt-1 bg-oak-950 border border-oak-700 rounded-xl px-3 py-2">
+          <option value="automatic">Automatic (form opening)</option><option value="manual">Manual</option><option value="paused">Paused</option>
+        </select>
+      </label>
+      <button type="button" id="marketing-save-mode" class="rounded-xl bg-amber-500 text-oak-950 px-4 py-2 font-semibold">Save Mode</button>
+      <button type="button" id="marketing-refresh" class="rounded-xl border border-amber-500 text-amber-300 px-4 py-2">Refresh</button>
+    </div>
+    <div class="border-t border-oak-700 pt-4 space-y-2">
+      <h3 class="font-semibold text-amber-300">Current OOT opening — manual announcement</h3>
+      <p class="text-xs text-stone-400">Choose an open ACTIVE barrel. Manual dispatch is also protected against duplicates if automatic delivery has already been queued.</p>
+      <select id="marketing-barrel-select" class="w-full max-w-xl bg-oak-950 border border-oak-700 rounded-xl px-3 py-2"><option value="">Loading open barrels…</option></select>
+      <div class="flex gap-2 flex-wrap">
+        <button type="button" id="marketing-preview" class="rounded-xl border border-amber-500 text-amber-300 px-4 py-2">Preview Release</button>
+        <button type="button" id="marketing-manual-send" class="rounded-xl bg-amber-500 text-oak-950 px-4 py-2 font-semibold">Queue Announcement</button>
+      </div>
+      <div id="marketing-preview-content" class="text-sm text-stone-300" aria-live="polite"></div>
+    </div>
+    <p id="marketing-action-result" class="text-sm text-amber-200" role="status"></p>
+  </div>
+</section>
+<section id="view-reports" class="hidden space-y-6">
       <h1 class="font-display font-bold text-xl text-amber-400">Reports</h1>
+<div class="glass-card rounded-2xl p-5 space-y-3" id="marketing-reports-history">
+  <div class="flex justify-between items-center gap-2 flex-wrap">
+    <h2 class="font-display font-bold text-lg text-amber-400">Marketing Announcement History</h2>
+    <button type="button" id="marketing-reports-refresh" class="rounded-xl border border-amber-500 text-amber-300 px-3 py-2 text-xs">Refresh History</button>
+  </div>
+  <p class="text-xs text-stone-400">Release, opening, dispatch mode, recipients, accepted sends, suppressed members, provider failures and uncertain outcomes. No duplicate email sends for the same opening.</p>
+  <div id="marketing-history-list" class="overflow-x-auto text-sm" aria-live="polite">Loading history…</div>
+</div>
       <div class="glass-card rounded-xl p-4 space-y-2">
         <h2 class="text-sm font-semibold text-stone-200">OOT Member History</h2>
         <p class="text-xs text-stone-400">Review cross-drop member purchases, historical totals and existing CSV exports.</p>
@@ -1973,7 +2010,7 @@ function setupContextHowto(){
         clearHowto();
         void refreshHowto(false);
       }
-      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview" || view === "reports") && userRole !== "admin") {
+      if ((view === "admin" || view === "barrels" || view === "oot" || view === "history" || view === "profiles" || view === "store-overview" || view === "reports" || view === "marketing") && userRole !== "admin") {
         openSupabaseAuthModal();
         return;
       }
@@ -1988,7 +2025,7 @@ function setupContextHowto(){
       currentView = view;
       document.body.classList.toggle('howto-print-protected',view==='howto');
       updateOOTQueueBadge();
-      ["member", "admin", "barrels", "reports", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
+      ["member", "admin", "barrels", "marketing", "reports", "oot", "history", "profiles", "retailer", "store-overview", "oot-pull", "howto"].forEach(v => {
         const sec = document.getElementById(`view-${v}`);
         if (sec) sec.classList.toggle("hidden", v !== view);
         const tab = document.getElementById(`tab-${v}`);
@@ -2013,6 +2050,9 @@ function setupContextHowto(){
         renderAllBarrelsReport();
       } else if (view === "reports") {
         prepareBottleSalesReport();
+        void refreshMarketingDashboard();
+      } else if (view === "marketing") {
+        void refreshMarketingDashboard();
       } else if (view === "oot") {
         void refreshOOTSandbox023Controls();
         renderOOTPortalTable();
@@ -9151,6 +9191,386 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }catch(e){state.textContent="Test not confirmed: "+(e.message||String(e));}
       finally{sswMarketingTestBusy=false;button.disabled=false;}
     }
+
+
+    // Feature 026B: member-consented OOT announcements, admin operations and Reports history.
+    let marketingBusy=false,marketingOpenBarrels=[];
+    const marketEl=(id)=>document.getElementById(id);
+    function marketEsc(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[ch]));}
+    function marketDate(v){if(!v)return '—';try{return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));}catch{return String(v);}}
+    async function refreshMarketingDashboard(){
+      if(userRole!=='admin'||!supabaseClient||!supabaseSession)return;
+      const feedback=marketEl('marketing-action-result');
+      const {data,error}=await supabaseClient.rpc('ssw_marketing_admin_dashboard');
+      if(error){if(feedback)feedback.textContent='Marketing status unavailable: '+error.message;return;}
+      if(marketEl('marketing-mode-select'))marketEl('marketing-mode-select').value=data.mode||'automatic';
+      if(marketEl('marketing-mode-status'))marketEl('marketing-mode-status').textContent='Mode: '+String(data.mode||'unknown').toUpperCase()+' • Opted-in members: '+(data.subscribers??0)+' • Automatic start: '+marketDate(data.enabled_after);
+      const rows=Array.isArray(data.history)?data.history:[];
+      const history=marketEl('marketing-history-list');
+      if(history)history.innerHTML=rows.length
+        ?'<table class="w-full text-left text-xs"><thead class="text-amber-300"><tr><th class="p-2">Release</th><th class="p-2">Opening (Central)</th><th class="p-2">Mode</th><th class="p-2">State</th><th class="p-2">Recipients</th><th class="p-2">Sent</th><th class="p-2">Suppressed</th><th class="p-2">Failed</th><th class="p-2">Uncertain</th></tr></thead><tbody>'+rows.map(x=>'<tr class="border-t border-oak-700"><td class="p-2">'+marketEsc(x.barrel_code)+' — '+marketEsc(x.barrel_name)+'</td><td class="p-2">'+marketEsc(marketDate(x.opened_at))+'</td><td class="p-2">'+marketEsc(x.mode)+'</td><td class="p-2">'+marketEsc(x.state)+'</td><td class="p-2">'+Number(x.recipients||0)+'</td><td class="p-2">'+Number(x.sent||0)+'</td><td class="p-2">'+Number(x.suppressed||0)+'</td><td class="p-2">'+Number(x.failed||0)+'</td><td class="p-2">'+Number(x.uncertain||0)+'</td></tr>').join('')+'</tbody></table>'
+        :'<p class="text-stone-400">No marketing announcements have been dispatched yet. Existing releases are not backfilled automatically.</p>';
+      const {data:barrels,error:barrelErr}=await supabaseClient.from('barrels')
+        .select('id,code,name,status,oot_window_open,oot_window_close,distillery,product_name,retail_cost,proof')
+        .eq('status','active').order('code');
+      if(barrelErr){if(feedback)feedback.textContent='Open barrel list unavailable: '+barrelErr.message;return;}
+      const now=Date.now();
+      marketingOpenBarrels=(barrels||[]).filter(b=>Date.parse(b.oot_window_open)<=now&&Date.parse(b.oot_window_close)>now);
+      const sel=marketEl('marketing-barrel-select');
+      if(sel){
+        const selected=sel.value;
+        sel.innerHTML='<option value="">Select an open OOT release</option>'+marketingOpenBarrels.map(b=>'<option value="'+marketEsc(b.id)+'">'+marketEsc(b.code)+' — '+marketEsc(b.name)+'</option>').join('');
+        if(marketingOpenBarrels.some(b=>b.id===selected))sel.value=selected;
+      }
+    }
+    document.addEventListener('click',async(event)=>{
+      const button=event.target.closest('#marketing-save-mode,#marketing-refresh,#marketing-preview,#marketing-manual-send,#marketing-reports-refresh');
+      if(!button||userRole!=='admin'||marketingBusy||!supabaseSession)return;
+      const id=button.id, feedback=marketEl('marketing-action-result');
+      if(id==='marketing-refresh'||id==='marketing-reports-refresh'){await refreshMarketingDashboard();return;}
+      if(id==='marketing-preview'){
+        const b=marketingOpenBarrels.find(x=>x.id===marketEl('marketing-barrel-select')?.value);
+        marketEl('marketing-preview-content').textContent=b
+          ? 'Someone Say Whiskey is Proud to Announce: '+b.name+' • Producer: '+b.distillery+' • Product: '+b.product_name+' • Proof: '+b.proof+' • Price: 
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        switch (action) {
+          case "send-ssw-marketing-test":
+            void sendSswMarketingTest();
+            break;
+          case "retailer-redistribute-barrel":
+            void openRetailerTransferDialog(btn.dataset.barrelId);
+            break;
+          case "admin-barrel-inventory-corrections":
+            void openAdminReceiptCorrections();
+            break;
+          case "admin-host-receipt-edit":
+            openRetailerDistributorReceipt(document.getElementById("eb-id")?.value,true);
+            break;
+          case "admin-host-receipt-current":
+            openRetailerDistributorReceipt(getActiveBarrel()?.id,true);
+            break;
+          case "admin-confirm-barrel-yield":
+            openAdminBarrelYield();
+            break;
+          case "retailer-distributor-receipt":
+            openRetailerDistributorReceipt(btn.dataset.barrelId);
+            break;
+          case "howto-refresh":
+            if (currentView === "howto") void refreshHowto(true);
+            break;
+          case "switch-view":
+            switchView(btn.dataset.view);
+            break;
+          case "open-auth-modal":
+            openSupabaseAuthModal();
+            break;
+          case "close-auth-modal":
+            closeSupabaseAuthModal();
+            break;
+          case "sync-live-db":
+            syncAllFromSupabase();
+            break;
+          case "sign-out":
+            handleSupabaseSignOut();
+            break;
+          case "open-new-barrel-modal":
+            openNewBarrelModal();
+            break;
+          case "close-new-barrel-modal":
+            closeNewBarrelModal();
+            break;
+          case "save-active-barrel":
+            saveActiveBarrelToSupabase();
+            break;
+          case "add-picker-row":
+            addPickerRow();
+            break;
+          case "remove-picker-row":
+            removePickerRow(Number(btn.dataset.idx));
+            break;
+          case "add-prior-pick":
+            addPriorPickItem();
+            break;
+          case "export-barrels-csv":
+            exportAllBarrelsCSV();
+            break;
+          case "filter-barrels":
+            setAllBarrelsStatusFilter(btn.dataset.filter);
+            break;
+          case "barrel-more-info":
+            openReleaseInfo(btn.dataset.barrelId); break;
+          case "edit-release-notes":
+            openReleaseInfo(btn.dataset.barrelId,true); break;
+          case "open-edit-barrel-modal":
+            e.preventDefault();
+            if (btn.dataset.opening === "true") break;
+            btn.dataset.opening = "true";
+            btn.setAttribute("aria-busy", "true");
+            Promise.resolve().then(() => openEditBarrelModal(btn.dataset.barrelId))
+              .catch(err => { console.error("Edit All click error:",err); showToast("Edit All could not open: " + (err?.message || String(err)), "warning"); })
+              .finally(() => { delete btn.dataset.opening; btn.removeAttribute("aria-busy"); });
+            break;
+          case "close-edit-barrel-modal":
+            closeEditBarrelModal();
+            break;
+          case "sandbox-order-open": void sandboxOrderAction("open"); break;
+          case "sandbox-order-review": void sandboxOrderAction("review"); break;
+          case "sandbox-order-submit": void sandboxOrderAction("submit"); break;
+          case "oot-sandbox-023-preflight":
+            void performOOTSandbox023Action("preflight", btn);
+            break;
+          case "oot-sandbox-023-provision":
+            void performOOTSandbox023Action("provision", btn);
+            break;
+          case "preview-fulfillment-manifest-021":
+            void previewFulfillmentManifest021(btn);
+            break;
+          case "toggle-oot-shipment":
+            toggleOOTShipmentStatus(btn.dataset.orderId, btn);
+            break;
+          case "toggle-oot-paid":
+            toggleOOTPaidStatus(btn.dataset.orderId);
+            break;
+          case "oot-reservation-details":
+            showOOTReservationDetails(btn.dataset.orderId);
+            break;
+          case "cancel-unpaid-oot":
+            cancelUnpaidOOTRequest(btn.dataset.orderId);
+            break;
+          case "arm-oot-delete":
+            armOOTDelete(btn.dataset.orderId);
+            break;
+          case "execute-delete-oot":
+            executeDeleteOOTRequest(btn.dataset.orderId);
+            break;
+          case "cancel-oot-delete":
+            cancelOOTDelete();
+            break;
+          case "export-oot-history":
+            exportOOTMemberHistoryCSV();
+            break;
+          case "save-admin-profile":
+            saveActiveAdminProfile();
+            break;
+        }
+      });
+
+      document.addEventListener("change", (e) => {
+        const el = e.target;
+        if (el.name === "mem-referral-source") {
+          memberEdit();
+          syncMemberReferralSource();
+        } else if (el.classList.contains("mem-prior-checkbox")) {
+          const card = el.closest("[data-prior-pick-card]");
+          const quantityWrap = card?.querySelector(".mem-prior-quantity-wrap");
+          const quantityInput = card?.querySelector(".mem-prior-quantity");
+          if (quantityWrap) quantityWrap.classList.toggle("hidden", !el.checked);
+          if (quantityInput) {
+            quantityInput.disabled = !el.checked;
+            if (!el.checked) quantityInput.value = "1";
+          }
+          updateMemberFormEstimate();
+        } else if (el.id === "mem-fulfillment" || el.classList.contains("mem-prior-quantity")) {
+          if(el.id==="mem-fulfillment")syncMemberMuleNotesRequirement();
+          updateMemberFormEstimate();
+        } else if(el.id==="sandbox-order-referral" || el.closest?.("#sandbox-order-releases")){
+          sandboxOrderQuote=null;
+          soEl("confirm").checked=false;
+          soEl("summary").replaceChildren();
+          document.querySelector('[data-action="sandbox-order-submit"]').disabled=true;
+          void refreshSandboxPaymentOptions();
+        } else if(el.id==="sandbox-order-method"){
+          syncSandboxMuleNotesRequirement();sandboxOrderQuote=null;soEl("summary")?.replaceChildren();
+        } else if (el.id === "barrel-selector") {
+          handleBarrelChange(el.value);
+        } else if (el.id === "inp-primary-retailer") {
+          handlePrimaryRetailerChange(el.value);
+        } else if (el.dataset.barrelField) {
+          updateBarrelField(el.dataset.barrelField, el.value);
+        } else if (el.dataset.action === "update-coordinator") {
+          updateCoordinator(el.dataset.roleKey, el.dataset.roleTitle, el.value);
+        } else if (el.dataset.action === "update-prior-pick-stock") {
+          updatePriorPickStock(el.dataset.ppId, el.dataset.store, Number(el.value));
+        } else if (el.id === "hist-date-from" || el.id === "hist-date-to" || el.id === "hist-paid-filter") {
+          renderOOTMemberHistoryReport();
+        } else if (el.id === "admin-retailer-select") {
+          handleAdminStoreSwitch(el.value);
+        }
+      });
+
+      document.addEventListener("input", (e) => {
+        const el = e.target;
+        if (el.id==="mem-handoff-notes"){syncMemberMuleNotesRequirement();}
+        else if(el.id==="sandbox-order-handoff-notes"){syncSandboxMuleNotesRequirement();}
+        else if (el.classList.contains("mem-release-qty") || el.classList.contains("mem-prior-quantity")) {
+          updateMemberFormEstimate();
+        } else if (el.dataset.barrelNumField) {
+          updateBarrelField(el.dataset.barrelNumField, Number(el.value));
+        } else if (el.dataset.action === "update-team-req") {
+          updateTeamReq(el.dataset.teamType, Number(el.dataset.idx), Number(el.value));
+        } else if (el.dataset.action === "update-picker-name") {
+          updatePickerName(Number(el.dataset.idx), el.value);
+        } else if (el.dataset.holdbackKey) {
+          updateHoldback(el.dataset.holdbackKey, Number(el.value));
+        } else if (el.id === "all-barrels-search") {
+          renderAllBarrelsReport();
+        } else if (el.id === "hist-search-input") {
+          renderOOTMemberHistoryReport();
+        }
+      });
+
+      document.getElementById('view-oot')?.addEventListener('click',handleOOTCutoffAction);
+      document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
+      document.getElementById("feature027a-named-print")?.addEventListener("click",printFeature027aNamedSheet);
+      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);      document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
+      document.getElementById("oot-print-brtc")?.addEventListener("click",()=>printOOTPullSheet("brtc"));
+      document.getElementById("oot-print-sc")?.addEventListener("click",()=>printOOTPullSheet("sc"));
+      document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
+      document.getElementById("oot-pickup-list")?.addEventListener("click", handleOOTPickupAction);
+      document.getElementById("oot-pickup-correction-list")?.addEventListener("click", handleOOTPickupCorrection);
+      document.getElementById("oot-pickup-history-dialog")?.querySelector("[data-pickup-history-close]")?.addEventListener("click",()=>document.getElementById("oot-pickup-history-dialog").close());
+      document.getElementById("oot-setaside-history-dialog")?.querySelector("[data-setaside-history-close]")?.addEventListener("click",()=>document.getElementById("oot-setaside-history-dialog").close());
+      document.getElementById("oot-member-form")?.addEventListener("submit", handleMemberFormSubmit);
+      setupMemberVerification();
+      setupStandaloneMemberProfile();
+      document.getElementById("sb-auth-form")?.addEventListener("submit", handleSupabaseSignIn);
+      bindStickerUpload("eb");
+      document.getElementById("new-barrel-form")?.addEventListener("submit", handleCreateNewBarrel);
+      document.getElementById("edit-barrel-form")?.addEventListener("submit", handleSaveEditedBarrel);
+    }
+
+    // -------------------------------------------------------------------------
+    // Dedicated, non-persistent client for email invitation/recovery links.
+    async function handlePasswordEmailLink() {
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      const type = hash.get("type") || query.get("type");
+      if (!(["invite", "recovery"].includes(type) || hash.has("access_token") || hash.has("error") || query.has("error") || query.has("token_hash"))) return false;
+      const modal = document.getElementById("password-link-modal");
+      const status = document.getElementById("password-link-status");
+      const form = document.getElementById("password-link-form");
+      modal.hidden = false;
+      history.replaceState(null, "", location.pathname);
+      let client;
+      let busy = false;
+      document.getElementById("password-link-exit").onclick = async () => {
+        if (busy) return;
+        if (client) await client.auth.signOut({scope:"local"});
+        modal.hidden = true;
+        initSupabaseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        await syncAllFromSupabase();
+        openSupabaseAuthModal();
+      };
+      try {
+        if (hash.has("error") || query.has("error") || !["invite", "recovery"].includes(type)) throw Error("Invalid or expired link. Request a new email.");
+        client = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_password_link"}});
+        const result = query.has("token_hash")
+          ? await client.auth.verifyOtp({token_hash:query.get("token_hash"),type})
+          : await client.auth.setSession({access_token:hash.get("access_token") || "",refresh_token:hash.get("refresh_token") || ""});
+        if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
+        const verified = await client.auth.getUser();
+        if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
+        status.textContent = "Account: " + verified.data.user.email;
+        form.hidden = false;
+        const newField = document.getElementById("password-new");
+        const confirmField = document.getElementById("password-confirm");
+        const mismatch = document.getElementById("password-match-error");
+        const showPasswordError = message => {
+          mismatch.textContent = message;
+          mismatch.hidden = !message;
+          confirmField.setAttribute("aria-invalid", message ? "true" : "false");
+        };
+        showPasswordError("");
+        // Show a visible inline mismatch message instead of relying only on
+        // generic status text or the browser's native validity popup.
+        confirmField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
+        newField.oninput = () => showPasswordError(confirmField.value && newField.value !== confirmField.value ? "Passwords do not match." : "");
+        form.onsubmit = async e => {
+          e.preventDefault();
+          if (busy) return;
+          const password = newField.value;
+          if (password.length < 12) { showPasswordError("Password must contain at least 12 characters."); return; }
+          if (password !== confirmField.value) { showPasswordError("Passwords do not match."); return; }
+          showPasswordError("");
+          busy = true;
+          form.querySelector("button").disabled = true;
+          try {
+            const {error} = await client.auth.updateUser({password});
+            if (error) throw error;
+            form.reset(); form.hidden = true;
+            await client.auth.signOut({scope:"local"});
+            status.textContent = "Password saved. Return to sign in using your new password.";
+          } catch (error) { status.textContent = error.message || "Password could not be saved."; }
+          finally { busy = false; form.querySelector("button").disabled = false; }
+        };
+      } catch (error) { status.textContent = error.message || "Unable to validate link."; }
+      return true;
+    }
+
+    // BOOTSTRAP ON LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener("DOMContentLoaded", async () => {
+      setupDelegatedEventListeners();
+      setupContextHowto();
+      setupPasswordResetRequest();
+      setupAppearance();
+      document.getElementById("retailer-account-open").addEventListener("click",openRetailerAccountManagement);
+      document.getElementById("retailer-manage-open").addEventListener("click",openRetailerDirectory);
+      document.getElementById("store-overview-refresh").addEventListener("click",async()=>{try{await syncAllFromSupabase({preserveView:true});}catch(err){showToast(err.message||String(err),"warning");}});
+      document.getElementById("distributor-open").addEventListener("click",openDistributorDirectory);
+      document.getElementById("distillery-open").addEventListener("click", openDistilleryDirectory);
+      applyRoleVisibility();
+      renderMemberActiveBarrelBanner();
+      renderMemberPriorPicks();
+      updateMemberFormEstimate();
+      safeRefreshIcons();
+
+      if (await handlePasswordEmailLink()) return;
+      const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
+      const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
+      if (savedUrl && savedKey) {
+        initSupabaseClient(savedUrl, savedKey);
+        await syncAllFromSupabase();
+      }
+    });
+  </script>
+  <dialog id="oot-pickup-history-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80" aria-label="Paid-only bottle pickup history"><div class="flex justify-between items-center gap-3 mb-3"><h2 class="font-display font-bold text-sky-400">Paid Pickup History</h2><button type="button" data-pickup-history-close class="border border-oak-700 rounded px-3 py-2 text-xs">Close</button></div><div data-pickup-history-content class="space-y-1"></div></dialog>
+  <dialog id="oot-setaside-history-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80" aria-label="Physical set-aside acknowledgment history"><div class="flex justify-between items-center gap-3 mb-3"><h2 class="font-display font-bold text-amber-400">Set-Aside Change History</h2><button type="button" data-setaside-history-close class="border border-oak-700 rounded px-3 py-2 text-xs">Close</button></div><div data-setaside-history-content class="space-y-1"></div></dialog>
+  <dialog id="retailer-accounts-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80" aria-label="Retailer Account Management"></dialog>
+  <dialog id="retailer-management-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto backdrop:bg-black/80"></dialog>
+  <dialog id="release-info-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[90vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80"><div class="flex justify-between gap-3 mb-4"><h2 id="release-info-title" class="text-amber-400 font-bold"></h2><form method="dialog"><button class="text-stone-300">Close</button></form></div><div id="release-info-body" class="space-y-3"></div></dialog>
+
+</body>
+</html>+Number(b.retail_cost||0).toFixed(2)+' + tax • OOT closes '+marketDate(b.oot_window_close)+'. Full branded email uses the approved template, conditional sticker, all active Admins and unsubscribe links.'
+          :'Select an open OOT release to preview.';
+        return;
+      }
+      marketingBusy=true;button.disabled=true;
+      try{
+        let res;
+        if(id==='marketing-save-mode'){
+          const mode=marketEl('marketing-mode-select').value;
+          if(!confirm('Set SSW marketing announcement mode to '+mode.toUpperCase()+'?'))return;
+          res=await supabaseClient.rpc('ssw_marketing_set_mode',{p_mode:mode});
+          if(res.error)throw res.error;
+          feedback.textContent='Announcement mode saved: '+mode;
+        }else if(id==='marketing-manual-send'){
+          const barrel=marketingOpenBarrels.find(x=>x.id===marketEl('marketing-barrel-select')?.value);
+          if(!barrel){feedback.textContent='Select an open OOT release first.';return;}
+          if(!confirm('Queue one deduplicated announcement for '+barrel.code+'? Only currently opted-in members are eligible.'))return;
+          res=await supabaseClient.rpc('ssw_marketing_manual_queue',{p_barrel_id:barrel.id});
+          if(res.error)throw res.error;
+          feedback.textContent=res.data?.queued?'Announcement queued for eligible subscribers.':'This opening already has an announcement record; no duplicate was queued.';
+        }
+        await refreshMarketingDashboard();
+      }catch(e){if(feedback)feedback.textContent='Marketing operation failed: '+(e.message||String(e));}
+      finally{marketingBusy=false;button.disabled=false;}
+    });
 
     function setupDelegatedEventListeners() {
       document.addEventListener("click", (e) => {
