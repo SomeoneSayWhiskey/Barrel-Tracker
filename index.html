@@ -1682,7 +1682,7 @@ async function howtoOpen(selected){
 }
 async function refreshHowtoPreservingFilters(){const query=howtoQuery,category=howtoCategory;const pending=refreshHowto(true),valid=howtoGuard(howtoEpoch);await pending;if(valid()&&!ht("search-panel").classList.contains("hidden")){howtoQuery=query;howtoCategory=howtoRows.some(a=>a.label===category)?category:"";howtoShowResults()}}
 
-const contextHowtoMap=Object.freeze({admin:true,barrels:true,oot:true,history:true,profiles:true,"store-overview":true,"oot-pull":true,retailer:true,reports:true});
+const contextHowtoMap=Object.freeze({admin:true,barrels:true,marketing:true,oot:true,history:true,profiles:true,"store-overview":true,"oot-pull":true,retailer:true,reports:true});
 let contextHowtoEpoch=0,contextHowtoAbort=null,contextHowtoTrigger=null;
 const ch=id=>document.getElementById("context-howto-"+id);
 function contextHowtoEligible(view=currentView){return howtoEligible()&&Object.hasOwn(contextHowtoMap,view)&& (userRole==="admin"||["retailer","oot-pull"].includes(view))}
