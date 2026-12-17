@@ -959,7 +959,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="rounded-xl border border-sky-700/50 bg-oak-950/70 p-4 space-y-3 print:hidden" id="oot-pickup-panel">
           <div class="flex flex-wrap justify-between items-center gap-3"><div>
             <h3 class="font-display font-bold text-sky-400 text-base">Paid-Only Shipping Coordinator Pickups</h3>
-            <p class="text-xs text-stone-400 mt-1">Only verified PAID OOT bottles awaiting SC collection are eligible. Confirm ALL currently due paid bottles at each physical retailer when collected. Each retailer can be collected on a different day. Pickups never deduct inventory again.</p>
+            <p class="text-xs text-stone-400 mt-1">Only verified PAID shipping-coordinator collection bottles are eligible: SSW Ship, BRTC Ship, and BRTC Mule/Proxy. SSW Mule/Proxy uses its existing Mule/Proxy handoff instead and does not appear here. Quantities are grouped by retailer, coordinator and bottle; individual order references appear underneath. Confirm ALL bottles for your coordinator when physically collected; inventory is not deducted again.</p>
           </div><span class="text-[11px] text-sky-300 border border-sky-600/40 rounded-lg px-3 py-2">Shipping Coordinator / SSW Admin only</span></div>
           <p id="oot-pickup-status" role="status" aria-live="polite" class="text-xs text-stone-300">Open the pull sheet to load paid-only pickup balances.</p>
           <div id="oot-pickup-list" class="space-y-3"><p class="text-xs text-stone-400">No pickup data loaded.</p></div>
@@ -7518,6 +7518,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootPullRows = [];
     let ootSetAsideRows = [];
     let ootPickupRows = [];
+    let ootSCPickupOrderDetails = [];
     let ootPickupAllocations = [];
     let ootSCCollectionRows = [];
     let ootSCHeldRows = [];
@@ -7558,10 +7559,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
       const initialSessionUid = supabaseSession.user.id;
       try {
-        const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult, namedResult] = await Promise.all([
+        const [pullResult, setAsideResult, pickupResult, pickupDetailResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult, namedResult] = await Promise.all([
           supabaseClient.rpc("oot_pull_sheet_rows_by_referral"),
           supabaseClient.rpc("oot_set_aside_status"),
           userRole === "admin" ? supabaseClient.rpc("oot_pickup_status_by_coordinator") : Promise.resolve({data:[],error:null}),
+          userRole === "admin" ? supabaseClient.rpc("oot_sc_pickup_order_details_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations_by_coordinator") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
@@ -7571,6 +7573,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (pullResult.error) throw pullResult.error;
         if (setAsideResult.error) throw setAsideResult.error;
         if (pickupResult.error) throw pickupResult.error;
+        if (pickupDetailResult.error) throw pickupDetailResult.error;
         if (pickupAllocResult.error) throw pickupAllocResult.error;
         if (collectionResult.error) throw collectionResult.error;
         if (heldResult.error) throw heldResult.error;
@@ -7582,6 +7585,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         feature027aNamedLoaded=true;
         ootSetAsideRows = Array.isArray(setAsideResult.data) ? setAsideResult.data : [];
         ootPickupRows = Array.isArray(pickupResult.data) ? pickupResult.data : [];
+        ootSCPickupOrderDetails = Array.isArray(pickupDetailResult.data) ? pickupDetailResult.data : [];
         ootPickupAllocations = Array.isArray(pickupAllocResult.data) ? pickupAllocResult.data : [];
         ootSCCollectionRows = Array.isArray(collectionResult.data) ? collectionResult.data : [];
         ootSCHeldRows = Array.isArray(heldResult.data) ? heldResult.data : [];
@@ -7710,7 +7714,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const signedInCoordinatorId=Object.values(adminPaymentProfiles).find(p=>p.authUserId===supabaseSession?.user?.id)?.id||null;
       list.innerHTML=list._pickupGroups.length?list._pickupGroups.map((g,i)=>`<div class="rounded-xl border ${g.hasReview?"border-rose-500/60":"border-oak-700"} p-3 space-y-3">
         <div class="flex flex-wrap justify-between gap-2"><div class="font-semibold text-stone-100">${escapeHTML(g.name)} — ${escapeHTML(g.coordinator)}</div><div class="text-xs text-sky-300 font-semibold">${g.outstanding} paid bottle(s) to collect</div></div>
-        ${g.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2"><div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div><div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div></div><button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button></div>`).join("")}
+        ${g.rows.map(({row:r,index})=>`<div class="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-oak-700 pt-2"><div><div class="font-semibold text-stone-200">${escapeHTML(r.bottle_name||"Unnamed bottle")} · ${escapeHTML(r.bottle_code||"")}</div><div class="text-stone-400">Paid ${Number(r.paid_eligible_quantity||0)} · Collected ${Number(r.picked_quantity||0)} · Remaining <strong>${Number(r.outstanding_quantity||0)}</strong></div><div class="text-stone-400 mt-1">Orders: ${ootSCPickupOrderDetails.filter(d=>d.retailer_id===r.retailer_id&&d.coordinator_id===r.coordinator_id&&d.bottle_type===r.bottle_type&&d.bottle_id===r.bottle_id).map(d=>`${escapeHTML(d.order_reference)} (${escapeHTML(d.referral_source)}, ${Number(d.quantity_to_collect)} bottle(s))`).join(", ")||"No active order details"}</div></div><button type="button" data-pickup-history="${index}" class="px-3 py-2 rounded-lg border border-oak-700">History</button></div>`).join("")}
         ${g.hasReview?'<p class="text-xs text-rose-300">Coordinator pickup quantities need reconciliation before collection.</p>':""}
         <button type="button" data-pickup-save="${i}" ${g.hasReview||g.outstanding<=0||!g.coordinator_id||g.coordinator_id!==signedInCoordinatorId?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-bold bg-sky-700 disabled:opacity-40">Confirm ALL ${g.outstanding} paid bottles collected by ${escapeHTML(g.coordinator)} from ${escapeHTML(g.name)}</button>
       </div>`).join(""):'<p class="text-xs text-stone-400">No paid OOT bottles awaiting SC pickup for the selected retailer.</p>';
