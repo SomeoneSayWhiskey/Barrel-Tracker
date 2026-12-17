@@ -437,6 +437,28 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <button id="profile-save" type="submit" class="rounded-xl bg-amber-500 px-5 py-3 text-oak-950 text-xs font-bold">Save member profile</button>
         </form>
         <p id="profile-status" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
+        <!-- Feature 026B-02: Marketing preferences are independent of saving registration information. -->
+        <section id="ssw-preference-panel" aria-labelledby="ssw-preference-heading" class="rounded-xl border border-oak-700 bg-oak-950/60 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="ssw-preference-heading" class="text-sm font-semibold text-amber-300">SSW OOT Announcements</h3>
+            <button id="ssw-manage-preference" type="button" class="text-xs text-amber-400 underline">Manage Preferences / Unsubscribe</button>
+          </div>
+          <p class="text-xs text-stone-300">Optional email alerts when a new Someone Say Whiskey Out-of-Town bottle request form opens. You may register and order without subscribing. This never changes order-related emails.</p>
+          <p id="ssw-preference-state" role="status" aria-live="polite" class="text-xs text-stone-300">Verify your email above to view or change your announcement preference.</p>
+          <div id="ssw-preference-actions" class="hidden space-y-3">
+            <div id="ssw-optin-fields" class="hidden space-y-3">
+              <label class="flex gap-2 text-xs text-stone-200 items-start"><input id="ssw-optin-checkbox" type="checkbox" class="mt-0.5 accent-amber-500"><span>Yes, I want email announcements when new SSW Out-of-Town bottle request forms open. I understand these are optional marketing emails and I can unsubscribe anytime.</span></label>
+              <button id="ssw-request-confirm" type="button" class="rounded-xl border border-amber-500 px-4 py-2 text-amber-300 text-xs font-semibold">Continue to subscription confirmation</button>
+              <div id="ssw-optin-confirmation" class="hidden rounded-lg border border-amber-500/50 p-3 space-y-3">
+                <p class="text-xs text-stone-200">Please confirm again: subscribe this verified email address to SSW OOT release announcements?</p>
+                <label class="flex gap-2 text-xs text-stone-200 items-start"><input id="ssw-confirm-checkbox" type="checkbox" class="mt-0.5 accent-amber-500"><span>Yes, I explicitly confirm my subscription.</span></label>
+                <div class="flex flex-wrap gap-2"><button id="ssw-confirm-subscribe" type="button" class="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-oak-950">Confirm subscription</button><button id="ssw-cancel-subscribe" type="button" class="rounded-lg border border-oak-700 px-4 py-2 text-xs">Cancel</button></div>
+              </div>
+            </div>
+            <button id="ssw-unsubscribe" type="button" class="hidden rounded-xl border border-oak-700 px-4 py-2 text-xs text-stone-200">Unsubscribe from SSW announcements</button>
+          </div>
+          <p id="ssw-preference-message" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
+        </section>
       </section>
     </section>
 
@@ -8700,6 +8722,75 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const fieldMap={fb_full_name:"profile-fb-name",phone:"profile-phone",ship_first_name:"profile-first",ship_last_name:"profile-last",mailing_street:"profile-street",mailing_unit:"profile-unit",mailing_city:"profile-city",mailing_state:"profile-state",mailing_zip:"profile-zip"};
       let client=null,verifiedEmail=null,busy=false;
       const status=t=>{el("profile-status").textContent=t;};
+      const consentVersion="SSW-OOT-ANNOUNCEMENTS-v1";
+      let preferenceBusy=false;
+      const preferenceMessage=t=>{el("ssw-preference-message").textContent=t;};
+      const resetPreferenceControls=()=>{
+        el("ssw-preference-actions").classList.add("hidden");
+        el("ssw-optin-fields").classList.add("hidden");
+        el("ssw-optin-confirmation").classList.add("hidden");
+        el("ssw-unsubscribe").classList.add("hidden");
+        el("ssw-optin-checkbox").checked=false;
+        el("ssw-confirm-checkbox").checked=false;
+        el("ssw-preference-state").textContent="Verify your email above to view or change your announcement preference.";
+        preferenceMessage("");
+      };
+      const refreshPreference=async()=>{
+        if(!verifiedEmail){resetPreferenceControls();return;}
+        const {data,error}=await getClient().rpc("get_verified_ssw_marketing_preference");
+        if(error)throw error;
+        if(!data||data.email!==verifiedEmail)throw Error("Subscription identity could not be confirmed.");
+        resetPreferenceControls();
+        el("ssw-preference-actions").classList.remove("hidden");
+        if(data.subscribed===true){
+          el("ssw-preference-state").textContent="Subscribed: this verified email is receiving SSW OOT announcement emails.";
+          el("ssw-unsubscribe").classList.remove("hidden");
+        }else{
+          el("ssw-preference-state").textContent=data.has_preference?"Unsubscribed: you are not receiving SSW OOT announcements.":"Not subscribed: registration does not enroll you in announcements.";
+          el("ssw-optin-fields").classList.remove("hidden");
+        }
+      };
+      const preferenceAction=async(button,task)=>{
+        if(preferenceBusy||busy)return;
+        preferenceBusy=true;button.disabled=true;
+        try{preferenceMessage("");await task();}
+        catch(e){console.error("Marketing preference request failed:",e);preferenceMessage(e.message||"Unable to update your preference.");}
+        finally{preferenceBusy=false;button.disabled=false;}
+      };
+      el("ssw-manage-preference").addEventListener("click",()=>{
+        el("member-profile-registration").scrollIntoView({behavior:"smooth",block:"start"});
+        if(!verifiedEmail){preferenceMessage("Verify your email using the six-digit code above to manage announcements.");el("profile-auth-email").focus();}
+        else{void preferenceAction(el("ssw-manage-preference"),refreshPreference);}
+      });
+      el("ssw-request-confirm").addEventListener("click",()=>{
+        if(!verifiedEmail){preferenceMessage("Verify your email first.");return;}
+        if(!el("ssw-optin-checkbox").checked){preferenceMessage("Please check the optional opt-in box before continuing.");return;}
+        el("ssw-confirm-checkbox").checked=false;
+        el("ssw-optin-confirmation").classList.remove("hidden");
+        preferenceMessage("Confirm your choice a second time to subscribe.");
+      });
+      el("ssw-optin-checkbox").addEventListener("change",()=>{
+        el("ssw-optin-confirmation").classList.add("hidden");el("ssw-confirm-checkbox").checked=false;
+      });
+      el("ssw-cancel-subscribe").addEventListener("click",()=>{
+        el("ssw-optin-confirmation").classList.add("hidden");
+        el("ssw-confirm-checkbox").checked=false;preferenceMessage("Subscription not changed.");
+      });
+      el("ssw-confirm-subscribe").addEventListener("click",()=>preferenceAction(el("ssw-confirm-subscribe"),async()=>{
+        if(!verifiedEmail||!el("ssw-optin-checkbox").checked||!el("ssw-confirm-checkbox").checked)throw Error("Both affirmative confirmations are required.");
+        const {data,error}=await getClient().rpc("opt_in_verified_ssw_marketing",{p_source:"member_registration",p_confirmed:true,p_consent_version:consentVersion});
+        if(error)throw error;
+        if(data?.email!==verifiedEmail||data?.subscribed!==true)throw Error("Subscription confirmation was not verified.");
+        await refreshPreference();preferenceMessage("Subscription saved. You can unsubscribe here at any time.");
+      }));
+      el("ssw-unsubscribe").addEventListener("click",()=>preferenceAction(el("ssw-unsubscribe"),async()=>{
+        if(!verifiedEmail)throw Error("Verify your email first.");
+        if(!window.confirm("Unsubscribe this verified email from SSW OOT release announcements? This does not affect order confirmations or your member profile."))return;
+        const {data,error}=await getClient().rpc("opt_out_verified_ssw_marketing");
+        if(error)throw error;
+        if(data?.email!==verifiedEmail||data?.subscribed!==false)throw Error("Unsubscribe result was not verified.");
+        await refreshPreference();preferenceMessage("You are unsubscribed from SSW OOT announcements. Your profile remains saved.");
+      }));
       const run=async(button,task)=>{
         if(busy)return;
         busy=true;button.disabled=true;
@@ -8716,7 +8807,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         client=null;verifiedEmail=null;el("profile-details-form").reset();
         el("profile-details-form").classList.add("hidden");el("profile-auth-step").classList.remove("hidden");
         el("profile-code-step").classList.add("hidden");el("profile-code").value="";
-        el("profile-auth-email").readOnly=false;status("");
+        el("profile-auth-email").readOnly=false;status("");resetPreferenceControls();
       };
       el("profile-send-code").addEventListener("click",()=>run(el("profile-send-code"),async()=>{
         const email=el("profile-auth-email").value.trim().toLowerCase();
@@ -8737,6 +8828,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         el("profile-verified-email").textContent=verifiedEmail;
         el("profile-auth-step").classList.add("hidden");el("profile-details-form").classList.remove("hidden");
         status(data.returning_member?"Email verified. Review or update your saved details.":"Email verified. Complete your member profile.");
+        try{await refreshPreference();}catch(e){resetPreferenceControls();el("ssw-preference-state").textContent="Announcement preference unavailable. No subscription action will be taken.";preferenceMessage(e.message||"Please retry Manage Preferences later.");}
       }));
       el("profile-change-email").addEventListener("click",()=>run(el("profile-change-email"),reset));
       el("profile-details-form").addEventListener("submit",event=>{
