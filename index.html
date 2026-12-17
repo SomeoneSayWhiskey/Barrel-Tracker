@@ -7515,17 +7515,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if(!supabaseSession||!["admin","retailer"].includes(userRole)){status.textContent="Authorized retailer or administrator login required.";container.replaceChildren();return;}
       const {data,error}=await supabaseClient.rpc("feature027a_named_pull_sheet");
       if(error){status.textContent="Cannot load named allocations: "+(error.message||String(error));container.replaceChildren();return;}
-      feature027aNamedRows=data||[];
+      feature027aNamedRows=(data||[]).filter(row=>Number(row.quantity)>0);
       const requested=document.getElementById("oot-pull-retailer")?.value||"";
-      const rows=feature027aNamedRows.filter(x=>!requested||x.retailer_id===requested);
+      const rows=feature027aNamedRows.filter(x=>Number(x.quantity)>0&&(!requested||x.retailer_id===requested));
       const qty=rows.reduce((n,x)=>n+Number(x.quantity||0),0);
-      status.textContent=`${rows.length} named allocation line(s) · ${qty} bottle(s) · Host-only · Read-only`;
+      status.textContent=`${rows.length} named allocation line(s) · ${qty} bottle(s) · Host-only · Read-only · Zero-bottle names hidden`;
       const columns=["Barrel","Host retailer","Group","Recipient","Bottles"];
-      container.innerHTML='<table class="w-full text-xs border-collapse"><thead><tr>'+columns.map(c=>'<th class="border border-oak-700 p-2 text-left">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.barrel_code+' — '+r.barrel_name,r.retailer_name,r.allocation_group,r.recipient_name,r.quantity].map(v=>'<td class="border border-oak-700 p-2">'+escapeHTML(String(v??""))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+      container.innerHTML=rows.length?'<table class="w-full text-xs border-collapse"><thead><tr>'+columns.map(c=>'<th class="border border-oak-700 p-2 text-left">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.barrel_code+' — '+r.barrel_name,r.retailer_name,r.allocation_group,r.recipient_name,r.quantity].map(v=>'<td class="border border-oak-700 p-2">'+escapeHTML(String(v??""))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="text-sm text-stone-400 p-3">No positive named bottle allocations for this retailer.</p>';
     }
     function printFeature027aNamedSheet(){
       const retailer=document.getElementById("oot-pull-retailer")?.value||"";
-      const rows=feature027aNamedRows.filter(x=>!retailer||x.retailer_id===retailer);
+      const rows=feature027aNamedRows.filter(x=>Number(x.quantity)>0&&(!retailer||x.retailer_id===retailer));
       if(!rows.length){showToast("No named allocations are available for the selected host.","warning");return;}
       const win=window.open("","_blank","width=900,height=740");
       if(!win){showToast("Allow the print window to open.","warning");return;}
