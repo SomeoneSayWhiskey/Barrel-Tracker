@@ -932,10 +932,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </label>
           <div class="text-xs text-stone-400">Read-only report • Updates when orders are reserved or released</div>
         </div>
-        <div class="rounded-xl border border-amber-500/40 p-4 space-y-3" id="feature027a-named-panel">
-          <div class="flex flex-wrap gap-3 items-center justify-between"><div><h3 class="font-display text-amber-300 font-bold">Named Set-Aside Pull Sheet</h3><p class="text-xs text-stone-400">Fixed host-store allocations for Club Admins, Pick Team, and sticker Artist. Separate from OOT and Shipping Coordinator pulls.</p></div><button type="button" id="feature027a-named-print" class="px-3 py-2 bg-amber-600 text-oak-950 rounded text-xs font-bold">Print Named Pull Sheet</button></div>
-          <div id="feature027a-named-status" role="status" class="text-xs text-stone-300">Refresh to load the authorized named allocations.</div><div id="feature027a-named-table" class="overflow-x-auto"></div>
-        </div>
         <div id="oot-pull-status" role="status" aria-live="polite" class="text-xs text-stone-400">Open this page to load the latest reservations.</div>
         <div class="rounded-xl border border-amber-600/40 bg-oak-950/70 p-4 space-y-3" id="oot-setaside-panel">
           <div class="flex flex-wrap justify-between items-center gap-3">
@@ -7507,44 +7503,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     let ootPullLoadToken = 0;
     const ootSetAsideKey = (retailerId, bottleType, bottleId) => `${retailerId}::${bottleType}::${bottleId}`;
     const ootSetAsideStateLabel = state => ({confirmed:"Confirmed",partial:"Partially confirmed",needs_review:"Review changed quantity",not_confirmed:"Not confirmed"}[state] || "Not confirmed");
+    // Feature 027A rev04: the retailer receives ONE combined physical pull sheet.
+    // The server remains the authority for named allocation access and scoping.
     let feature027aNamedRows=[];
-    async function loadFeature027aNamedSheet(){
-      const status=document.getElementById("feature027a-named-status"),container=document.getElementById("feature027a-named-table");
-      if(!status||!container)return;
-      feature027aNamedRows=[];
-      if(!supabaseSession||!["admin","retailer"].includes(userRole)){status.textContent="Authorized retailer or administrator login required.";container.replaceChildren();return;}
-      const {data,error}=await supabaseClient.rpc("feature027a_named_pull_sheet");
-      if(error){status.textContent="Cannot load named allocations: "+(error.message||String(error));container.replaceChildren();return;}
-      feature027aNamedRows=(data||[]).filter(row=>Number(row.quantity)>0);
-      const requested=document.getElementById("oot-pull-retailer")?.value||"";
-      const rows=feature027aNamedRows.filter(x=>Number(x.quantity)>0&&(!requested||x.retailer_id===requested));
-      const qty=rows.reduce((n,x)=>n+Number(x.quantity||0),0);
-      status.textContent=`${rows.length} named allocation line(s) · ${qty} bottle(s) · Host-only · Read-only · Zero-bottle names hidden`;
-      const columns=["Barrel","Host retailer","Group","Recipient","Bottles"];
-      container.innerHTML=rows.length?'<table class="w-full text-xs border-collapse"><thead><tr>'+columns.map(c=>'<th class="border border-oak-700 p-2 text-left">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.barrel_code+' — '+r.barrel_name,r.retailer_name,r.allocation_group,r.recipient_name,r.quantity].map(v=>'<td class="border border-oak-700 p-2">'+escapeHTML(String(v??""))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="text-sm text-stone-400 p-3">No positive named bottle allocations for this retailer.</p>';
-    }
-    function printFeature027aNamedSheet(){
-      const retailer=document.getElementById("oot-pull-retailer")?.value||"";
-      const rows=feature027aNamedRows.filter(x=>Number(x.quantity)>0&&(!retailer||x.retailer_id===retailer));
-      if(!rows.length){showToast("No named allocations are available for the selected host.","warning");return;}
-      const win=window.open("","_blank","width=900,height=740");
-      if(!win){showToast("Allow the print window to open.","warning");return;}
-      win.opener=null;
-      const cell=x=>escapeHTML(String(x??""));
-      const key=x=>x.barrel_id+"|"+x.retailer_id;
-      const groups=new Map();for(const r of rows){const k=key(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
-      let content='<h1>SSW — Named Set-Aside Pull Sheet</h1><p>Separate from OOT, SC and previous pickups. Host retailer provides all named bottles.</p>';
-      for(const lines of groups.values()){
-        const r=lines[0];content+='<section><h2>'+cell(r.barrel_code)+' — '+cell(r.barrel_name)+' · '+cell(r.retailer_name)+' ('+cell(r.lifecycle)+')</h2><table><thead><tr><th>Group</th><th>Name</th><th>Qty</th></tr></thead><tbody>'+lines.map(x=>'<tr><td>'+cell(x.allocation_group)+'</td><td>'+cell(x.recipient_name)+'</td><td>'+cell(x.quantity)+'</td></tr>').join('')+'</tbody></table><p><strong>Total: '+lines.reduce((a,x)=>a+Number(x.quantity||0),0)+' bottles</strong></p></section>';
-      }
-      win.document.open();win.document.write('<!doctype html><html><head><title>SSW Named Set-Asides</title><style>body{font:13px Arial;margin:25px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #555;padding:7px;text-align:left}section{break-inside:avoid;margin:18px 0}h1{font-size:20px}h2{font-size:15px}</style></head><body>'+content+'</body></html>');win.document.close();win.focus();win.print();
-    }
+    let feature027aNamedLoaded=false;
     async function loadOOTPullSheet() {
       const status = document.getElementById("oot-pull-status");
       const filter = document.getElementById("oot-pull-retailer");
       if (!status || !filter) return;
       const token = ++ootPullLoadToken;
-      loadFeature027aNamedSheet().catch(err=>console.warn("Named pull sheet unavailable",err));
+      feature027aNamedLoaded=false;
+      feature027aNamedRows=[];
       ootPullRows = [];
       ootSetAsideRows = [];
       ootPickupRows = [];
@@ -7565,14 +7534,15 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       }
       const initialSessionUid = supabaseSession.user.id;
       try {
-        const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult] = await Promise.all([
+        const [pullResult, setAsideResult, pickupResult, pickupAllocResult, collectionResult, heldResult, heldDatesResult, namedResult] = await Promise.all([
           supabaseClient.rpc("oot_pull_sheet_rows"),
           supabaseClient.rpc("oot_set_aside_status"),
           userRole === "admin" ? supabaseClient.rpc("oot_pickup_status") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("admin_oot_pickup_allocations") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
-          userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null})
+          userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null}),
+          supabaseClient.rpc("feature027a_named_pull_sheet")
         ]);
         if (pullResult.error) throw pullResult.error;
         if (setAsideResult.error) throw setAsideResult.error;
@@ -7581,8 +7551,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (collectionResult.error) throw collectionResult.error;
         if (heldResult.error) throw heldResult.error;
         if (heldDatesResult.error) throw heldDatesResult.error;
+        if (namedResult.error) throw namedResult.error;
         if (token !== ootPullLoadToken || !supabaseSession || supabaseSession.user.id !== initialSessionUid || !["admin", "retailer"].includes(userRole)) return;
         ootPullRows = Array.isArray(pullResult.data) ? pullResult.data : [];
+        feature027aNamedRows = (Array.isArray(namedResult.data) ? namedResult.data : []).filter(r=>Number.isSafeInteger(Number(r.quantity))&&Number(r.quantity)>0);
+        feature027aNamedLoaded=true;
         ootSetAsideRows = Array.isArray(setAsideResult.data) ? setAsideResult.data : [];
         ootPickupRows = Array.isArray(pickupResult.data) ? pickupResult.data : [];
         ootPickupAllocations = Array.isArray(pickupAllocResult.data) ? pickupAllocResult.data : [];
@@ -7593,7 +7566,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const stores = [...new Set([
           ...ootPullRows.map(r => r.retailer_name),
           ...ootSetAsideRows.map(r => retailerDirectory.find(loc => loc.id === r.retailer_id)?.name).filter(Boolean),
-          ...ootPickupRows.map(r => r.retailer_name).filter(Boolean)
+          ...ootPickupRows.map(r => r.retailer_name).filter(Boolean),
+          ...feature027aNamedRows.map(r => r.retailer_name).filter(Boolean)
         ])].sort();
         filter.innerHTML = '<option value="">All permitted retailers</option>' + stores.map(store => `<option value="${escapeHTML(store)}">${escapeHTML(store)}</option>`).join("");
         filter.value = stores.includes(previous) ? previous : "";
@@ -7601,6 +7575,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       } catch (error) {
         status.textContent = `Unable to load OOT pull sheet: ${error?.message || "Unknown error"}`;
         ootSetAsideRows = [];
+        feature027aNamedRows=[];
+        feature027aNamedLoaded=false;
         document.getElementById("oot-setaside-list").innerHTML = '<p class="text-xs text-rose-300">Set-aside data unavailable. Do not save confirmations.</p>';
         document.getElementById("oot-setaside-status").textContent = `Unable to load acknowledgments: ${error?.message || "Unknown error"}`;
         document.getElementById("oot-pickup-list").innerHTML = '<p class="text-xs text-rose-300">Pickup data unavailable. No pickup can be saved.</p>';
@@ -7819,9 +7795,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const out=document.getElementById("oot-print-output");
       if(currentView!=="oot-pull"||!view||!out||!supabaseSession||!["admin","retailer"].includes(userRole))return;
       const filter=document.getElementById("oot-pull-retailer")?.value||"";
-      const table=(rows)=>`<table><thead><tr><th>✓</th><th>Bottle</th><th>Qty</th></tr></thead><tbody>${rows.map(r=>`<tr><td>☐</td><td>${escapeHTML(r.name||"Bottle")}</td><td>${Number(r.qty||0)}</td></tr>`).join("")}</tbody></table>`;
+      const table=(rows)=>`<table><thead><tr><th>✓</th><th>Bottle / allocation</th><th>Qty</th></tr></thead><tbody>${rows.map(r=>`<tr><td>☐</td><td>${escapeHTML(r.name||"Bottle")}</td><td>${Number(r.qty||0)}</td></tr>`).join("")}</tbody></table>`;
       let html="";
       if(kind==="retailer"){
+        if(!feature027aNamedLoaded){showToast("Named allocation data is unavailable; refresh before printing a complete retailer sheet.","warning");return;}
         const names=new Map(ootPullRows.map(r=>[ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id),r]));
         const groups=new Map();
         for(const r of ootSetAsideRows){
@@ -7835,9 +7812,26 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           if(!groups.has(store))groups.set(store,[]);
           groups.get(store).push({name:info.bottle_name||info.bottle_code||"Bottle",qty:outstanding});
         }
-        html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>Outstanding bottles to set aside · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
-        for(const [store,rows] of groups)html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>${table(rows)}<p class="sheet-total">${rows.reduce((n,r)=>n+r.qty,0)} bottles to set aside</p></div>`;
-        if(!groups.size)html+="<p>No outstanding retailer set-asides.</p>";
+        // Append fixed named holds to the SAME retailer sheet; OOT counts and named
+        // holds are distinct physical obligations and must never be merged in inventory.
+        const namedGroups=new Map();
+        for(const r of feature027aNamedRows){
+          const store=r.retailer_name||"Retailer";
+          if(filter&&store!==filter)continue;
+          if(!namedGroups.has(store))namedGroups.set(store,[]);
+          namedGroups.get(store).push({name:`${r.barrel_code||"Barrel"} — ${r.allocation_group}: ${r.recipient_name}`,qty:Number(r.quantity)});
+        }
+        html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>OOT bottles outstanding + fixed named Admin / Pick Team / Artist allocations · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
+        const stores=new Set([...groups.keys(),...namedGroups.keys()]);
+        for(const store of stores){
+          const oot=groups.get(store)||[], named=namedGroups.get(store)||[];
+          const ootTotal=oot.reduce((n,r)=>n+r.qty,0),namedTotal=named.reduce((n,r)=>n+r.qty,0);
+          html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>`;
+          if(oot.length)html+=`<h3>OOT outstanding set-asides</h3>${table(oot)}<p>${ootTotal} OOT bottles</p>`;
+          if(named.length)html+=`<h3>Named Admin / Pick Team / Artist set-asides</h3>${table(named)}<p>${namedTotal} named bottles</p>`;
+          html+=`<p class="sheet-total">${ootTotal+namedTotal} bottles to set aside at ${escapeHTML(store)}</p></div>`;
+        }
+        if(!stores.size)html+="<p>No outstanding retailer set-asides or named allocations.</p>";
       }else{
         if(userRole!=="admin")return;
         html=`<h1>SSW — SC Collection & Custody Sheet</h1><p>Paid retailer pickups and held bottles by original SC · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
@@ -8932,7 +8926,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       });
 
       document.getElementById('view-oot')?.addEventListener('click',handleOOTCutoffAction);
-      document.getElementById("oot-pull-retailer")?.addEventListener("change", ()=>{renderOOTPullSheetRows();loadFeature027aNamedSheet();});
+      document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("feature027a-named-print")?.addEventListener("click",printFeature027aNamedSheet);
       document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
       document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
