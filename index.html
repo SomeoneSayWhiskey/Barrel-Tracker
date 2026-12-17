@@ -511,6 +511,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button type="button" id="admin-barrel-inventory-corrections" data-action="admin-barrel-inventory-corrections" class="hidden px-4 py-2 rounded-xl border border-oak-700 text-stone-200 text-xs font-semibold">Receipt History & Corrections</button>
             <button type="button" id="admin-barrel-host-receipt" data-action="admin-host-receipt-current" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Record Host Receipt</button>
             <button type="button" id="admin-barrel-confirm-yield" data-action="admin-confirm-barrel-yield" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Confirm Barrel Yield</button>
+            <button type="button" id="admin-marketing-test-send" data-action="send-ssw-marketing-test" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Send TEST OOT Announcement to Me</button>
             <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
               Save Changes to Live DB
             </button>
@@ -518,6 +519,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div id="admin-barrel-sticker" class="shrink-0 lg:max-w-[240px] text-center"></div>
         </div>
 
+        <p id="admin-marketing-test-status" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
         <div id="admin-release-notes" class="glass-card rounded-xl p-4 space-y-2"></div>
         <!-- Bottle Allocation Waterfall KPIs -->
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
@@ -9124,6 +9126,32 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     // -------------------------------------------------------------------------
     // CENTRALIZED EVENT DELEGATION & CSP HASH COMPUTATION
     // -------------------------------------------------------------------------
+    let sswMarketingTestBusy = false;
+    async function sendSswMarketingTest() {
+      const state=document.getElementById("admin-marketing-test-status");
+      const button=document.getElementById("admin-marketing-test-send");
+      if(!state || !button || sswMarketingTestBusy)return;
+      if(userRole!=="admin"||!supabaseSession?.access_token){state.textContent="Sign in as an SSW Admin first.";return;}
+      const b=getActiveBarrel();
+      if(!b || b.id!=="df49e4f7-11eb-4cbe-8506-afa44ab078ec"){
+        state.textContent="TEST sends are restricted to 2026-ONS-002 — TESTING - Feature 026B Marketing & OOT.";return;
+      }
+      const recipient=String(supabaseSession.user?.email||"");
+      if(!confirm("Send ONE test marketing announcement to your own verified, subscribed email ("+recipient+")? No other subscribers will be emailed."))return;
+      sswMarketingTestBusy=true;button.disabled=true;state.textContent="Requesting test email…";
+      try{
+        const response=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/ssw-marketing-test-send",{
+          method:"POST",cache:"no-store",redirect:"error",
+          headers:{Authorization:"Bearer "+supabaseSession.access_token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},
+          body:JSON.stringify({confirm_test_send:true,barrel_id:b.id})
+        });
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||!data.success)throw Error(data.error||"Unable to send test announcement");
+        state.textContent="Test email accepted by provider for "+data.to+". Subject: "+data.subject+". Check inbox and spam, then test unsubscribe link.";
+      }catch(e){state.textContent="Test not confirmed: "+(e.message||String(e));}
+      finally{sswMarketingTestBusy=false;button.disabled=false;}
+    }
+
     function setupDelegatedEventListeners() {
       document.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-action]");
@@ -9131,6 +9159,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const action = btn.dataset.action;
 
         switch (action) {
+          case "send-ssw-marketing-test":
+            void sendSswMarketingTest();
+            break;
           case "retailer-redistribute-barrel":
             void openRetailerTransferDialog(btn.dataset.barrelId);
             break;
