@@ -348,6 +348,20 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <p class="text-xs text-stone-400">BRTC orders are coordinated by Randall Sullivan. Eligible prior picks may be bundled. BRTC orders do not enter the held-order workflow.</p>
         </fieldset>
 
+
+        <!-- Feature 026B-03: SSW checkout-only optional marketing consent. -->
+        <section id="mem-ssw-consent" class="hidden rounded-xl border border-amber-500/30 bg-amber-950/15 p-4 space-y-3" aria-live="polite">
+          <h4 class="text-sm font-semibold text-amber-300">Optional SSW OOT announcements</h4>
+          <p id="mem-ssw-consent-status" class="text-xs text-stone-300">Verify your email to check your announcement subscription.</p>
+          <div id="mem-ssw-consent-offer" class="hidden space-y-3">
+            <label class="flex items-start gap-2 text-xs text-stone-200"><input id="mem-ssw-optin" type="checkbox" class="mt-0.5 accent-amber-500"><span>Yes, I'd like emails announcing when new Someone Say Whiskey Out-of-Town order forms open. This is optional and not needed to purchase bottles.</span></label>
+            <div id="mem-ssw-second-confirmation" class="hidden pl-5 space-y-2">
+              <label class="flex items-start gap-2 text-xs text-stone-200"><input id="mem-ssw-confirm" type="checkbox" class="mt-0.5 accent-amber-500"><span>Yes, I separately confirm my request to subscribe to SSW OOT announcements. I may unsubscribe at any time.</span></label>
+              <p class="text-[11px] text-stone-400">Consent is saved only when your OOT order is successfully submitted. Unchecking does not unsubscribe an existing subscriber. To unsubscribe, use Manage Preferences below.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- Bottle Quantity, Fulfillment & Payment Platform -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-oak-800 text-xs">
           <div>
@@ -8378,10 +8392,59 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
     const memberReferralSource=()=>document.querySelector('input[name="mem-referral-source"]:checked')?.value||"";
+    // Feature 026B-03: a separate verified, server-authoritative checkout consent status.
+    // Never infer a subscription from a profile or a prior order. BRTC never offers opt-in.
+    const memberCheckoutConsentVersion="SSW-OOT-ANNOUNCEMENTS-v1";
+    let memberCheckoutConsentRequest=0,memberCheckoutConsentState=null;
+    function resetMemberCheckoutConsent(){
+      ++memberCheckoutConsentRequest;
+      memberCheckoutConsentState=null;
+      for(const id of ["mem-ssw-optin","mem-ssw-confirm"])document.getElementById(id).checked=false;
+      for(const id of ["mem-ssw-consent","mem-ssw-consent-offer","mem-ssw-second-confirmation"])document.getElementById(id).classList.add("hidden");
+      document.getElementById("mem-ssw-consent-status").textContent="Verify your email to check your subscription.";
+    }
+    async function refreshMemberCheckoutConsent(){
+      const epoch=++memberCheckoutConsentRequest;
+      memberCheckoutConsentState=null;
+      const box=document.getElementById("mem-ssw-consent"),offer=document.getElementById("mem-ssw-consent-offer"),status=document.getElementById("mem-ssw-consent-status");
+      document.getElementById("mem-ssw-optin").checked=false;
+      document.getElementById("mem-ssw-confirm").checked=false;
+      document.getElementById("mem-ssw-second-confirmation").classList.add("hidden");
+      offer.classList.add("hidden");box.classList.add("hidden");
+      if(adminPreview||memberReferralSource()!=="SSW"||!memberAuth||!memberVerifiedEmail)return;
+      box.classList.remove("hidden");status.textContent="Checking your verified SSW announcement preference…";
+      try{
+        const {data,error}=await memberAuth.rpc("get_verified_ssw_marketing_preference");
+        if(epoch!==memberCheckoutConsentRequest)return;
+        if(error)throw error;
+        if(!data||data.email!==memberVerifiedEmail||typeof data.subscribed!=="boolean")throw Error("Preference identity could not be confirmed.");
+        memberCheckoutConsentState={email:data.email,subscribed:data.subscribed,available:true};
+        if(data.subscribed){status.textContent="Already subscribed to SSW OOT announcements. No additional opt-in is necessary.";}
+        else{status.textContent="You are not currently subscribed. You may optionally opt in with two confirmations.";offer.classList.remove("hidden");}
+      }catch(e){
+        if(epoch!==memberCheckoutConsentRequest)return;
+        status.textContent="Announcement preference unavailable. No marketing consent will be recorded; you may still place your order.";
+        console.error("SSW checkout consent lookup unavailable",e);
+      }
+    }
+    function reviewedMemberMarketingOptIn(){
+      if(adminPreview||memberReferralSource()!=="SSW")return false;
+      if(!memberCheckoutConsentState?.available||memberCheckoutConsentState.email!==memberVerifiedEmail||memberCheckoutConsentState.subscribed)return false;
+      const first=document.getElementById("mem-ssw-optin").checked;
+      const second=document.getElementById("mem-ssw-confirm").checked;
+      if(first&&!second)throw Error("Complete the separate SSW announcement opt-in confirmation, or uncheck the optional opt-in box.");
+      return first&&second;
+    }
+    document.getElementById("mem-ssw-optin").addEventListener("change",()=>{
+      const selected=document.getElementById("mem-ssw-optin").checked;
+      document.getElementById("mem-ssw-confirm").checked=false;
+      document.getElementById("mem-ssw-second-confirmation").classList.toggle("hidden",!selected);
+    });
     function syncMemberReferralSource(){
       paymentOptionsKey="";
       void refreshMemberPaymentOptions(true);
       updateMemberFormEstimate();
+      void refreshMemberCheckoutConsent();
     }
     let paymentOptionsRequest=0, paymentOptionsKey="", paymentOptionsPreference="";
     async function refreshMemberPaymentOptions(force=false){
@@ -8687,13 +8750,15 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const submitBtn = e.target.querySelector('button[type="submit"]');
       submitBtn.disabled = true;
       try {
-        const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,referral_source:referralSource,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
+        const sswMarketingOptIn=reviewedMemberMarketingOptIn();
+        const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{ssw_marketing_opt_in:sswMarketingOptIn,ssw_marketing_confirmed:sswMarketingOptIn,ssw_marketing_consent_version:sswMarketingOptIn?memberCheckoutConsentVersion:null,agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,referral_source:referralSource,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
         const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
         if(error) throw error;
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
         const lines=q.lines.map(l=>`${l.name} — ${l.quantity} × ${money(l.unit_price)} = ${money(l.subtotal)}`);
         lines.push("Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
+        if(sswMarketingOptIn)lines.push("Optional marketing: I separately confirmed my subscription to SSW OOT announcements; consent will be recorded only on successful order submission.");
         if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
         if(newOrder.method==="Mule/Proxy") lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
@@ -8710,7 +8775,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     function resetAdminPreview(){
       adminPreview=false; adminPreviewMode="live"; sharedReleaseStock=new Map(); ++sharedStockRequest;
       const el=id=>document.getElementById(id);
-      el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource(); memberPending=null; memberVerifiedEmail=null; memberAuth=null;
+      el("oot-member-form").reset();syncMemberMuleNotesRequirement();memberPending=null; memberVerifiedEmail=null; memberAuth=null;resetMemberCheckoutConsent();syncMemberReferralSource();
       el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
       el("mem-review-button").type="submit"; el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("mem-review-button").classList.remove("hidden"); memberStatus("");
@@ -8880,9 +8945,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const run=(id,fn)=>el(id).addEventListener("click",async()=>{if(adminPreview)return;el(id).disabled=true;try{await fn();}catch(e){memberStatus(e.message||"Request failed.");}finally{el(id).disabled=false;}});
       run("mem-send-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase();if(!email||!el("mem-auth-email").checkValidity())throw Error("Enter a valid email.");if(!supabaseClient)throw Error("Database unavailable.");if(!memberAuth)memberAuth=window.supabase.createClient(supabaseClient.supabaseUrl,supabaseClient.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"ssw_member_ephemeral"}});const {error}=await memberAuth.auth.signInWithOtp({email});if(error)throw error;el("mem-code-wrap").classList.remove("hidden");memberStatus("Check your email for the six-digit code.");});
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
-      run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
+      run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();resetMemberCheckoutConsent();syncMemberReferralSource();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_member?.ssw_marketing_opt_in===true&&memberPending.p_member?.ssw_marketing_confirmed!==true)throw Error("Marketing consent confirmation missing. Review order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
