@@ -4524,7 +4524,7 @@ function setupContextHowto(){
       }catch(err){out.textContent=err.message||String(err);}
     }
 
-    // Feature 027-05C: Host-to-store transfer UI. The database RPC is authoritative.
+    // Feature 027-05C: Store-to-store transfer UI. The database RPC is authoritative.
     let retailerTransferBusy = false;
     async function openRetailerTransferDialog(barrelId) {
       if (!supabaseSession || !["admin","retailer"].includes(userRole) || retailerTransferBusy) return;
@@ -4537,15 +4537,18 @@ function setupContextHowto(){
         dialog.addEventListener("cancel", e => { if (retailerTransferBusy) e.preventDefault(); });
       }
       if (!barrelId) return;
+      const actorId=supabaseSession.user?.id, role=userRole, storeName=assignedStoreName, locationId=retailerPortalLocationId;
+      const validContext=()=>supabaseSession?.user?.id===actorId && userRole===role && assignedStoreName===storeName && !retailerLocationSwitchBusy && (role!=="retailer" || retailerPortalLocationId===locationId);
       try {
         const {data: stores,error: storesError} = await supabaseClient.from("retailers")
           .select("id,name,is_active").order("name");
         if (storesError) throw storesError;
+        if (!validContext()) return;
         const activeStores = (stores || []).filter(r => r.is_active);
         const byName = name => activeStores.find(r => r.name === name);
         const sourceStore = byName(assignedStoreName);
         const candidates = barrelsStore.filter(b =>
-          b.status === "upcoming" && Number(b.distributorInitial) > 0 &&
+          ["upcoming","active","completed"].includes(b.status) && Number(b.distributorInitial) > 0 &&
           sourceStore && (userRole === "admin" || sourceStore.id === retailerPortalLocationId));
         const barrel = candidates.find(b => b.id === barrelId) || null;
         const source = barrel && sourceStore;
@@ -4553,8 +4556,8 @@ function setupContextHowto(){
         const opt = (id,title,selected) => `<option value="${escapeHTML(id)}" ${selected?"selected":""}>${escapeHTML(title)}</option>`;
         dialog.innerHTML = `
           <div class="flex items-start justify-between gap-3">
-            <div><h2 class="font-display text-lg font-bold text-amber-400">Retailer Redistribution</h2>
-            <p class="text-xs text-stone-400 mt-1">Feature 027-05C · UPCOMING barrels only · audited physical retailer-to-retailer transfers</p></div>
+            <div><h2 class="font-display text-lg font-bold text-amber-400">Store-to-Store Transfer</h2>
+            <p class="text-xs text-stone-400 mt-1">Feature 027-05C · UPCOMING · ACTIVE · COMPLETED · audited physical retailer-to-retailer transfers</p></div>
             <button id="rt-close" type="button" class="rounded-lg border border-oak-700 px-3 py-2 text-xs">Close</button>
           </div>
           ${barrel ? `
@@ -4591,14 +4594,14 @@ function setupContextHowto(){
                   placeholder="Record the physical handoff or inventory redistribution"></textarea>
               </label>
               <button type="submit" id="rt-submit" disabled class="px-4 py-2 rounded-lg bg-amber-500 text-oak-950 text-xs font-bold disabled:opacity-40">
-                Record Store Transfer
+                Store-to-Store Transfer
               </button>
             </form>
             <div class="border-t border-oak-700 pt-3">
               <h3 class="font-semibold text-sm">Recent retailer transfers</h3>
               <div id="rt-history" class="mt-2 space-y-2 text-xs text-stone-300">Loading…</div>
             </div>
-          </div>` : `<p class="my-4 text-sm text-stone-300">No eligible UPCOMING barrels for the selected sending retailer. The sending store must have receipt-backed available inventory to transfer.</p>`}
+          </div>` : `<p class="my-4 text-sm text-stone-300">No eligible barrels for the selected sending retailer. The sending store must have receipt-backed available inventory to transfer.</p>`}
           <p id="rt-result" role="status" aria-live="polite" class="text-xs text-amber-300 mt-3"></p>
         `;
         dialog.querySelector("#rt-close").onclick = () => { if (!retailerTransferBusy) dialog.close(); };
@@ -4613,10 +4616,10 @@ function setupContextHowto(){
         field.transfer_date.value = today;
         field.transfer_date.max = today;
         const results = await Promise.all([
-          supabaseClient.from("barrel_retailer_splits")
+          barrel.status !== "upcoming" ? Promise.resolve({data:null,error:null}) : supabaseClient.from("barrel_retailer_splits")
             .select("allocated_bottles,sold_online,picked_up_in_store")
             .eq("barrel_id",barrel.id).eq("retailer_id",source.id).maybeSingle(),
-          supabaseClient.from("distributor_inventory_movements")
+          barrel.status !== "upcoming" ? Promise.resolve({data:null,error:null}) : supabaseClient.from("distributor_inventory_movements")
             .select("movement_type,quantity").eq("barrel_id",barrel.id)
             .eq("retailer_id",source.id),
           supabaseClient.from("retailer_inventory_transfers")
@@ -4636,11 +4639,15 @@ function setupContextHowto(){
         const physical=received+incoming-outgoing;
         const allocated=Number(split?.allocated_bottles)||0;
         const uncommitted=allocated-(Number(split?.sold_online)||0)-(Number(split?.picked_up_in_store)||0);
-        const available=physical<0 || allocated>physical ? 0 :
+        let available=physical<0 || allocated>physical ? 0 :
           Math.max(0,Math.min(physical,uncommitted));
-        dialog.querySelector("#rt-available").textContent =
-          `Receipt-backed sending-store balance: ${physical} · Recorded allocation: ${allocated} · Transferable: ${available} bottles`+
-          (allocated>physical?" — allocation exceeds physical receipts; reconcile first.":"");
+        if (barrel.status !== "upcoming") {
+          const {data:quote,error}=await supabaseClient.rpc("bottle_transaction_quote",{p_barrel:barrel.id,p_retailer:source.id});
+          if(error || !quote || quote.lifecycle!==barrel.status || !Number.isSafeInteger(quote.available)) throw new Error(error?.message||"Inventory unavailable; refresh and retry.");
+          available=Math.max(0,quote.available);
+        }
+        if(!validContext() || !dialog.open || !form.isConnected) return;
+        dialog.querySelector("#rt-available").textContent = `Available uncommitted inventory: ${available} bottles`;
         field.quantity.max=String(available);
         field.quantity.disabled=available<1 || targets.length===0;
         dialog.querySelector("#rt-submit").disabled=available<1 || targets.length===0;
@@ -4655,7 +4662,7 @@ function setupContextHowto(){
           e.preventDefault();
           const quantity=Number(field.quantity.value);
           const dest=field.destination.value;
-          if(retailerTransferBusy || !Number.isSafeInteger(quantity) || quantity<1 ||
+          if(!validContext() || !dialog.open || !form.isConnected || retailerTransferBusy || !Number.isSafeInteger(quantity) || quantity<1 ||
             quantity>available || !targets.some(r=>r.id===dest) ||
             !field.transfer_date.value || field.transfer_date.value>today || !field.reason.value.trim()) return;
           const destName=targets.find(r=>r.id===dest).name;
@@ -4665,7 +4672,7 @@ function setupContextHowto(){
           controls.forEach(el=>el.disabled=true);
           let committed=false;
           try {
-            const {data,error}=await supabaseClient.rpc("transfer_upcoming_retailer_inventory",{
+            const {data,error}=await supabaseClient.rpc("transfer_retailer_inventory",{
               p_barrel_id:barrel.id,p_source_retailer_id:source.id,
               p_destination_retailer_id:dest,p_quantity:quantity,
               p_transfer_date:field.transfer_date.value,p_reason:field.reason.value.trim()
@@ -4682,8 +4689,8 @@ function setupContextHowto(){
               (err.message||String(err));
           } finally {
             retailerTransferBusy=false;
-            if(committed) await openRetailerTransferDialog(barrel.id);
-            else controls.forEach(el=>el.disabled=false);
+            if(committed) { if(dialog.open) dialog.close(); }
+            else { dialog.querySelector("#rt-close").disabled=false; dialog.querySelector("#rt-result").textContent += " — Check transfer history before retrying; close and reopen to refresh inventory."; }
           }
         };
       } catch(err) {
@@ -8283,7 +8290,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
               + (Number(b.holdbacks?.artists) || 0)
               + (Number(b.holdbacks?.gifts) || 0);
             const editable = (userRole === "admin" || userRole === "retailer") && !!split && b.status === "active";
-            const canRedistribute = b.status === "upcoming" && Number(b.distributorInitial)>0 &&
+            const canRedistribute = ["upcoming","active"].includes(b.status) && Number(b.distributorInitial)>0 &&
               !!retailerDirectory.find(r=>r.name===store && r.is_active) &&
               (userRole==="admin" || (userRole==="retailer" &&
                 retailerPortalLocationId === retailerDirectory.find(r=>r.name===store)?.id));
@@ -8315,10 +8322,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
                    </div>` : ""}
                 ${editable ? bottleTransactionMarkup(b.id) : ""}
                 ${canRedistribute ? `<div class="flex items-center justify-end gap-3 border-t border-oak-800 pt-3">
-                  <span class="text-[11px] text-stone-400">UPCOMING · sending store · audited</span>
+                  <span class="text-[11px] text-stone-400">Sending store · audited</span>
                   <button type="button" data-action="retailer-redistribute-barrel" data-barrel-id="${escapeHTML(b.id)}"
                     class="px-4 py-2 rounded-lg border border-amber-500 text-amber-300 font-semibold text-xs">
-                    Redistribute Inventory
+                    Store-to-Store Transfer
                   </button>
                 </div>` : ""}
                 <div class="text-[10px] text-stone-400 border-t border-oak-800 pt-2">
@@ -8351,7 +8358,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const visiblePriorPicks = priorPicks.filter(pp => pp.inventoryRows?.some(i => i.storeName === store));
       const priorPickSection = `
         <div class="space-y-3">
-          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card data-retailer-barrel-search="${escapeHTML([pp.code,pp.name,barrel?.distillery].join(" "))}"><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
+          ${!allBarrelsPriorInventoryLoaded ? '<p class="text-xs text-stone-400">Inventory unavailable. Refresh before relying on these balances.</p>' : visiblePriorPicks.length ? visiblePriorPicks.map(pp => { const inv=pp.inventoryRows?.find(i=>i.storeName===store); const barrel=barrelsStore.find(b=>b.id===pp.sourceBarrelId); const editable=inv && barrel?.status==='completed'; return `<div class="p-4 rounded-xl bg-oak-950 border border-oak-700 space-y-3" data-prior-sales-card data-retailer-barrel-search="${escapeHTML([pp.code,pp.name,barrel?.distillery].join(" "))}"><div class="flex justify-between"><div><div class="font-mono text-[10px] text-amber-400">${escapeHTML(pp.code || "")} • COMPLETED PICK</div><div class="font-bold text-sm text-stone-100">${escapeHTML(pp.name)}</div></div><div class="text-right"><div class="text-[10px] text-stone-400">Current Inventory</div><div data-current-inventory class="text-xl font-mono font-bold text-emerald-400">${editable ? "Loading…" : "Unavailable"}</div></div></div>${editable ? bottleTransactionMarkup(barrel.id) : '<p class="text-xs text-stone-400">Sales unavailable for this inventory record.</p>'}${editable && ["admin","retailer"].includes(userRole) && retailerDirectory.some(r=>r.name===store && r.is_active) ? `<button type="button" data-action="retailer-redistribute-barrel" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg border border-amber-500 text-amber-300 font-semibold text-xs">Store-to-Store Transfer</button>` : ""}${userRole==='retailer' && barrel?.status==='completed' && barrel.distributorRemaining>0 ? `<button data-action="retailer-distributor-receipt" data-barrel-id="${escapeHTML(barrel.id)}" class="px-4 py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">Record Distributor Receipt</button>` : ''}</div>`; }).join("") : '<p class="text-xs text-stone-400">No prior picks listed yet.</p>'}
         </div>`;
 
       const section = (kind, heading, count, cards) => `
