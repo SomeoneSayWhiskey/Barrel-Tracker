@@ -3417,7 +3417,7 @@ function setupContextHowto(){
             </td>
             <td class="py-3 px-3">
               <div class="grid grid-cols-4 gap-1.5 min-w-[230px]">
-                ${RETAILERS.map(r => `
+                ${RETAILERS.filter(retailerActive).map(r => `
                   <div class="bg-oak-900 border border-oak-700 rounded-lg p-1 text-center">
                     <div class="text-[9px] text-stone-400">${escapeHTML(r)}</div>
                     <div class="font-mono font-bold text-emerald-300">${inv.stock ? inv.stock[r] : "—"}</div>
