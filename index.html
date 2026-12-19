@@ -8037,7 +8037,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           const store=r.retailer_name||"Retailer";
           if(filter&&store!==filter)continue;
           if(!namedGroups.has(store))namedGroups.set(store,[]);
-          namedGroups.get(store).push({name:`${r.barrel_code||"Barrel"} — ${r.allocation_group}: ${r.recipient_name}`,qty:Number(r.quantity)});
+          namedGroups.get(store).push({name:`${r.barrel_name||"Pick name unavailable"} — ${r.allocation_group}: ${r.recipient_name}`,qty:Number(r.quantity)});
         }
         html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>One physical sheet: SSW + BRTC + named allocations · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
         const stores=new Set([...groups.keys(),...namedGroups.keys()]);
