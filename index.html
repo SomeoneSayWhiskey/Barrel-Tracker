@@ -512,6 +512,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button type="button" id="admin-barrel-inventory-corrections" data-action="admin-barrel-inventory-corrections" class="hidden px-4 py-2 rounded-xl border border-oak-700 text-stone-200 text-xs font-semibold">Receipt History & Corrections</button>
             <button type="button" id="admin-barrel-host-receipt" data-action="admin-host-receipt-current" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Record Host Receipt</button>
             <button type="button" id="admin-barrel-confirm-yield" data-action="admin-confirm-barrel-yield" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Confirm Barrel Yield</button>
+            <button type="button" id="admin-facebook-post" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Sample Facebook Announcement Post</button>
             <button type="button" id="admin-marketing-test-send" data-action="send-ssw-marketing-test" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Send TEST OOT Announcement to Me</button>
             <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
               Save Changes to Live DB
@@ -2903,7 +2904,30 @@ function setupContextHowto(){
       });
       root.querySelectorAll('[data-action="save-active-barrel"],[data-action="add-picker-row"],[data-action="remove-picker-row"],#admin-barrel-host-receipt,#admin-barrel-confirm-yield,#admin-barrel-inventory-corrections').forEach(x=>x.style.display='none');
       let btn=document.getElementById('feature027c-manage');if(!btn){btn=document.createElement('button');btn.id='feature027c-manage';btn.type='button';btn.className='border border-amber-500 rounded-xl px-4 py-2 text-amber-300 text-xs';btn.textContent='Manage in All Barrels';document.getElementById('admin-marketing-test-send').before(btn);}btn.onclick=()=>{switchView('barrels');openEditBarrelModal(b.id);};
+      document.getElementById('admin-facebook-post').onclick=openFeature027FacebookPost;
       feature027cPanel(document.getElementById('admin-release-notes'),b,true);
+    }
+    async function openFeature027FacebookPost(){
+      const id=document.getElementById('barrel-selector').value;
+      if(userRole!=='admin'||!barrelsStore.some(b=>b.id===id&&b.status==='active'))return;
+      const d=document.createElement('dialog');d.className='bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-3xl';
+      d.innerHTML='<div class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Sample Facebook Announcement Post</h2><p data-status role="status">Loading announcement…</p><textarea data-draft aria-label="Editable announcement" rows="18" class="w-full bg-oak-950 border border-oak-700 rounded-lg p-3" disabled></textarea><div class="flex flex-wrap gap-2"><button type="button" data-copy disabled class="border border-amber-500 rounded-lg p-2">Copy Post</button><button type="button" data-reset disabled class="border border-oak-700 rounded-lg p-2">Reset Draft</button><button type="button" data-close class="border border-oak-700 rounded-lg p-2">Close</button></div><p class="text-xs text-stone-400">Manually attach bottle photographs and tag admins, pickers and artists in Facebook. Nothing is posted automatically.</p></div>';
+      document.body.append(d);d.onclose=()=>d.remove();d.querySelector('[data-close]').onclick=()=>d.close();d.showModal();
+      const status=d.querySelector('[data-status]'),draft=d.querySelector('[data-draft]'),copy=d.querySelector('[data-copy]'),reset=d.querySelector('[data-reset]');
+      try{
+        const {data,error}=await supabaseClient.rpc('ssw_admin_facebook_announcement_context',{p_barrel_id:id});if(!d.isConnected)return;if(error)throw error;
+        if(data?.selected_barrel_id!==id||!Array.isArray(data.barrels)||!data.barrels.length||!data.barrels.some(b=>b.id===id))throw Error('Announcement context unavailable.');
+        const names=a=>(Array.isArray(a)?a:[]).map(x=>typeof x==='string'?x:x?.full_name||x?.name||'').filter(Boolean).join(', ');
+        const date=v=>v?new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(v)):'Not scheduled';
+        const money=v=>v==null?'Not available':'$'+Number(v).toFixed(2);
+        const schedule=b=>`OOT opens: ${date(b.oot_window_open)}\nOOT closes: ${date(b.oot_window_close)}`;
+        const shared=data.barrels.every(b=>b.oot_window_open===data.barrels[0].oot_window_open&&b.oot_window_close===data.barrels[0].oot_window_close);
+        const warnings=[];if(!data.drop_date)warnings.push('Missing drop date; selected barrel only.');if(data.barrels.some(b=>!b.oot_window_open||!b.oot_window_close))warnings.push('Missing OOT schedule; review before posting.');
+        const lines=[data.barrels.length===1?'SSW Barrel Pick Announcement':'SSW Barrel Pick Announcements'];
+        for(const b of data.barrels){const age=b.age_statement==='stated'?[b.age_years?`${b.age_years} years`:'',b.age_months?`${b.age_months} months`:''].filter(Boolean).join(' ')||'Not available':'Unstated / NAS';lines.push('',b.name,`${b.distillery} — ${b.product_name}`,`Age: ${age}`,`Proof: ${b.proof??'Not available'}`,`Retail: ${money(b.retail_cost)} + tax (${money(b.taxed_bottle_price)} total)`);if(b.tasting_notes?.trim())lines.push('',b.tasting_notes);if(names(b.pickers))lines.push('Pickers: '+names(b.pickers));if(b.has_sticker&&b.artist_name)lines.push('Sticker artist: '+b.artist_name);if(!shared)lines.push(schedule(b));}
+        lines.push('','Local release details will be posted on MM/DD/YYYY (admin will fill this in.).','','Out-of-town members: https://ssw-barreltracker.vercel.app/');if(shared)lines.push(schedule(data.barrels[0]));if(names(data.admins))lines.push('','SSW Admins: '+names(data.admins));
+        const original=lines.join('\n');draft.value=original;draft.disabled=false;copy.disabled=false;reset.disabled=false;status.textContent=warnings.join(' ');reset.onclick=()=>{draft.value=original;status.textContent=warnings.join(' ');};copy.onclick=async()=>{try{await navigator.clipboard.writeText(draft.value);status.textContent='Copied. '+warnings.join(' ');}catch{draft.focus();draft.select();status.textContent='Clipboard unavailable. Press Command+C or Ctrl+C to copy.';}};
+      }catch(err){status.textContent='Unable to generate announcement: '+err.message;}
     }
     async function feature027cPanel(parent,b,readOnly=false){
       parent.querySelector('[data-027c-panel]')?.remove();const panel=document.createElement('section');panel.setAttribute('data-027c-panel','');panel.className='border border-oak-700 rounded-xl p-3 space-y-3 mt-3 text-xs';parent.append(panel);
