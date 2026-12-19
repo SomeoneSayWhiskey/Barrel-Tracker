@@ -571,7 +571,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <!-- Barrel Yield, Pricing & OOT Window -->
           <div class="glass-card rounded-2xl p-5 space-y-4 text-xs">
-            <h3 class="font-display font-bold text-sm text-amber-400">1. Yield, Pricing &amp; OOT Window</h3>
+            <h3 class="font-display font-bold text-sm text-amber-400">1. Barrel Details, Pricing &amp; OOT Window</h3><p class="text-stone-400">Read-only · Managed through All Barrels</p><h3 class="hidden"></h3>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-stone-400 mb-1">Primary Host Store</label>
@@ -609,7 +609,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <!-- Partner Store Splits -->
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <h3 class="font-display font-bold text-sm text-sky-400">2. Retailer Inventory (Read-Only)</h3>
-            <p class="text-[11px] text-stone-400">Existing store balances are read-only. Record host receipts here, then transfer bottles through the Retailer Portal.</p>
+            <p class="text-[11px] text-stone-400">Existing store balances are read-only. Manage receipts and transfers through All Barrels.</p>
             <div id="retailer-splits-container" class="space-y-2"></div>
           </div>
 
@@ -1317,8 +1317,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <fieldset class="border border-oak-700 rounded-xl p-3 space-y-2"><legend class="text-amber-400 font-bold">Coordinators</legend><div id="eb-coordinators" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div><p id="eb-coordinator-hint" class="text-stone-400"></p></fieldset>
         <div class="rounded-xl border border-oak-700 bg-oak-900 p-3 text-xs text-stone-300">
           <p class="font-semibold text-amber-300 mb-1">Retailer Inventory</p>
-          <p>Record distributor-to-host physical receipts here or in Admin Barrel Management. Redistribute bottles to other retailers through the Retailer Portal.</p>
-          <button type="button" id="eb-host-receipt" data-action="admin-host-receipt-edit" class="mt-2 hidden rounded-lg border border-amber-500 text-amber-300 px-3 py-2 font-semibold">Record Host Receipt</button>
+          <p>Record physical receipts and retailer transfers using the distributor inventory controls above or the Retailer Portal.</p>
+          <button type="button" style="display:none" id="eb-host-receipt" data-action="admin-host-receipt-edit" class="mt-2 hidden rounded-lg border border-amber-500 text-amber-300 px-3 py-2 font-semibold">Record Host Receipt</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2829,7 +2829,7 @@ function setupContextHowto(){
       const workspace = document.getElementById("admin-ops-workspace");
       const selector = document.getElementById("barrel-selector");
 
-      const operational = barrelsStore.filter(b => b.status !== "picked");
+      const operational = barrelsStore.filter(b => b.status === "active");
       if (!operational.length) {
         if (emptyBox) emptyBox.classList.remove("hidden");
         if (workspace) workspace.classList.add("hidden");
@@ -2846,8 +2846,10 @@ function setupContextHowto(){
         ).join("");
       }
 
-      const b = getActiveBarrel();
+      const b = operational.find(x=>x.id===activeBarrelId)||operational[0];
       if (!b) return;
+      if(currentView==="admin") activeBarrelId=b.id;
+      if(selector) selector.value=b.id;
       const correctionButton = document.getElementById("admin-barrel-inventory-corrections");
       if(correctionButton)correctionButton.classList.toggle("hidden",Number(b.distributorInitial)<=0);
       const hostReceiptButton = document.getElementById("admin-barrel-host-receipt");
@@ -2887,6 +2889,38 @@ function setupContextHowto(){
       renderTeamRequestLists();
       renderPriorPicksPanels();
       recalculateAll();
+      feature027cAdmin(b);
+    }
+
+
+    function feature027cAdmin(b){
+      const root=document.getElementById('admin-ops-workspace');
+      root.querySelectorAll('[data-027c-value]').forEach(x=>x.remove());
+      root.querySelectorAll('input:not([type=hidden]),select,textarea').forEach(el=>{
+        if(el.id==='barrel-selector'||el.closest('#admin-release-notes'))return;
+        if(!el.closest('#coordinator-matrix-container,#admin-requests-list,#picker-requests-list')&&!el.id.startsWith('inp-'))return;
+        const v=document.createElement('div');v.setAttribute('data-027c-value','1');v.className='text-stone-100 font-semibold py-1';v.textContent=el.id==='inp-primary-retailer'?(retailerDirectory.find(r=>r.id===el.value||r.name===el.value)?.name||b.primaryRetailer||'—'):el.tagName==='SELECT'?(el.selectedOptions[0]?.textContent||'—'):(el.value||'—');el.style.display='none';el.disabled=true;el.after(v);
+      });
+      root.querySelectorAll('[data-action="save-active-barrel"],[data-action="add-picker-row"],[data-action="remove-picker-row"],#admin-barrel-host-receipt,#admin-barrel-confirm-yield,#admin-barrel-inventory-corrections').forEach(x=>x.style.display='none');
+      let btn=document.getElementById('feature027c-manage');if(!btn){btn=document.createElement('button');btn.id='feature027c-manage';btn.type='button';btn.className='border border-amber-500 rounded-xl px-4 py-2 text-amber-300 text-xs';btn.textContent='Manage in All Barrels';document.getElementById('admin-marketing-test-send').before(btn);}btn.onclick=()=>{switchView('barrels');openEditBarrelModal(b.id);};
+      feature027cPanel(document.getElementById('admin-release-notes'),b,true);
+    }
+    async function feature027cPanel(parent,b,readOnly=false){
+      parent.querySelector('[data-027c-panel]')?.remove();const panel=document.createElement('section');panel.setAttribute('data-027c-panel','');panel.className='border border-oak-700 rounded-xl p-3 space-y-3 mt-3 text-xs';parent.append(panel);
+      panel.innerHTML='<h3 class="font-bold text-amber-300">Distributor Inventory</h3><p>Loading movement history…</p>';
+      if(!b.distributorInitial){panel.innerHTML='<h3 class="font-bold text-amber-300">Distributor Inventory</h3><p>Yield not confirmed.</p>';return;}
+      const {data,error}=await supabaseClient.from('distributor_inventory_movements').select('id,movement_type,previous_balance,resulting_balance').eq('barrel_id',b.id);if(!panel.isConnected)return;if(error){panel.lastElementChild.textContent='Inventory history unavailable: '+error.message;return;}
+      const net=(data||[]).filter(m=>m.movement_type==='yield_adjustment').reduce((a,m)=>a+Number(m.resulting_balance)-Number(m.previous_balance),0), adjusted=b.distributorInitial+net;
+      panel.innerHTML='<h3 class="font-bold text-amber-300">Distributor Inventory</h3><div class="grid grid-cols-2 gap-3">'+[['Original confirmed yield',b.distributorInitial],['Net adjustments',net],['Adjusted yield',adjusted],['Remaining at distributor',b.distributorRemaining]].map(([k,v])=>`<div><p class="text-stone-400">${k}</p><strong class="text-lg">${v}</strong></div>`).join('')+'</div>';
+      if(userRole!=='admin')return;
+      const add=(label,fn)=>{const x=document.createElement('button');x.type='button';x.className='border border-amber-500 rounded-lg p-2 mr-2 text-amber-300';x.textContent=label;x.onclick=fn;panel.append(x);};
+      add(readOnly?'Movement History':'Movement History & Corrections',()=>openAdminReceiptCorrections(b.id,readOnly));
+      if(readOnly)return;
+      if(!['upcoming','active','completed'].includes(b.status))return;
+      add('Adjust Distributor Inventory',()=>{const d=document.createElement('dialog');d.className='bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-md';d.innerHTML=`<form class="space-y-3"><h2 class="font-bold text-amber-300">Adjust Distributor Inventory</h2><p>${escapeHTML(b.code)} — ${escapeHTML(b.name)}</p><label>Adjustment (+/−)<input required name="qty" type="number" step="1" class="block w-full bg-oak-950 p-2 rounded"></label><label>Notes (optional)<textarea name="notes" class="block w-full bg-oak-950 p-2 rounded"></textarea></label><p data-preview></p><p data-result></p><button type="button" data-close>Cancel</button> <button type="submit" class="bg-amber-600 rounded p-2">Confirm Adjustment</button></form>`;document.body.append(d);d.onclose=()=>d.remove();const f=d.querySelector('form'),q=f.elements.qty,submit=f.querySelector('[type=submit]');const update=()=>{const n=Number(q.value),ok=q.value!==''&&Number.isSafeInteger(n)&&n!==0&&b.distributorRemaining+n>=0&&adjusted+n<=2147483647;submit.disabled=!ok;f.querySelector('[data-preview]').textContent=ok?`Adjusted yield: ${adjusted+n} · Distributor balance: ${b.distributorRemaining+n} · Retailer inventory unchanged`:'Enter a valid nonzero adjustment.';};q.oninput=update;update();f.querySelector('[data-close]').onclick=()=>d.close();f.onsubmit=async e=>{e.preventDefault();if(submit.disabled||userRole!=='admin'||!confirm('Confirm distributor inventory adjustment?'))return;submit.disabled=true;const {error}=await supabaseClient.rpc('adjust_distributor_inventory',{p_barrel_id:b.id,p_adjustment:Number(q.value),p_notes:f.elements.notes.value});if(error){f.querySelector('[data-result]').textContent=error.message;update();return;}d.close();try{await syncAllFromSupabase({preserveView:true});const fresh=barrelsStore.find(x=>x.id===b.id);if(!fresh)throw new Error('Barrel unavailable after refresh');if(parent.isConnected){await feature027cPanel(parent,fresh,readOnly);if(parent.contains(document.getElementById('eb-distributor-lock-hint')))renderEditDistributorInventory(fresh);const receipt=parent.querySelector('[data-host-receipt]');if(receipt)receipt.disabled=!(fresh.distributorRemaining>0);}showToast('Adjustment recorded.','success');}catch(err){showToast('Adjustment recorded; refresh failed. Do not repeat.','warning');}};d.showModal();});
+      const choose=(label,fn,hostOnly=false,hostFirst=false)=>{const d=document.createElement('dialog');d.className='bg-oak-900 text-stone-100 border rounded-xl p-5';const stores=retailerDirectory.filter(r=>r.is_active&&(!hostOnly||r.name===b.primaryRetailer));if(hostFirst)stores.sort((a,c)=>Number(c.name===b.primaryRetailer)-Number(a.name===b.primaryRetailer));d.innerHTML=`<h2>${label}</h2><select class="bg-oak-950 p-2">${stores.map(r=>`<option>${escapeHTML(r.name)}</option>`).join('')}</select><button type="button" data-next>Continue</button> <button type="button" data-close>Cancel</button>`;document.body.append(d);d.onclose=()=>d.remove();d.querySelector('[data-close]').onclick=()=>d.close();d.querySelector('[data-next]').onclick=()=>{const v=d.querySelector('select').value;d.close();if(v)fn(v);};d.showModal();};
+      if(b.distributorRemaining>0)add('Record Distributor Receipt',()=>choose('Receiving retailer',v=>openRetailerDistributorReceipt(b.id,b.status==='upcoming',v),b.status==='upcoming'));
+      add('Transfer Retailer Inventory',()=>choose('Sending retailer',v=>openRetailerTransferDialog(b.id,v),false,true));
     }
 
     function updateOOTWindowStatusPill(b) {
@@ -4040,6 +4074,7 @@ function setupContextHowto(){
           <button type="button" data-save-record class="w-full rounded-lg bg-amber-600 text-white font-bold p-3">Save Record</button>
           <button type="button" data-close class="w-full rounded-lg border border-oak-700 p-3">Close</button>`;
         dialog.append(actions);
+        feature027cPanel(actions,b);
         const unsaved=()=>new URLSearchParams(new FormData(f)).toString()!==initial||
           new URLSearchParams(new FormData(pf)).toString()!==pickInitial;
         const reconcile=actions.querySelector("[data-test-reconcile]");
@@ -4143,6 +4178,7 @@ function setupContextHowto(){
       try {
       resetSticker("eb",b);
       renderEditDistributorInventory(b);
+      feature027cPanel(document.getElementById("eb-distributor-lock-hint").parentElement,b);
       document.getElementById("eb-id").value = b.id;
       document.getElementById("eb-code").value = b.code;
       document.getElementById("eb-name").value = b.name;
@@ -4526,7 +4562,7 @@ function setupContextHowto(){
 
     // Feature 027-05C: Store-to-store transfer UI. The database RPC is authoritative.
     let retailerTransferBusy = false;
-    async function openRetailerTransferDialog(barrelId) {
+    async function openRetailerTransferDialog(barrelId, adminSource) {
       if (!supabaseSession || !["admin","retailer"].includes(userRole) || retailerTransferBusy) return;
       let dialog = document.getElementById("ssw-retailer-transfer-dialog");
       if (!dialog) {
@@ -4546,7 +4582,7 @@ function setupContextHowto(){
         if (!validContext()) return;
         const activeStores = (stores || []).filter(r => r.is_active);
         const byName = name => activeStores.find(r => r.name === name);
-        const sourceStore = byName(assignedStoreName);
+        const sourceStore = byName(userRole==="admin"&&adminSource?adminSource:assignedStoreName);
         const candidates = barrelsStore.filter(b =>
           ["upcoming","active","completed"].includes(b.status) && Number(b.distributorInitial) > 0 &&
           sourceStore && (userRole === "admin" || sourceStore.id === retailerPortalLocationId));
@@ -4704,19 +4740,19 @@ function setupContextHowto(){
     // Feature 027: administrator correction history scoped to selected barrel.
     // Yield and physical receipt entry live in their respective release portals.
     let adminReceiptCorrectionBusy=false;
-    async function openAdminReceiptCorrections() {
+    async function openAdminReceiptCorrections(barrelId, readOnly=false) {
       if(userRole!=="admin" || !supabaseSession || adminReceiptCorrectionBusy)return;
-      const b=getActiveBarrel();
+      const b=barrelId?barrelsStore.find(x=>x.id===barrelId):getActiveBarrel();
       if(!b || Number(b.distributorInitial)<=0){showToast("Select a barrel with confirmed distributor inventory.","warning");return;}
       let dialog=document.getElementById("admin-receipt-corrections-dialog");
       if(!dialog){dialog=document.createElement("dialog");dialog.id="admin-receipt-corrections-dialog";
         dialog.className="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-3xl max-h-[85vh] overflow-auto";
         document.body.append(dialog);dialog.addEventListener("cancel",e=>{if(adminReceiptCorrectionBusy)e.preventDefault();});}
       dialog.innerHTML=`<div class="flex items-start justify-between gap-3">
-        <div><h2 class="font-display text-lg font-bold text-amber-400">Receipt History & Corrections</h2>
+        <div><h2 class="font-display text-lg font-bold text-amber-400">${readOnly?"Distributor Movement History":"Movement History & Corrections"}</h2>
           <p class="text-xs mt-1">${escapeHTML(b.code)} — ${escapeHTML(b.name)} · distributor remaining ${Number(b.distributorRemaining)||0}</p></div>
         <button id="ac-close" type="button" class="border border-oak-700 rounded-lg px-3 py-2">Close</button></div>
-        <p class="text-xs text-stone-400 my-3">Administrative receipt reversals only. Record new physical receipts in each store's Retailer Portal.</p>
+        <p class="text-xs text-stone-400 my-3">${readOnly?"Read-only movement history.":"Receipt reversals are controlled inventory corrections. Record new receipts through All Barrels or the Retailer Portal."}</p>
         <div id="ac-ledger" class="space-y-2">Loading receipt events…</div>
         <p id="ac-result" role="status" class="text-sm text-amber-300 mt-3"></p>`;
       dialog.querySelector("#ac-close").onclick=()=>{if(!adminReceiptCorrectionBusy)dialog.close();};
@@ -4724,20 +4760,23 @@ function setupContextHowto(){
       try{
         const [movements,retailers]=await Promise.all([
           supabaseClient.from("distributor_inventory_movements")
-            .select("id,retailer_id,movement_type,quantity,receipt_date,notes,previous_balance,resulting_balance,reverses_movement_id")
+            .select("id,retailer_id,movement_type,quantity,receipt_date,created_at,actor_user_id,notes,previous_balance,resulting_balance,reverses_movement_id")
             .eq("barrel_id",b.id).order("created_at",{ascending:false}),
           supabaseClient.from("retailers").select("id,name")
         ]);
         if(movements.error||retailers.error)throw movements.error||retailers.error;
         const ms=movements.data||[],stores=retailers.data||[];
+        const actorNames=new Map();
+        for(let i=0;i<ms.length;i+=100){const result=await supabaseClient.rpc("distributor_movement_actor_names",{p_ids:ms.slice(i,i+100).map(m=>m.id)});if(!result.error)for(const row of result.data||[])actorNames.set(row.movement_id,row.actor_name);}
+
         const ledger=dialog.querySelector("#ac-ledger");
         ledger.innerHTML=ms.length?ms.map(m=>{
           const left=Number(m.quantity)-(ms.filter(x=>x.reverses_movement_id===m.id).reduce((a,x)=>a+Number(x.quantity||0),0));
           return `<div class="border border-oak-700 rounded-lg p-3 text-xs space-y-2">
             <p>${escapeHTML(m.receipt_date||"")} · ${escapeHTML(m.movement_type||"")} · ${Number(m.quantity)||0} bottles · ${escapeHTML(stores.find(r=>r.id===m.retailer_id)?.name||"Distributor")}</p>
             <p class="text-stone-400">Distributor balance: ${Number(m.previous_balance)||0} → ${Number(m.resulting_balance)||0}</p>
-            <p class="text-stone-400">${escapeHTML(m.notes||"")}</p>
-            ${m.movement_type==="release"&&left>0?`<form class="ac-reversal space-y-2" data-id="${escapeHTML(m.id)}">
+            <p class="text-stone-400">Recorded: ${escapeHTML(m.created_at?new Date(m.created_at).toLocaleString():"—")} · Actor: ${escapeHTML(actorNames.get(m.id)||m.actor_user_id||"Unavailable")}</p><p class="text-stone-400">${escapeHTML(m.notes||"")}</p>
+            ${!readOnly&&["upcoming","active","completed"].includes(b.status)&&m.movement_type==="release"&&left>0?`<form class="ac-reversal space-y-2" data-id="${escapeHTML(m.id)}">
               <label class="block">Reverse bottles (max ${left})<input name="quantity" type="number" min="1" max="${left}" step="1" required class="block w-full p-2 bg-oak-950 rounded"></label>
               <label class="block">Reason<textarea name="reason" required class="block w-full p-2 bg-oak-950 rounded"></textarea></label>
               <button type="submit" class="border border-amber-500 text-amber-300 px-3 py-2 rounded-lg">Reverse Receipt</button></form>`:""}
@@ -8436,9 +8475,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       dialog.showModal();
     }
 
-    function openRetailerDistributorReceipt(barrelId, usePrimaryHost=false) {
+    function openRetailerDistributorReceipt(barrelId, usePrimaryHost=false, adminStore=null) {
       const b=barrelsStore.find(x=>x.id===barrelId);
-      const store=usePrimaryHost ? b?.primaryRetailer : assignedStoreName;
+      const store=usePrimaryHost ? b?.primaryRetailer : userRole==="admin"&&adminStore?adminStore:assignedStoreName;
       const selectedStore=retailerDirectory.find(r=>r.name===store && r.is_active);
       const locationId = usePrimaryHost || userRole==="admin" ? selectedStore?.id : retailerPortalLocationId;
       if(!["admin","retailer"].includes(userRole) || (usePrimaryHost && userRole!=="admin") ||
@@ -8456,7 +8495,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       form.querySelector(".rr-cancel").onclick=()=>{if(!busy)dialog.close();};
       form.onsubmit=async e=>{e.preventDefault();if(busy)return;const q=Number(form.elements.quantity.value),date=form.elements.date.value,notes=form.elements.notes.value;
         if(userRole!==receivingRole ||
-          (usePrimaryHost ? (b.primaryRetailer!==store) : assignedStoreName!==store) ||
+          (usePrimaryHost ? (b.primaryRetailer!==store) : receivingRole!=="admin" && assignedStoreName!==store) ||
           (receivingRole==="retailer" && retailerPortalLocationId!==receivingLocationId) ||
           !Number.isSafeInteger(q)||q<1||q>b.distributorRemaining||!date)return;
         if(!confirm(`Confirm physical receipt of ${q} bottles at ${store}?`))return;
