@@ -512,7 +512,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <button type="button" id="admin-barrel-inventory-corrections" data-action="admin-barrel-inventory-corrections" class="hidden px-4 py-2 rounded-xl border border-oak-700 text-stone-200 text-xs font-semibold">Receipt History & Corrections</button>
             <button type="button" id="admin-barrel-host-receipt" data-action="admin-host-receipt-current" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Record Host Receipt</button>
             <button type="button" id="admin-barrel-confirm-yield" data-action="admin-confirm-barrel-yield" class="hidden px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Confirm Barrel Yield</button>
-            <button type="button" id="admin-facebook-post" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Sample Facebook Announcement Post</button>
             <button type="button" id="admin-marketing-test-send" data-action="send-ssw-marketing-test" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs font-semibold">Send TEST OOT Announcement to Me</button>
             <button type="button" data-action="save-active-barrel" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
               Save Changes to Live DB
@@ -850,7 +849,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <p id="sandbox-order-message" class="text-xs" role="status" aria-live="polite"></p>
             </fieldset>
           </div>
-          <button type="button" data-action="preview-fulfillment-manifest-021" class="px-4 py-2 rounded-xl border border-emerald-500 text-emerald-300 text-xs">Shipping Manifest (021-03 Preview)</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-action="preview-fulfillment-manifest-021" class="px-4 py-2 rounded-xl border border-emerald-500 text-emerald-300 text-xs">SSW Shipping Manifest</button>
+            <button type="button" data-action="preview-fulfillment-manifest-brtc" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-300 text-xs">BRTC Shipping Manifest</button>
+          </div>
         </div>
 
         <label class="block text-xs text-stone-300">Search reference, member, or email<input id="oot-reference-search" type="search" placeholder="Name, email, or SSW-2026-000001" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
@@ -1047,7 +1049,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <h2 class="text-lg font-display font-bold text-sky-400">OOT Bottle Pull Sheet</h2>
             <p class="text-xs text-stone-400 mt-1">Retailer bottle set-asides and paid-only Shipping Coordinator pickup confirmations. Detailed SC collection and prior-coordinator custody lists remain in the separate SC Pull Sheet and manifest documents.</p>
           </div>
-          <div class="flex items-end gap-2">
+          <div class="flex flex-wrap items-end gap-2">
             <button type="button" id="oot-pull-refresh" class="px-3 py-2 rounded-lg bg-oak-900 border border-oak-700 text-xs text-amber-400">Refresh</button>
             <button type="button" id="oot-print-retailer" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Retailer Set-Asides</button><button type="button" id="oot-print-brtc" class="px-3 py-2 rounded-lg border border-amber-500 text-amber-300 font-bold text-xs">Print BRTC Pull Sheet</button><button type="button" id="oot-print-sc" class="px-3 py-2 rounded-lg bg-sky-700 text-white font-bold text-xs">Print SC Collection Sheet</button>
           </div>
@@ -2904,30 +2906,7 @@ function setupContextHowto(){
       });
       root.querySelectorAll('[data-action="save-active-barrel"],[data-action="add-picker-row"],[data-action="remove-picker-row"],#admin-barrel-host-receipt,#admin-barrel-confirm-yield,#admin-barrel-inventory-corrections').forEach(x=>x.style.display='none');
       let btn=document.getElementById('feature027c-manage');if(!btn){btn=document.createElement('button');btn.id='feature027c-manage';btn.type='button';btn.className='border border-amber-500 rounded-xl px-4 py-2 text-amber-300 text-xs';btn.textContent='Manage in All Barrels';document.getElementById('admin-marketing-test-send').before(btn);}btn.onclick=()=>{switchView('barrels');openEditBarrelModal(b.id);};
-      document.getElementById('admin-facebook-post').onclick=openFeature027FacebookPost;
       feature027cPanel(document.getElementById('admin-release-notes'),b,true);
-    }
-    async function openFeature027FacebookPost(){
-      const id=document.getElementById('barrel-selector').value;
-      if(userRole!=='admin'||!barrelsStore.some(b=>b.id===id&&b.status==='active'))return;
-      const d=document.createElement('dialog');d.className='bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-full max-w-3xl';
-      d.innerHTML='<div class="space-y-3"><h2 class="text-lg font-bold text-amber-300">Sample Facebook Announcement Post</h2><p data-status role="status">Loading announcement…</p><textarea data-draft aria-label="Editable announcement" rows="18" class="w-full bg-oak-950 border border-oak-700 rounded-lg p-3" disabled></textarea><div class="flex flex-wrap gap-2"><button type="button" data-copy disabled class="border border-amber-500 rounded-lg p-2">Copy Post</button><button type="button" data-reset disabled class="border border-oak-700 rounded-lg p-2">Reset Draft</button><button type="button" data-close class="border border-oak-700 rounded-lg p-2">Close</button></div><p class="text-xs text-stone-400">Manually attach bottle photographs and tag admins, pickers and artists in Facebook. Nothing is posted automatically.</p></div>';
-      document.body.append(d);d.onclose=()=>d.remove();d.querySelector('[data-close]').onclick=()=>d.close();d.showModal();
-      const status=d.querySelector('[data-status]'),draft=d.querySelector('[data-draft]'),copy=d.querySelector('[data-copy]'),reset=d.querySelector('[data-reset]');
-      try{
-        const {data,error}=await supabaseClient.rpc('ssw_admin_facebook_announcement_context',{p_barrel_id:id});if(!d.isConnected)return;if(error)throw error;
-        if(data?.selected_barrel_id!==id||!Array.isArray(data.barrels)||!data.barrels.length||!data.barrels.some(b=>b.id===id))throw Error('Announcement context unavailable.');
-        const names=a=>(Array.isArray(a)?a:[]).map(x=>typeof x==='string'?x:x?.full_name||x?.name||'').filter(Boolean).join(', ');
-        const date=v=>v?new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(v)):'Not scheduled';
-        const money=v=>v==null?'Not available':'$'+Number(v).toFixed(2);
-        const schedule=b=>`OOT opens: ${date(b.oot_window_open)}\nOOT closes: ${date(b.oot_window_close)}`;
-        const shared=data.barrels.every(b=>b.oot_window_open===data.barrels[0].oot_window_open&&b.oot_window_close===data.barrels[0].oot_window_close);
-        const warnings=[];if(!data.drop_date)warnings.push('Missing drop date; selected barrel only.');if(data.barrels.some(b=>!b.oot_window_open||!b.oot_window_close))warnings.push('Missing OOT schedule; review before posting.');
-        const lines=[data.barrels.length===1?'SSW Barrel Pick Announcement':'SSW Barrel Pick Announcements'];
-        for(const b of data.barrels){const age=b.age_statement==='stated'?[b.age_years?`${b.age_years} years`:'',b.age_months?`${b.age_months} months`:''].filter(Boolean).join(' ')||'Not available':'Unstated / NAS';lines.push('',b.name,`${b.distillery} — ${b.product_name}`,`Age: ${age}`,`Proof: ${b.proof??'Not available'}`,`Retail: ${money(b.retail_cost)} + tax (${money(b.taxed_bottle_price)} total)`);if(b.tasting_notes?.trim())lines.push('',b.tasting_notes);if(names(b.pickers))lines.push('Pickers: '+names(b.pickers));if(b.has_sticker&&b.artist_name)lines.push('Sticker artist: '+b.artist_name);if(!shared)lines.push(schedule(b));}
-        lines.push('','Local release details will be posted on MM/DD/YYYY (admin will fill this in.).','','Out-of-town members: https://ssw-barreltracker.vercel.app/');if(shared)lines.push(schedule(data.barrels[0]));if(names(data.admins))lines.push('','SSW Admins: '+names(data.admins));
-        const original=lines.join('\n');draft.value=original;draft.disabled=false;copy.disabled=false;reset.disabled=false;status.textContent=warnings.join(' ');reset.onclick=()=>{draft.value=original;status.textContent=warnings.join(' ');};copy.onclick=async()=>{try{await navigator.clipboard.writeText(draft.value);status.textContent='Copied. '+warnings.join(' ');}catch{draft.focus();draft.select();status.textContent='Clipboard unavailable. Press Command+C or Ctrl+C to copy.';}};
-      }catch(err){status.textContent='Unable to generate announcement: '+err.message;}
     }
     async function feature027cPanel(parent,b,readOnly=false){
       parent.querySelector('[data-027c-panel]')?.remove();const panel=document.createElement('section');panel.setAttribute('data-027c-panel','');panel.className='border border-oak-700 rounded-xl p-3 space-y-3 mt-3 text-xs';parent.append(panel);
@@ -4075,13 +4054,6 @@ function setupContextHowto(){
         actions.className="space-y-3 border-t border-amber-500/30 pt-4 mt-5";
         actions.innerHTML=`
           
-          ${b.code==="2027-4R-001"&&Number(fresh.distributor_bottles_initial)===0? `<div class="border border-amber-600/60 bg-oak-950 rounded-xl p-3 space-y-2">
-            <h3 class="font-bold text-amber-300 text-sm">TEST-0096 — Legacy Inventory Reconciliation</h3>
-            <p class="text-xs text-stone-300">This sandbox test barrel contains an unbacked 150-bottle G&amp;G allocation. Before recording actual simulated distributor yield, clear that legacy allocation using the protected admin-only transaction. This does NOT record distributor inventory or receipts.</p>
-            <label class="block text-xs">Reason for test-only reconciliation<input data-test-reconcile-reason maxlength="1000" class="block w-full mt-1 rounded bg-oak-900 border border-oak-700 p-2" value="Clear unbacked legacy 150-bottle test allocation before lifecycle fixture initialization"></label>
-            <button type="button" data-test-reconcile class="w-full rounded border border-amber-500 text-amber-300 p-2 font-semibold">Clear Unbacked 150-Bottle Test Allocation</button>
-            <p data-test-reconcile-status class="text-xs text-amber-300" role="status"></p>
-          </div>`:""}
           <div class="border border-oak-700 bg-oak-950 rounded-xl p-3 space-y-2">
             <h3 class="font-bold text-sm text-amber-300">Inventory Receiving</h3>
             <p class="text-xs text-stone-400">Distributor yield is confirmed during PICKED → UPCOMING. For older UPCOMING barrels with no confirmed yield, use Admin Barrel Management. Record only bottles physically delivered to the host here; distribute to other stores in the Retailer Portal.</p>
@@ -4101,26 +4073,6 @@ function setupContextHowto(){
         feature027cPanel(actions,b);
         const unsaved=()=>new URLSearchParams(new FormData(f)).toString()!==initial||
           new URLSearchParams(new FormData(pf)).toString()!==pickInitial;
-        const reconcile=actions.querySelector("[data-test-reconcile]");
-        if(reconcile)reconcile.onclick=async()=>{
-          if(editingBarrel)return;
-          if(unsaved()){showToast("Save or revert unsaved changes before reconciling inventory.","warning");return;}
-          const reason=actions.querySelector("[data-test-reconcile-reason]")?.value.trim()||"";
-          const message=actions.querySelector("[data-test-reconcile-status]");
-          if(reason.length<10){message.textContent="Enter a specific reconciliation reason of at least 10 characters.";return;}
-          if(!confirm("Clear the unbacked 150-bottle G&G allocation for TEST-0096-LIFECYCLE? This is a test-data reconciliation only; distributor inventory is not created."))return;
-          editingBarrel=true;reconcile.disabled=true;message.textContent="Checking exact test fixture baseline and recording audited correction…";
-          try{
-            const {data,error}=await supabaseClient.rpc("admin_reconcile_test0096_legacy_allocation",{
-              p_barrel_id:b.id,p_expected_bottles:150,p_reason:reason
-            });
-            if(error)throw error;
-            dialog.close();
-            await syncAllFromSupabase({preserveView:true});
-            showToast("TEST-0096 legacy "+Number(data)+"-bottle allocation cleared. Record distributor yield using Admin Barrel Management.","success");
-          }catch(err){message.textContent="No correction saved: "+(err.message||String(err))+". Refresh before retrying.";}
-          finally{editingBarrel=false;reconcile.disabled=false;}
-        };
         actions.querySelector("[data-close]").onclick=()=>{
           if(editingBarrel)return;
           if(unsaved()&&!confirm("Discard unsaved changes to this record?"))return;
@@ -5884,15 +5836,16 @@ function setupContextHowto(){
     }
 
     // Feature 021 Rev01: read-only fulfillment validation, independent of payment queue.
-    function buildFulfillmentSnapshot(orders, prior, links, shipments) {
+    function buildFulfillmentSnapshot(orders, prior, links, shipments, source) {
       const groups=new Map(), issues=[], seen=new Set(), blocked=[];
+      const sourceOrders=orders.filter(o=>(o.referral_source==="BRTC"?"BRTC":"SSW")===source);
       const byShipment=new Map(shipments.map(s=>[s.id,s]));
       const latest=new Map();
       for(const s of shipments) if(s.member_user_id && s.confirmed_at && !s.closed_at){
         const old=latest.get(s.member_user_id);
         if(!old || s.confirmed_at>old.confirmed_at) latest.set(s.member_user_id,s);
       }
-      for(const o of orders){
+      for(const o of sourceOrders){
         if(o.paid_status!=="Paid" || !["Pending","Held"].includes(o.shipment_status) || !["Ship","Mule/Proxy"].includes(o.fulfillment_method)) continue;
         if(seen.has(o.id)) throw Error("Duplicate order ID"); seen.add(o.id);
         const lines=prior.filter(p=>p.oot_request_id===o.id), qty=o.bottles_requested;
@@ -5917,8 +5870,8 @@ function setupContextHowto(){
     // Feature 021-03 — read-only recipient manifest. All output is derived from
     // the same approved Rev01 eligibility/consolidation snapshot.
     let manifest021Snapshot = null;
-    async function previewFulfillmentManifest021(button) {
-      if(userRole!=="admin"||!supabaseSession)return;
+    async function previewFulfillmentManifest021(button, source="SSW") {
+      if(userRole!=="admin"||!supabaseSession||!["SSW","BRTC"].includes(source))return;
       const sessionId=supabaseSession.user.id;
       button.disabled=true;
       try {
@@ -5933,14 +5886,17 @@ function setupContextHowto(){
             if(data.length<200)return rows;
           }
         }
-        const orders=await page("oot_requests","id,order_reference,barrel_id,bottles_requested,paid_status,shipment_status,fulfillment_method,email,phone,fb_full_name,ship_first_name,ship_last_name,handoff_notes",q=>q.eq("paid_status","Paid").in("shipment_status",["Pending","Held"]).in("fulfillment_method",["Ship","Mule/Proxy"]));
+        const orders=await page("oot_requests","id,order_reference,barrel_id,bottles_requested,paid_status,shipment_status,fulfillment_method,referral_source,email,phone,fb_full_name,ship_first_name,ship_last_name,handoff_notes",q=>{
+          const eligible=q.eq("paid_status","Paid").in("shipment_status",["Pending","Held"]).in("fulfillment_method",["Ship","Mule/Proxy"]);
+          return source==="BRTC"?eligible.eq("referral_source","BRTC"):eligible.or("referral_source.eq.SSW,referral_source.is.null");
+        });
         const prior=await page("oot_request_prior_picks","id,oot_request_id,prior_pick_id,quantity");
         const links=await page("oot_consolidated_shipment_orders","order_id,shipment_id");
         const shipments=await page("oot_consolidated_shipments","id,member_user_id,destination,confirmed_at,closed_at");
         const barrels=await page("barrels","id,code,name");
         const picks=await page("prior_picks","id,code,name");
         if(userRole!=="admin"||supabaseSession?.user?.id!==sessionId)return;
-        const snapshot=buildFulfillmentSnapshot(orders,prior,links,shipments);
+        const snapshot=buildFulfillmentSnapshot(orders,prior,links,shipments,source);
         const ordersById=new Map(orders.map(o=>[o.order_reference,o]));
         const barrelById=new Map(barrels.map(b=>[b.id,b]));
         const pickById=new Map(picks.map(p=>[p.id,p]));
@@ -5961,7 +5917,9 @@ function setupContextHowto(){
               packingDetails.push(priorDescription);
             }
           }
-          return {method:g.method,count:g.count,firstName:String(d.first_name||""),lastName:String(d.last_name||""),name:g.method==="Ship"?
+          const packLines=[];
+          for(const item of g.orders){const order=ordersById.get(item.ref),barrel=barrelById.get(item.barrelId);packLines.push({name:String(barrel?.name||barrel?.code||"Unknown barrel"),quantity:item.current});for(const p of item.prior){const pick=pickById.get(p.id);packLines.push({name:"Prior Pick: "+String(pick?.name||pick?.code||"Unknown prior pick"),quantity:p.quantity});}}
+          return {key:g.key,method:g.method,count:g.count,packLines,firstName:String(d.first_name||""),lastName:String(d.last_name||""),name:g.method==="Ship"?
             [d.first_name,d.last_name].filter(Boolean).join(" "):
             (primary?.fb_full_name||"Unknown member"),
             street:String(d.street||""),unit:String(d.unit||""),city:String(d.city||""),state:String(d.state||""),zip:String(d.zip||""),
@@ -5971,7 +5929,7 @@ function setupContextHowto(){
         });
         rows.sort((a,b)=>(a.method==="Ship"?0:1)-(b.method==="Ship"?0:1)||b.count-a.count||a.name.localeCompare(b.name));
         const packages=buildShipmentPackages021(rows);
-        manifest021Snapshot={rows,packages,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
+        manifest021Snapshot={source,rows,packages,issues:snapshot.issues,blocked:snapshot.blocked,generated:new Date().toISOString()};
         renderFulfillmentManifest021();
       }catch(e){showToast("Shipping manifest preview failed: "+e.message,"warning");}
       finally{button.disabled=false;}
@@ -5994,16 +5952,29 @@ function setupContextHowto(){
         if(![recipient.firstName,recipient.lastName,recipient.street,recipient.city,recipient.state,recipient.zip].every(v=>typeof v==="string"&&v.trim()))throw Error("Shipping label destination incomplete for "+recipient.name);
         let remaining=recipient.count;
         const totalPackages=Math.ceil(remaining/6);
+        const firstPackage=packages.length;
         for(let index=1;remaining>0;index++){
           const bottles=Math.min(6,remaining);
           const dimensions=sizes[bottles];
           packages.push({
             ...recipient,
-            packageNumber:index,packageCount:totalPackages,bottles,
+            packageNumber:index,packageCount:totalPackages,bottles,contents:[],
             weightLb:Math.ceil(3.5*bottles+0.5),
             ...dimensions
           });
           remaining-=bottles;
+        }
+        let boxIndex=0,boxRemaining=packages[firstPackage]?.bottles||0;
+        for(const line of recipient.packLines||[]){
+          let quantity=line.quantity;
+          while(quantity>0){
+            const box=packages[firstPackage+boxIndex];
+            if(!box)throw Error("Bottle-to-box allocation exceeded recipient quantity");
+            const assigned=Math.min(quantity,boxRemaining);
+            box.contents.push({name:line.name,quantity:assigned});
+            quantity-=assigned;boxRemaining-=assigned;
+            if(boxRemaining===0){boxIndex++;boxRemaining=packages[firstPackage+boxIndex]?.bottles||0;}
+          }
         }
       }
       return packages;
@@ -6023,7 +5994,7 @@ function setupContextHowto(){
       const file=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
       const url=URL.createObjectURL(file);
       const a=document.createElement("a");
-      a.href=url;a.download="ssw_shipping_label_import_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      a.href=url;a.download=manifest021Snapshot.source.toLowerCase()+"_shipping_label_import_"+manifest021Snapshot.generated.slice(0,10)+".csv";
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
@@ -6059,17 +6030,17 @@ function setupContextHowto(){
       const file=new Blob(["\uFEFF"+supplies021Csv()],{type:"text/csv;charset=utf-8"});
       const url=URL.createObjectURL(file);
       const a=document.createElement("a");a.href=url;
-      a.download="ssw_packaging_supplies_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      a.download=manifest021Snapshot.source.toLowerCase()+"_packing_supplies_"+manifest021Snapshot.generated.slice(0,10)+".csv";
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function supplies021Print(){
       const x=supplies021Data(), esc=escapeHTML;
       const items=x.entries.map(e=>"<tr><td>"+esc(e.name)+"</td><td>"+esc(e.quantity)+"</td><td>"+esc(e.notes)+"</td></tr>").join("");
-      const html='<!doctype html><html><head><meta charset="utf-8"><title>SSW Packaging Supply List</title>'+
+      const html='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHTML(manifest021Snapshot.source)+' Packing Supplies</title>'+
         '<style>@page{size:letter portrait;margin:0.6in}body{font:11pt Arial,sans-serif;color:#111}h1{font-size:18pt}'+
         'table{width:100%;border-collapse:collapse;table-layout:fixed}col.supply{width:39%}col.quantity{width:17%}col.notes{width:44%}th,td{border:1px solid #999;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word}th{background:#eee}tr{break-inside:avoid}'+
-        'p{font-size:10pt}</style></head><body><h1>Someone Say Whiskey — Packaging Supply List</h1>'+
+        'p{font-size:10pt}</style></head><body><h1>'+escapeHTML(manifest021Snapshot.source)+' — Packing Supplies</h1>'+
         '<p>Snapshot: '+esc(manifest021Snapshot.generated)+' | '+x.packages+' shipping packages | '+x.bottles+' shipping bottles</p>'+
         '<p>Based on approved six-bottle maximum and existing shipping cartons. Mule/Proxy excluded. Peanut and tape stock guidance is estimated.</p>'+
         '<table><colgroup><col class="supply"><col class="quantity"><col class="notes"></colgroup><thead><tr><th>Supply</th><th>Quantity / guidance</th><th>Notes</th></tr></thead><tbody>'+items+'</tbody></table></body></html>';
@@ -6080,9 +6051,9 @@ function setupContextHowto(){
     }
     function manifest021Csv(){
       if(!manifest021Snapshot)throw Error("No manifest snapshot");
-      const columns=["Method","Recipient","Street","Suite","City","State","ZIP","Email","Phone","Bottles","Order References","Bottle Details","Handoff Notes"];
+      const columns=["Method","Recipient","Street","Suite","City","State","ZIP","Email","Phone","Bottles","Order References","Bottle Details","Box Contents","Handoff Notes"];
       return [columns.map(sanitizeCSVCell).join(","),...manifest021Snapshot.rows.map(r=>[
-        r.method,r.name,r.street,r.unit,r.city,r.state,r.zip,r.email,r.phone,r.count,r.references,r.details,r.handoff
+        r.method,r.name,r.street,r.unit,r.city,r.state,r.zip,r.email,r.phone,r.count,r.references,r.details,manifest021Snapshot.packages.filter(p=>p.key===r.key).map(p=>"Box "+p.packageNumber+" of "+p.packageCount+": "+p.contents.map(x=>x.quantity+" x "+x.name).join("; ")).join(" | "),r.handoff
       ].map(sanitizeCSVCell).join(","))].join("\r\n");
     }
     function manifest021Export(){
@@ -6090,7 +6061,7 @@ function setupContextHowto(){
       const file=new Blob(["\uFEFF"+manifest021Csv()],{type:"text/csv;charset=utf-8"});
       const url=URL.createObjectURL(file);
       const a=document.createElement("a");a.href=url;
-      a.download="ssw_shipping_manifest_021_"+manifest021Snapshot.generated.slice(0,10)+".csv";
+      a.download=manifest021Snapshot.source.toLowerCase()+"_shipping_manifest_"+manifest021Snapshot.generated.slice(0,10)+".csv";
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
@@ -6113,12 +6084,13 @@ function setupContextHowto(){
             (contact?'<p><b>Contact:</b> '+esc(contact)+'</p>':'')+
 
             '<p><b>Bottles to '+(group.method==="Ship"?'pack':'hand over')+':</b> '+esc(r.packingDetails)+'</p>'+
+            (group.method==="Ship"?'<p><b>Box contents:</b> '+snapshot.packages.filter(p=>p.key===r.key).map(p=>'Box '+p.packageNumber+' of '+p.packageCount+' — '+p.contents.map(x=>x.quantity+' × '+esc(x.name)).join('; ')).join('<br>')+'</p>':'')+
             (r.handoff?'<p class="note"><b>Handoff notes:</b> '+esc(r.handoff)+'</p>':'')+
             '</article>';
         }).join("");
         return '<section class="'+(group.method==="Mule/Proxy"?"handoff-section":"")+'"><h2>'+esc(group.heading)+'</h2><p class="instructions">'+esc(group.instruction)+'</p>'+items+'</section>';
       }).join("");
-      return '<!doctype html><html><head><meta charset="utf-8"><title>SSW Fulfillment Manifest</title>'+
+      return '<!doctype html><html><head><meta charset="utf-8"><title>'+esc(snapshot.source)+' Fulfillment Manifest</title>'+
         '<style>@page{size:letter portrait;margin:0.55in}*{box-sizing:border-box}body{font:11pt/1.35 Arial,Helvetica,sans-serif;color:#161616;margin:0}'+
         'h1{font-size:18pt;margin:0 0 5pt}h2{font-size:13pt;margin:22pt 0 7pt;padding:7pt 9pt;background:#e9e9e9;border-left:4pt solid #555}'+
         '.meta{font-size:9pt;margin:0 0 14pt;color:#444}.instructions{font-size:9.5pt;margin:0 0 11pt}'+
@@ -6127,7 +6099,7 @@ function setupContextHowto(){
         '.count{font-weight:bold;white-space:nowrap}.recipient p{margin:6pt 0 0;overflow-wrap:anywhere;word-break:normal}'+
         '.note{background:#f5f5f5;padding:5pt}section{break-before:auto}.handoff-section{break-inside:avoid;page-break-inside:avoid}h2{break-after:avoid}'+
         '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>'+
-        '<h1>Someone Say Whiskey — Fulfillment Manifest</h1>'+
+        '<h1>'+esc(snapshot.source)+' — Fulfillment Manifest</h1>'+
         '<p class="meta">Snapshot: '+esc(snapshot.generated)+' | '+snapshot.rows.length+' recipient groups | '+
           snapshot.rows.reduce((n,r)=>n+r.count,0)+' bottles | Paid/Pending and Paid/Held only</p>'+
         sections+'</body></html>';
@@ -6146,9 +6118,9 @@ function setupContextHowto(){
       const dialog=document.createElement("dialog");
       dialog.id="ssw-manifest-021-dialog";
       dialog.className="rounded-2xl bg-oak-950 text-stone-100 border border-amber-600 p-5 max-w-5xl w-[95vw] max-h-[85vh] overflow-auto";
-      const head=document.createElement("h2");head.textContent="Feature 021 — Shipping Manifest (Preview)";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
+      const head=document.createElement("h2");head.textContent=s.source+" Shipping Manifest";head.className="text-xl font-bold mb-2";dialog.appendChild(head);
       const summary=document.createElement("p");summary.className="text-xs mb-3";summary.textContent=
-        s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Paid/Pending or Paid/Held only; Ship and Mule/Proxy. No fulfillment changes.";dialog.appendChild(summary);
+        s.source+" orders · "+s.rows.length+" recipient group(s) · "+s.rows.reduce((n,r)=>n+r.count,0)+" bottle(s). Paid/Pending or Paid/Held only; Ship and Mule/Proxy. No fulfillment changes.";dialog.appendChild(summary);
       const table=document.createElement("table");table.className="w-full text-xs border-collapse mb-4";
       const headers=["Method","Recipient / Destination","Bottles","Bottle details"];
       const tr=document.createElement("tr");
@@ -6165,21 +6137,22 @@ function setupContextHowto(){
       table.appendChild(tbody);dialog.appendChild(table);
       const packageTitle=document.createElement("h3");
       packageTitle.className="font-bold mb-2 text-amber-200";
-      packageTitle.textContent="Shipping Label Packages — 021-05";
+      packageTitle.textContent="Shipping Label Packages";
       dialog.appendChild(packageTitle);
       const packageNote=document.createElement("p");packageNote.className="text-xs mb-3";
-      packageNote.textContent=s.packages.length+" shipping package(s), "+s.packages.reduce((n,p)=>n+p.bottles,0)+" bottles. Weight in pounds; dimensions in inches. One CSV row per physical box; no Mule/Proxy labels.";
+      packageNote.textContent=s.packages.length+" shipping package(s), "+s.packages.reduce((n,p)=>n+p.bottles,0)+" bottles. Bottle contents are listed by box. Weight in pounds; dimensions in inches. One CSV row per physical box; no Mule/Proxy labels.";
       dialog.appendChild(packageNote);
       const packageTable=document.createElement("table");packageTable.className="w-full text-xs border-collapse mb-4";
       const pHead=document.createElement("thead"),pHeader=document.createElement("tr");
-      for(const name of ["Recipient","Package","Bottles","Size L × W × H (in)","Weight (lb)"]){
+      for(const name of ["Recipient","Package","Bottles","Bottles in box","Size L × W × H (in)","Weight (lb)"]){
         const th=document.createElement("th");th.textContent=name;th.className="border border-stone-600 p-2 text-left";pHeader.appendChild(th);
       }
       pHead.appendChild(pHeader);packageTable.appendChild(pHead);
       const pBody=document.createElement("tbody");
       for(const p of s.packages){
         const row=document.createElement("tr");
-        for(const value of [p.name,p.packageNumber+" of "+p.packageCount,String(p.bottles),p.length+" × "+p.width+" × "+p.height,p.weightLb.toFixed(0)]){
+        const boxContents=p.contents.map(x=>x.quantity+" × "+x.name).join("; ");
+        for(const value of [p.name,p.packageNumber+" of "+p.packageCount,String(p.bottles),boxContents,p.length+" × "+p.width+" × "+p.height,p.weightLb.toFixed(0)]){
           const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2";row.appendChild(td);
         }
         pBody.appendChild(row);
@@ -6187,7 +6160,7 @@ function setupContextHowto(){
       packageTable.appendChild(pBody);dialog.appendChild(packageTable);
       const supplies=supplies021Data();
       const supplyTitle=document.createElement("h3");supplyTitle.className="font-bold mb-2 text-amber-200";
-      supplyTitle.textContent="Packaging Supply List — 021-06";dialog.appendChild(supplyTitle);
+      supplyTitle.textContent="Packing Supplies";dialog.appendChild(supplyTitle);
       const supplyInfo=document.createElement("p");supplyInfo.className="text-xs mb-2";
       supplyInfo.textContent=supplies.packages+" shipping boxes / "+supplies.bottles+" shipping bottles. Peanut and tape estimates are stock guidance, not precise consumption.";
       dialog.appendChild(supplyInfo);
@@ -6203,7 +6176,7 @@ function setupContextHowto(){
       for(const e of supplies.entries){const tr=document.createElement("tr");for(const value of [e.name,e.quantity,e.notes]){const td=document.createElement("td");td.textContent=value;td.className="border border-stone-700 p-2 align-top whitespace-normal break-words";td.style.overflowWrap="anywhere";tr.appendChild(td);}supplyBody.appendChild(tr);}
       supplyTable.appendChild(supplyBody);dialog.appendChild(supplyTable);
       const buttons=document.createElement("div");buttons.className="flex flex-wrap gap-2";
-      for(const [label,fn] of [["Download Manifest CSV",manifest021Export],["Download Label Import CSV (021-05)",manifest021LabelsExport],["Download Supply List CSV (021-06)",supplies021Export],["Print Supply List / PDF",supplies021Print],["Print / Save Shipping Manifest PDF",manifest021Print],["Close",()=>dialog.close()]]){
+      for(const [label,fn] of [["Download Shipping Manifest CSV",manifest021Export],["Download Shipping Label CSV",manifest021LabelsExport],["Download Packing Supplies CSV",supplies021Export],["Print / Save Packing Supplies PDF",supplies021Print],["Print / Save Shipping Manifest PDF",manifest021Print],["Close",()=>dialog.close()]]){
         const b=document.createElement("button");b.type="button";b.textContent=label;b.className="border border-amber-500 rounded-lg px-4 py-2 text-xs";b.addEventListener("click",fn);buttons.appendChild(b);}
       dialog.appendChild(buttons);dialog.addEventListener("close",()=>dialog.remove());
       document.body.appendChild(dialog);dialog.showModal();
@@ -9441,7 +9414,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             void performOOTSandbox023Action("provision", btn);
             break;
           case "preview-fulfillment-manifest-021":
-            void previewFulfillmentManifest021(btn);
+            void previewFulfillmentManifest021(btn,"SSW");
+            break;
+          case "preview-fulfillment-manifest-brtc":
+            void previewFulfillmentManifest021(btn,"BRTC");
             break;
           case "toggle-oot-shipment":
             toggleOOTShipmentStatus(btn.dataset.orderId, btn);
@@ -9540,7 +9516,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById('view-oot')?.addEventListener('click',handleOOTCutoffAction);
       document.getElementById("oot-pull-retailer")?.addEventListener("change", renderOOTPullSheetRows);
       document.getElementById("feature027a-named-print")?.addEventListener("click",printFeature027aNamedSheet);
-      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);      document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
+      document.getElementById("oot-pull-refresh")?.addEventListener("click", loadOOTPullSheet);
+      document.getElementById("oot-print-retailer")?.addEventListener("click",()=>printOOTPullSheet("retailer"));
       document.getElementById("oot-print-brtc")?.addEventListener("click",()=>printOOTPullSheet("brtc"));
       document.getElementById("oot-print-sc")?.addEventListener("click",()=>printOOTPullSheet("sc"));
       document.getElementById("oot-setaside-list")?.addEventListener("click", handleOOTSetAsideAction);
