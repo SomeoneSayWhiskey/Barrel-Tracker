@@ -1595,17 +1595,30 @@ function howtoValidateArticle(a,selected,sandbox){
  }
  return a;
 }
-function howtoRenderText(target,content,doc=document,sectionPrefix="howto-section-"){
+function howtoCreateFigure(doc,asset){
+ const fig=doc.createElement("figure");fig.className="space-y-2 my-4";
+ const img=doc.createElement("img");img.alt=asset.alt_text;img.className="max-w-full rounded-lg";img.draggable=false;img.hidden=true;
+ const loading=doc.createElement("p");loading.textContent="Loading screenshot…";loading.className="text-sm text-stone-300";
+ const caption=doc.createElement("figcaption");caption.textContent=asset.caption;caption.className="text-sm";fig.append(loading,img,caption);return {figure:fig,image:img,loading};
+}
+function howtoRenderText(target,content,doc=document,sectionPrefix="howto-section-",assets=[]){
  target.replaceChildren();
  const nav=doc.createElement("nav");nav.setAttribute("aria-label","Article sections");nav.className="space-y-1";
- const body=doc.createElement("div");body.className="space-y-2";let list=null,kind="",count=0;
+ const body=doc.createElement("div");body.className="space-y-2";let list=null,kind="",count=0;const used=new Set(),imageElements=new Map(),assetByFilename=new Map();
+ for(const asset of assets){const filename=asset.path.split("/").pop().toLowerCase();if(/^[a-f0-9]{64}\.(png|jpg|webp)$/.test(filename)&&!assetByFilename.has(filename))assetByFilename.set(filename,asset)}
  for(const line of content.split(/\r?\n/)){
+ const image=/^\s*\[\[screenshot:([a-f0-9]{64}\.(?:png|jpg|webp))\]\]\s*$/i.exec(line);
+ if(image){list=null;kind="";const key=image[1].toLowerCase(),asset=assetByFilename.get(key);if(asset){const fig=howtoCreateFigure(doc,asset);body.append(fig.figure);used.add(key);imageElements.set(key,fig)}else{const missing=doc.createElement("p");missing.textContent="Screenshot unavailable.";missing.className="text-sm text-stone-300";body.append(missing)}continue}
+ if(line.includes("[[screenshot:")){list=null;kind="";const missing=doc.createElement("p");missing.textContent="Screenshot unavailable.";missing.className="text-sm text-stone-300";body.append(missing);continue}
  const heading=/^(#{1,3})\s+(.+)$/.exec(line),bullet=/^\s*[-*]\s+(.+)$/.exec(line),number=/^\s*(\d+)\.\s+(.+)$/.exec(line);
  if(heading){list=null;kind="";const el=doc.createElement("h"+(heading[1].length+1));el.textContent=heading[2];el.id=sectionPrefix+(++count);el.tabIndex=-1;el.className="font-semibold text-amber-400 mt-4";body.append(el);const button=doc.createElement("button");button.type="button";button.textContent=heading[2];button.className="block text-left underline text-amber-400";button.addEventListener("click",()=>{el.focus();el.scrollIntoView({block:"start"})});nav.append(button);continue}
  if(bullet||number){const next=bullet?"ul":"ol";if(kind!==next||!list){list=doc.createElement(next);list.className=next==="ul"?"list-disc pl-6":"list-decimal pl-6";if(number)list.start=Number(number[1]);body.append(list);kind=next}const li=doc.createElement("li");li.textContent=bullet?bullet[1]:number[2];list.append(li);continue}
  list=null;kind="";if(!line.trim())continue;const el=doc.createElement("p");el.textContent=line;el.className="whitespace-pre-wrap break-words";body.append(el);
  }
- if(count){const label=doc.createElement("p");label.textContent="In this article";label.className="font-semibold";nav.prepend(label);target.append(nav)}target.append(body);
+ if(count){const label=doc.createElement("p");label.textContent="In this article";label.className="font-semibold";nav.prepend(label);target.append(nav)}target.append(body);return {used,imageElements};
+}
+function howtoAppendUnplacedAssets(target,assets,used,imageElements,doc=document){
+ for(const asset of assets){const key=asset.path.split("/").pop().toLowerCase();if(used.has(key)||imageElements.has(key))continue;const fig=howtoCreateFigure(doc,asset);target.append(fig.figure);imageElements.set(key,fig)}
 }
 let howtoEpoch=0, howtoRows=[], howtoQuery="", howtoCategory="", howtoSandbox=false, howtoAbort=null;
 const ht=id=>document.getElementById("howto-"+id);
@@ -1660,6 +1673,29 @@ async function howtoReadBounded(res,limit=2097152){
  if(!total)throw Error("Attachment unavailable");
  const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}return bytes.buffer;
 }
+async function howtoLoadArticleAssets(a,token,signal,valid,imageElements){
+ let allLoaded=true;
+ const fail=fig=>{if(fig){fig.image.removeAttribute("src");fig.image.hidden=true;fig.loading.textContent="Screenshot unavailable in this view.";fig.loading.hidden=false}};
+ for(let i=0;i<a.assets.length;i++){
+ const x=a.assets[i],filename=x.path.split("/").pop().toLowerCase(),fig=imageElements.get(filename);
+ if(!fig){allLoaded=false;continue}
+ try{
+ const res=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/howto-asset-delivery",{method:"POST",headers:{Authorization:"Bearer "+token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({article_id:a.article_id,path:x.path}),cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
+ if(!valid())return null;
+ const mime={png:"image/png",jpg:"image/jpeg",webp:"image/webp"}[x.path.split(".").pop()];
+ if(!res.ok||res.headers.get("Content-Type")!==mime)throw Error("Attachment unavailable");
+ const bytes=await howtoReadBounded(res);if(!valid())return null;if(bytes.byteLength>2097152||!bytes.byteLength)throw Error("Attachment unavailable");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(!valid())return null;if(hash!==x.path.split("/")[1].split(".")[0])throw Error("Attachment unavailable");
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:mime}))});if(!valid())return null;
+ fig.image.src=data;fig.image.hidden=false;fig.loading.hidden=true;
+ }catch(error){
+ if(!valid())return null;
+ allLoaded=false;fail(fig);
+ if(error instanceof TypeError){for(let j=i+1;j<a.assets.length;j++)fail(imageElements.get(a.assets[j].path.split("/").pop().toLowerCase()));break}
+ }
+ }
+ return allLoaded;
+}
 async function howtoOpen(selected){
  if(!howtoRows.includes(selected)||currentView!=="howto")return;
  ++howtoEpoch;howtoAbort?.abort();howtoAbort=new AbortController();const signal=howtoAbort.signal,valid=howtoGuard(howtoEpoch);
@@ -1668,18 +1704,9 @@ async function howtoOpen(selected){
  const result=await supabaseClient.rpc("howto_get_article",{p_article:selected.article_id});if(!valid())return;if(result.error)throw Error("Unavailable");
  const a=howtoValidateArticle(result.data,selected,howtoSandbox),target=ht("article");
  target.append(htButton("Back to results",()=>{++howtoEpoch;howtoAbort?.abort();void refreshHowtoPreservingFilters()}),htNode("h2",a.title,"text-2xl text-amber-400"),htNode("p",a.article_id+" · Version "+a.version+" · Reviewed "+a.reviewed_at+" · Website "+a.website_version,"text-sm text-stone-300"));
- const body=htNode("div","","space-y-2");howtoRenderText(body,a.content);target.append(body);
- target.classList.remove("hidden");target.tabIndex=-1;target.focus();ht("status").textContent="Authorized on-screen viewing only.";
- for(const x of a.assets){
- const res=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/howto-asset-delivery",{method:"POST",headers:{Authorization:"Bearer "+supabaseSession.access_token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({article_id:a.article_id,path:x.path}),cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
- if(!valid())return;
- const mime={png:"image/png",jpg:"image/jpeg",webp:"image/webp"}[x.path.split(".").pop()];
- if(!res.ok||res.headers.get("Content-Type")!==mime)throw Error("Attachment unavailable");
- const bytes=await howtoReadBounded(res);if(!valid())return;if(bytes.byteLength>2097152||!bytes.byteLength)throw Error("Attachment unavailable");
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(!valid())return;if(hash!==x.path.split("/")[1].split(".")[0])throw Error("Attachment unavailable");
- const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:mime}))});if(!valid())return;
- const fig=htNode("figure","","space-y-2"),img=document.createElement("img");img.alt=x.alt_text;img.src=data;img.className="max-w-full rounded-lg";img.draggable=false;fig.append(img,htNode("figcaption",x.caption,"text-sm"));target.append(fig);
- }
+ const body=htNode("div","","space-y-2"),rendered=howtoRenderText(body,a.content,document,"howto-section-",a.assets);target.append(body);howtoAppendUnplacedAssets(target,a.assets,rendered.used,rendered.imageElements);
+ target.classList.remove("hidden");target.tabIndex=-1;target.focus();ht("status").textContent=a.assets.length?"Loading protected screenshots…":"Authorized on-screen viewing only.";
+ const assetsLoaded=await howtoLoadArticleAssets(a,supabaseSession.access_token,signal,valid,rendered.imageElements);if(!valid())return;ht("status").textContent=assetsLoaded?"Authorized on-screen viewing only.":"Article text loaded; one or more screenshots could not be displayed.";
  const related=howtoRows.filter(x=>x!==selected&&x.label===selected.label);if(related.length){target.append(htNode("h3","Related articles","font-semibold"));for(const x of related)target.append(htButton(x.title,()=>void howtoOpen(x)))}
  }catch(_){if(valid())clearHowto({message:"Article unavailable. Refresh documentation to try again."})}
 }
@@ -1715,15 +1742,8 @@ async function openContextHowto(trigger,selectedId=null){
  const result=await supabaseClient.rpc("howto_get_article",{p_article:selectedId});if(!valid())return;if(result.error)throw Error("Unavailable");
  const a=howtoValidateArticle(result.data,selected,sandbox);
  target.replaceChildren(htButton("Back to portal help",()=>void openContextHowto(trigger)),htNode("h3",a.title,"text-xl text-amber-400"),htNode("p",a.article_id+" · Version "+a.version+" · Reviewed "+a.reviewed_at+" · Website "+a.website_version,"text-xs text-stone-300"));
- const body=htNode("div","","space-y-2");howtoRenderText(body,a.content,document,"context-howto-section-");target.append(body);
- for(const x of a.assets){
- const res=await fetch(DEFAULT_SUPABASE_URL+"/functions/v1/howto-asset-delivery",{method:"POST",headers:{Authorization:"Bearer "+token,apikey:DEFAULT_SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({article_id:a.article_id,path:x.path}),cache:"no-store",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
- if(!valid())return;const mime={png:"image/png",jpg:"image/jpeg",webp:"image/webp"}[x.path.split(".").pop()];if(!res.ok||res.headers.get("Content-Type")!==mime)throw Error("Unavailable");
- const bytes=await howtoReadBounded(res);if(!valid())return;
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");if(!valid())return;if(hash!==x.path.split("/")[1].split(".")[0])throw Error("Unavailable");
- const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([bytes],{type:mime}))});if(!valid())return;
- const fig=htNode("figure","","space-y-2"),img=document.createElement("img");img.alt=x.alt_text;img.src=data;img.className="max-w-full rounded-lg";img.draggable=false;fig.append(img,htNode("figcaption",x.caption,"text-sm"));target.append(fig);
- }
+ const body=htNode("div","","space-y-2"),rendered=howtoRenderText(body,a.content,document,"context-howto-section-",a.assets);target.append(body);howtoAppendUnplacedAssets(target,a.assets,rendered.used,rendered.imageElements);
+ await howtoLoadArticleAssets(a,token,signal,valid,rendered.imageElements);if(!valid())return;
  }catch(_){if(valid())target.replaceChildren(htNode("p","Documentation unavailable. Close help and try again."))}
 }
 function setupContextHowto(){
