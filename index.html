@@ -802,15 +802,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
 </section>
 <section id="view-reports" class="hidden space-y-6">
       <h1 class="font-display font-bold text-xl text-amber-400">Reports</h1>
-<div class="glass-card rounded-2xl p-5 space-y-3" id="marketing-reports-history">
-  <div class="flex justify-between items-center gap-2 flex-wrap">
-    <h2 class="font-display font-bold text-lg text-amber-400">Marketing Announcement History</h2>
-    <button type="button" id="marketing-reports-refresh" class="rounded-xl border border-amber-500 text-amber-300 px-3 py-2 text-xs">Refresh History</button>
-  </div>
-  <p class="text-xs text-stone-400">Release, opening, dispatch mode, recipients, accepted sends, suppressed members, provider failures and uncertain outcomes. No duplicate email sends for the same opening.</p>
-  <div id="marketing-history-list" class="overflow-x-auto text-sm" aria-live="polite">Loading history…</div>
-</div>
-      <div class="glass-card rounded-xl p-4 space-y-2">
+<div class="glass-card rounded-xl p-4 space-y-2">
         <h2 class="text-sm font-semibold text-stone-200">OOT Member History</h2>
         <p class="text-xs text-stone-400">Review cross-drop member purchases, historical totals and existing CSV exports.</p>
         <button id="tab-history" type="button" data-action="switch-view" data-view="history" class="admin-only hidden px-4 py-2 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-2 border border-amber-500/40 bg-oak-900 text-amber-300 hover:bg-oak-800 cursor-pointer">
@@ -818,7 +810,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <span>OOT History</span>
             </button>
       </div>
-      <div id="bottle-sales-report" class="glass-card rounded-2xl p-6 space-y-4" hidden>
+<div id="bottle-sales-report" class="glass-card rounded-2xl p-6 space-y-4" hidden>
         <h2 class="font-display font-bold text-lg text-amber-400">Bottle Sales and Returns</h2>
         <p class="text-xs text-stone-400">Recorded retailer transactions only. Historical undated sales and OOT orders are excluded. Dates use Central time.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -831,6 +823,70 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <p id="bs-status" role="status" class="text-xs text-stone-400"></p>
         <div id="bs-results" class="overflow-x-auto"></div>
       </div>
+
+      <div id="barrel-performance-report" class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="font-display font-bold text-lg text-amber-400">Barrel Performance &amp; Trending</h2>
+            <p class="text-xs text-stone-400 mt-1">Archived barrels only. Sellout timing uses the retained Feature 004 zero-inventory timestamp. Historical archives without a reliable timer are excluded.</p></div>
+          <span class="rounded-full border border-amber-500/40 px-3 py-1 text-[11px] text-amber-300">Admin report</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="text-xs">Distillery<select id="bp-distillery" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"><option value="">All distilleries</option></select></label>
+          <label class="text-xs">Pick Name<select id="bp-pick" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"><option value="">All pick names</option></select></label>
+          <label class="text-xs">Product<select id="bp-product" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"><option value="">All products</option></select></label>
+          <label class="text-xs">Age statement<select id="bp-age-statement" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"><option value="">All ages</option><option value="stated">Stated</option><option value="nas">Unstated</option></select></label>
+          <label class="text-xs">Age from (years)<input id="bp-age-min" type="number" min="0" step="any" placeholder="Any" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+          <label class="text-xs">Age through (years)<input id="bp-age-max" type="number" min="0" step="any" placeholder="Any" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+          <label class="text-xs">Proof from<input id="bp-proof-min" type="number" min="0" step="any" placeholder="Any" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+          <label class="text-xs">Proof through<input id="bp-proof-max" type="number" min="0" step="any" placeholder="Any" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+          <label class="text-xs">MSRP from<input id="bp-msrp-min" type="number" min="0" step="0.01" placeholder="$0.00" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+          <label class="text-xs">MSRP through<input id="bp-msrp-max" type="number" min="0" step="0.01" placeholder="Any" class="block w-full bg-oak-950 border border-oak-700 rounded p-2 mt-1"></label>
+        </div>
+        <fieldset class="border border-oak-700 rounded-xl p-3"><legend class="px-1 text-xs font-semibold text-amber-300">Columns to display and export</legend>
+          <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs" id="bp-column-options">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="distillery" checked>Distillery</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="pick" checked>Pick Name</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="product" checked>Product</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="age" checked>Age</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="proof" checked>Proof</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="msrp" checked>MSRP</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="live" checked>OOT Form Live</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="sellout" checked>Sellout Date</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="days" checked>Days to Sell Out</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="bottles" checked>Retailer Yield</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="host" checked>Host Store</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="sc" checked>Shipping Coordinator</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-bp-col="coordinators" checked>Coordinators</label>
+          </div>
+        </fieldset>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="bp-run" type="button" class="bg-amber-600 hover:bg-amber-500 rounded px-4 py-2 text-sm font-bold text-oak-950">Apply filters</button>
+          <button id="bp-export" type="button" disabled class="border border-amber-500/50 rounded px-4 py-2 text-sm font-semibold text-amber-300 disabled:opacity-40">Export CSV</button>
+          <p id="bp-status" role="status" aria-live="polite" class="text-xs text-stone-400"></p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-oak-700 bg-oak-950/60 p-3"><div class="text-[11px] text-stone-400">Archived barrels in view</div><div id="bp-kpi-count" class="text-xl font-mono font-bold text-amber-300">—</div></div>
+          <div class="rounded-xl border border-oak-700 bg-oak-950/60 p-3"><div class="text-[11px] text-stone-400">Average days to sell out</div><div id="bp-kpi-days" class="text-xl font-mono font-bold text-emerald-300">—</div></div>
+          <div class="rounded-xl border border-oak-700 bg-oak-950/60 p-3"><div class="text-[11px] text-stone-400">Median MSRP</div><div id="bp-kpi-msrp" class="text-xl font-mono font-bold text-sky-300">—</div></div>
+        </div>
+        <div class="rounded-xl border border-oak-700 bg-oak-950/40 p-3 sm:p-4">
+          <h3 class="font-semibold text-amber-300 text-sm">MSRP vs. Days to Sell Out</h3>
+          <p class="text-[11px] text-stone-400 mt-1">Each point is one archived barrel. The MSRP axis spans $10 below the filtered minimum to $10 above its maximum, with a $0 floor.</p>
+          <div class="overflow-x-auto"><svg id="bp-chart" viewBox="0 0 960 410" role="img" aria-label="Scatter plot of MSRP and days to sell out" class="w-full min-w-[620px] h-auto mt-2"></svg></div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-oak-700">
+          <table class="w-full min-w-[980px] text-left text-xs"><thead id="bp-table-head" class="bg-oak-900 text-amber-300"></thead><tbody id="bp-table-body" class="divide-y divide-oak-800"></tbody></table>
+        </div>
+      </div>
+
+<div class="glass-card rounded-2xl p-5 space-y-3" id="marketing-reports-history">
+  <div class="flex justify-between items-center gap-2 flex-wrap">
+    <h2 class="font-display font-bold text-lg text-amber-400">Marketing Announcement History</h2>
+    <button type="button" id="marketing-reports-refresh" class="rounded-xl border border-amber-500 text-amber-300 px-3 py-2 text-xs">Refresh History</button>
+  </div>
+  <p class="text-xs text-stone-400">Release, opening, dispatch mode, recipients, accepted sends, suppressed members, provider failures and uncertain outcomes. No duplicate email sends for the same opening.</p>
+  <div id="marketing-history-list" class="overflow-x-auto text-sm" aria-live="polite">Loading history…</div>
+</div>
     </section>
 
     <section id="view-oot" class="hidden space-y-6">
@@ -2099,6 +2155,7 @@ function setupContextHowto(){
         renderAllBarrelsReport();
       } else if (view === "reports") {
         prepareBottleSalesReport();
+        prepareBarrelPerformanceReport();
         void refreshMarketingDashboard();
       } else if (view === "marketing") {
         void refreshMarketingDashboard();
@@ -2736,6 +2793,7 @@ function setupContextHowto(){
               gifts: Number(b.holdback_gifts) || 0
             },
             ootWindowOpen: b.oot_window_open ? b.oot_window_open.slice(0, 16) : "",
+            ootWindowOpenISO: b.oot_window_open || "",
             ootWindowClose: b.oot_window_close ? b.oot_window_close.slice(0, 16) : "",
             splits,
             retailerSplitRecords: splitRecordsByBarrel[b.id] || {},
@@ -3398,6 +3456,112 @@ function setupContextHowto(){
           const body=table.createTBody();rows.forEach(r=>add(body,[r.sales_day,barrelsStore.find(b=>b.id===r.barrel_id)?.code||r.barrel_id,retailerDirectory.find(t=>t.id===r.retailer_id)?.name||r.retailer_id,r.gross_sales,r.returns,r.net_sales],"td"));
           add(table.createTFoot(),["Total","","",...totals],"th");out.append(table);status.textContent=rows.length?rows.length+" daily records":"No recorded transactions match these filters.";
         }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor)status.textContent="Report unavailable: "+e.message;}finally{button.disabled=false;}
+      };
+    }
+
+    function prepareBarrelPerformanceReport(){
+      const root=document.getElementById("barrel-performance-report");if(!root)return;
+      root.hidden=userRole!=="admin";
+      const status=document.getElementById("bp-status"),run=document.getElementById("bp-run"),exportButton=document.getElementById("bp-export");
+      if(root.hidden){status.textContent="";exportButton.disabled=true;return;}
+      const archived=barrelsStore.filter(b=>b.status==="archived");
+      const fill=(id,values,placeholder)=>{const el=document.getElementById(id),old=el.value;el.replaceChildren(new Option(placeholder,""));[...new Set(values.filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b)).forEach(v=>el.add(new Option(v,v)));if([...el.options].some(o=>o.value===old))el.value=old;};
+      fill("bp-distillery",archived.map(b=>b.distillery),"All distilleries");
+      fill("bp-pick",archived.map(b=>b.name),"All pick names");
+      fill("bp-product",archived.map(b=>b.product_name),"All products");
+      const columns=[
+        {key:"distillery",label:"Distillery",value:r=>r.distillery},
+        {key:"pick",label:"Pick Name",value:r=>r.name},
+        {key:"product",label:"Product",value:r=>r.product},
+        {key:"age",label:"Age",value:r=>r.age},
+        {key:"proof",label:"Proof",value:r=>r.proof},
+        {key:"msrp",label:"MSRP",value:r=>r.msrp==null?"":Number(r.msrp).toFixed(2)},
+        {key:"live",label:"OOT Form Live",value:r=>r.liveDate},
+        {key:"sellout",label:"Sellout Date",value:r=>r.selloutDate},
+        {key:"days",label:"Days to Sell Out",value:r=>r.days},
+        {key:"bottles",label:"Retailer Yield",value:r=>r.bottles},
+        {key:"host",label:"Host Store",value:r=>r.host},
+        {key:"sc",label:"Shipping Coordinator",value:r=>r.sc},
+        {key:"coordinators",label:"Coordinators",value:r=>r.coordinators}
+      ];
+      let filteredRows=[];
+      let missingTimerCount=0;
+      const selectedColumns=()=>columns.filter(c=>document.querySelector(`[data-bp-col="${c.key}"]`)?.checked);
+      const ageLabel=b=>b.age_statement==="nas"?"Unstated":b.age_statement==="stated"?[b.age_years==null?"":`${b.age_years} yr`,b.age_months==null?"":`${b.age_months} mo`].filter(Boolean).join(" "):"—";
+      const dayDiff=(start,end)=>{const a=centralDate(start),z=centralDate(end);if(!a||!z)return null;const [ay,am,ad]=a.split("-").map(Number),[zy,zm,zd]=z.split("-").map(Number);return Math.round((Date.UTC(zy,zm-1,zd)-Date.UTC(ay,am-1,ad))/86400000);};
+      const displayDate=t=>{const d=centralDate(t);return d||"—";};
+      const colorFor=name=>{let h=0;for(const c of String(name||""))h=(h*31+c.charCodeAt(0))|0;const colors=["#f97316","#38bdf8","#a78bfa","#34d399","#fb7185","#facc15","#2dd4bf","#c084fc","#60a5fa"];return colors[Math.abs(h)%colors.length];};
+      const readNumber=id=>{const v=document.getElementById(id).value;return v===""?null:Number(v);};
+      const drawChart=rows=>{
+        const svg=document.getElementById("bp-chart");
+        if(!rows.length){svg.innerHTML='<text x="480" y="200" text-anchor="middle" fill="#a8a29e" font-size="14">No archived barrels with reliable sellout timing match these filters.</text>';return;}
+        const W=960,H=410,L=76,R=24,T=20,B=58,iw=W-L-R,ih=H-T-B;
+        const prices=rows.map(r=>Number(r.msrp)).filter(Number.isFinite),days=rows.map(r=>r.days).filter(Number.isFinite);
+        const xmin=Math.max(0,Math.min(...prices)-10),xmax=Math.max(xmin+20,Math.max(...prices)+10),ymax=Math.max(10,Math.ceil(Math.max(...days,0)/10)*10);
+        const sx=x=>L+(x-xmin)/(xmax-xmin)*iw,sy=y=>T+ih-(y/ymax)*ih;let out="";
+        for(let i=0;i<=5;i++){const xv=xmin+(xmax-xmin)*i/5,yv=ymax*i/5,gy=T+ih-i*ih/5,gx=L+i*iw/5;out+=`<line x1="${L}" y1="${gy}" x2="${W-R}" y2="${gy}" stroke="#382e28"/><text x="${L-10}" y="${gy+4}" text-anchor="end" fill="#a8a29e" font-size="11">${Math.round(yv)}</text><line x1="${gx}" y1="${T}" x2="${gx}" y2="${T+ih}" stroke="#2b2420"/><text x="${gx}" y="${H-B+20}" text-anchor="middle" fill="#a8a29e" font-size="11">$${Math.round(xv)}</text>`;}
+        out+=`<line x1="${L}" y1="${T}" x2="${L}" y2="${T+ih}" stroke="#89745b"/><line x1="${L}" y1="${T+ih}" x2="${W-R}" y2="${T+ih}" stroke="#89745b"/><text x="${L+iw/2}" y="${H-8}" text-anchor="middle" fill="#eac84d" font-size="12" font-weight="700">MSRP</text><text transform="translate(17 ${T+ih/2}) rotate(-90)" text-anchor="middle" fill="#eac84d" font-size="12" font-weight="700">Calendar days to sell out</text>`;
+        rows.forEach((r,i)=>{const x=sx(Number(r.msrp)),y=sy(r.days),color=colorFor(r.name),offset=i%2?16:-10;out+=`<circle cx="${x}" cy="${y}" r="6.5" fill="${color}" stroke="#f5f0e8" stroke-width="1"><title>${escapeHTML(r.name)} — $${Number(r.msrp).toFixed(2)} MSRP, ${r.days} days</title></circle><text x="${x+9}" y="${y+offset}" fill="#f5f0e8" font-size="11" font-weight="600">${escapeHTML(r.name)}</text>`;});
+        svg.innerHTML=out;
+      };
+      const render=rows=>{
+        filteredRows=rows;
+        document.getElementById("bp-kpi-count").textContent=String(rows.length);
+        document.getElementById("bp-kpi-days").textContent=rows.length?(rows.reduce((a,r)=>a+r.days,0)/rows.length).toFixed(1):"—";
+        const prices=rows.map(r=>Number(r.msrp)).filter(Number.isFinite).sort((a,b)=>a-b),mid=Math.floor(prices.length/2);
+        document.getElementById("bp-kpi-msrp").textContent=!prices.length?"—":prices.length%2?`$${prices[mid].toFixed(2)}`:`$${((prices[mid-1]+prices[mid])/2).toFixed(2)}`;
+        const visible=selectedColumns();
+        const head=document.getElementById("bp-table-head"),body=document.getElementById("bp-table-body");
+        head.innerHTML=`<tr>${visible.map(c=>`<th class="p-2 whitespace-nowrap">${escapeHTML(c.label)}</th>`).join("")}</tr>`;
+        body.innerHTML=rows.length?rows.map(r=>`<tr class="hover:bg-oak-900/50">${visible.map(c=>`<td class="p-2 align-top">${escapeHTML(c.value(r)??"—")}</td>`).join("")}</tr>`).join(""):`<tr><td class="p-6 text-center text-stone-400" colspan="${Math.max(1,visible.length)}">No archived barrels with reliable sellout timing match these filters.</td></tr>`;
+        drawChart(rows);
+        exportButton.disabled=!rows.length;
+      };
+      run.onclick=async()=>{
+        if(userRole!=="admin"||run.disabled)return;
+        const actor=supabaseSession?.user?.id;run.disabled=true;exportButton.disabled=true;status.textContent="Loading archived barrel timing…";
+        try{
+          const ageMin=readNumber("bp-age-min"),ageMax=readNumber("bp-age-max"),proofMin=readNumber("bp-proof-min"),proofMax=readNumber("bp-proof-max"),msrpMin=readNumber("bp-msrp-min"),msrpMax=readNumber("bp-msrp-max");
+          if([[ageMin,ageMax,"Age"],[proofMin,proofMax,"Proof"],[msrpMin,msrpMax,"MSRP"]].some(([a,b])=>a!==null&&b!==null&&a>b))throw Error("Each lower filter value must be less than or equal to its upper value.");
+          const {data,error}=await supabaseClient.rpc("admin_barrel_archive_timestamps");if(error)throw error;
+          if(userRole!=="admin"||supabaseSession?.user?.id!==actor)return;
+          const timers=new Map((Array.isArray(data)?data:[]).map(r=>[r.barrel_id,r.zero_since]));
+          const base=barrelsStore.filter(b=>b.status==="archived");missingTimerCount=base.filter(b=>!timers.has(b.id)).length;
+          const distillery=document.getElementById("bp-distillery").value,pick=document.getElementById("bp-pick").value,product=document.getElementById("bp-product").value,ageStatement=document.getElementById("bp-age-statement").value;
+          const rows=[];
+          base.forEach(b=>{
+            const zeroSince=timers.get(b.id),live=b.ootWindowOpenISO;
+            if(!zeroSince||!live)return;
+            const days=dayDiff(live,zeroSince);if(days===null||days<0)return;
+            const ageMonths=b.age_statement==="stated"?(Number(b.age_years||0)*12+Number(b.age_months||0)):null;
+            const row={id:b.id,code:b.code||"",distillery:b.distillery||"",name:b.name||"",product:b.product_name||"",age:ageLabel(b),ageStatement:b.age_statement||"",ageMonths,proof:b.proof==null?null:Number(b.proof),msrp:b.retailCost==null?null:Number(b.retailCost),liveDate:displayDate(live),selloutDate:displayDate(zeroSince),zeroSince,days,bottles:b.retailerBottles??"",host:b.primaryRetailer||"—",sc:b.coordinators?.shipping||"—",coordinators:COORDINATOR_ROLES.map(c=>{const name=b.coordinators?.[c.key];return name?`${c.title}: ${name}`:""}).filter(Boolean).join("; ")||"—"};
+            if(distillery&&row.distillery!==distillery)return;if(pick&&row.name!==pick)return;if(product&&row.product!==product)return;
+            if(ageStatement&&row.ageStatement!==ageStatement)return;
+            if(ageMin!==null&&(row.ageMonths===null||row.ageMonths<ageMin*12))return;if(ageMax!==null&&(row.ageMonths===null||row.ageMonths>ageMax*12))return;
+            if(proofMin!==null&&(row.proof===null||row.proof<proofMin))return;if(proofMax!==null&&(row.proof===null||row.proof>proofMax))return;
+            if(msrpMin!==null&&(row.msrp===null||row.msrp<msrpMin))return;if(msrpMax!==null&&(row.msrp===null||row.msrp>msrpMax))return;
+            rows.push(row);
+          });
+          rows.sort((a,b)=>a.distillery.localeCompare(b.distillery)||a.name.localeCompare(b.name));render(rows);
+          status.textContent=`${rows.length} archived barrel(s) match. ${missingTimerCount} archived barrel(s) without a Feature 004 timer are excluded because their historical sellout dates are unknown.`;
+        }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor){status.textContent="Report unavailable: "+(e?.message||String(e));render([]);}}
+        finally{run.disabled=false;}
+      };
+      document.querySelectorAll("[data-bp-col]").forEach(el=>el.onchange=()=>render(filteredRows));
+      exportButton.onclick=()=>{
+        if(!filteredRows.length)return;
+        const visible=selectedColumns(),prices=filteredRows.map(r=>Number(r.msrp)).filter(Number.isFinite).sort((a,b)=>a-b),mid=Math.floor(prices.length/2),median=prices.length?(prices.length%2?prices[mid]:(prices[mid-1]+prices[mid])/2):null,avg=filteredRows.reduce((a,r)=>a+r.days,0)/filteredRows.length;
+        const lines=[
+          ["Barrel Performance & Trending"].map(sanitizeCSVCell).join(","),
+          ["Archived barrels",filteredRows.length].map(sanitizeCSVCell).join(","),
+          ["Average days to sell out",avg.toFixed(1)].map(sanitizeCSVCell).join(","),
+          ["Median MSRP",median==null?"":median.toFixed(2)].map(sanitizeCSVCell).join(","),
+          ["Sellout date source","Feature 004 zero_since; archived barrels without a reliable timer excluded"].map(sanitizeCSVCell).join(","),
+          "",
+          visible.map(c=>sanitizeCSVCell(c.label)).join(","),
+          ...filteredRows.map(r=>visible.map(c=>sanitizeCSVCell(c.value(r))).join(","))
+        ];
+        const blob=new Blob([lines.join("\r\n")],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`ssw_barrel_performance_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(url);
       };
     }
 
