@@ -1261,28 +1261,18 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <form id="sb-auth-form" class="space-y-4">
         <div class="space-y-3">
           <div>
-            <label class="block text-[11px] text-stone-400 mb-1">Supabase Project URL</label>
-            <input id="sb-url-input" type="url" required placeholder="https://xxxx.supabase.co"
-              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs font-mono text-stone-100">
-          </div>
-          <div>
-            <label class="block text-[11px] text-stone-400 mb-1">Supabase Anon Public Key</label>
-            <input id="sb-key-input" type="password" required placeholder="eyJhbGci..."
-              class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs font-mono text-stone-100">
-          </div>
-          <div>
-            <label class="block text-[11px] text-stone-400 mb-1">Admin or Store Email</label>
-            <input id="sb-login-email" type="email" required placeholder="admin@example.com"
+            <label for="sb-login-email" class="block text-[11px] text-stone-400 mb-1">Admin or Store Email</label>
+            <input id="sb-login-email" name="username" type="email" autocomplete="username" required placeholder="admin@example.com"
               class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs text-stone-100">
           </div>
           <div>
-            <label class="block text-[11px] text-stone-400 mb-1">Password</label>
-            <input id="sb-login-password" type="password" required placeholder="••••••••"
+            <label for="sb-login-password" class="block text-[11px] text-stone-400 mb-1">Password</label>
+            <input id="sb-login-password" name="current-password" type="password" autocomplete="current-password" required placeholder="••••••••"
               class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-xs text-stone-100">
           </div>
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow cursor-pointer">
-          Connect &amp; Sign In
+          Sign In
         </button>
         <button type="button" id="sb-forgot-password-open" class="w-full text-center text-amber-400 hover:text-amber-300 text-xs underline underline-offset-4 py-1">Forgot password?</button>
         <p class="text-xs text-stone-400 text-center">Having trouble signing in? Reach out to an admin for help.</p>
@@ -2203,12 +2193,7 @@ function setupContextHowto(){
     function openSupabaseAuthModal() {
       const modal = document.getElementById("supabase-auth-modal");
       if (!modal) return;
-      const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
-      const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
-      const urlInp = document.getElementById("sb-url-input");
-      const keyInp = document.getElementById("sb-key-input");
-      if (urlInp && savedUrl) urlInp.value = savedUrl;
-      if (keyInp && savedKey) keyInp.value = savedKey;
+      // Use the production connection configured in this source.
 
       const signedInPanel = document.getElementById("sb-signed-in-panel");
       const authForm = document.getElementById("sb-auth-form");
@@ -2322,15 +2307,10 @@ function setupContextHowto(){
 
     async function handleSupabaseSignIn(e) {
       e.preventDefault();
-      const url = document.getElementById("sb-url-input").value.trim();
-      const anonKey = document.getElementById("sb-key-input").value.trim();
       const email = document.getElementById("sb-login-email").value.trim();
       const password = document.getElementById("sb-login-password").value;
 
-      localStorage.setItem("ssw_sb_url", url);
-      localStorage.setItem("ssw_sb_key", anonKey);
-
-      const client = initSupabaseClient(url, anonKey);
+      const client = initSupabaseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
       if (!client) {
         showToast("Supabase SDK failed to load.", "warning");
         return;
@@ -9802,12 +9782,11 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       safeRefreshIcons();
 
       if (await handlePasswordEmailLink()) return;
-      const savedUrl = localStorage.getItem("ssw_sb_url") || DEFAULT_SUPABASE_URL;
-      const savedKey = localStorage.getItem("ssw_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
-      if (savedUrl && savedKey) {
-        initSupabaseClient(savedUrl, savedKey);
-        await syncAllFromSupabase();
-      }
+      // Clear obsolete browser overrides and initialize from the production configuration.
+      localStorage.removeItem("ssw_sb_url");
+      localStorage.removeItem("ssw_sb_key");
+      initSupabaseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+      await syncAllFromSupabase();
     });
   </script>
   <dialog id="oot-pickup-history-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-5 w-[95vw] max-w-xl max-h-[85vh] overflow-y-auto backdrop:bg-black/80" aria-label="Paid-only bottle pickup history"><div class="flex justify-between items-center gap-3 mb-3"><h2 class="font-display font-bold text-sky-400">Paid Pickup History</h2><button type="button" data-pickup-history-close class="border border-oak-700 rounded px-3 py-2 text-xs">Close</button></div><div data-pickup-history-content class="space-y-1"></div></dialog>
