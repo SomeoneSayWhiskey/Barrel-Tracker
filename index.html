@@ -250,7 +250,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p>Enter your email address and select Send verification code. Enter the six-digit code from your email and select Verify code. Check your spam or junk folder if the message does not arrive. Never share your verification code with anyone.</p>
 
             <h4 class="font-semibold text-amber-400">2. Complete your member and shipping information</h4>
-            <p>Accept the required terms. Enter your Facebook Full Name, email address and mobile phone number. After email verification, saved details may prefill the form. Review them for accuracy. Confirm the shipping recipient and address, including any apartment, suite or unit. Check the address for every request, even if it was prefilled.</p>
+            <p>Accept the required terms. Enter your Facebook Full Name, email address and mobile phone number. After email verification, saved details may prefill the form. Review them for accuracy. Confirm the shipping recipient and address, including any apartment, suite or unit. Check the address for every request, even if it was prefilled. After a successful order submission, the updated contact and shipping details are saved to your member profile for future requests.</p>
 
             <h4 class="font-semibold text-amber-400">3. Choose where you received the purchase link</h4>
             <p>Under Where did you receive the link for this purchase?, select the required choice: Someone Say Whiskey (SSW) if the link came from SSW, or BRTC if it came from Bourbon Real Talk Community. There is no default selection. Choose the source that matches the link you received. BRTC requests are coordinated by Randall Sullivan and follow the BRTC shipping workflow.</p>
@@ -259,7 +259,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <p>Choose from the releases shown as available and enter the quantity you want to request. Availability is subject to confirmation. If eligible prior picks are shown, you may select them as an optional bundle.</p>
 
             <h4 class="font-semibold text-amber-400">5. Choose fulfillment</h4>
-            <p>Select Ship or Mule / Local Proxy when that option applies. BRTC requests are shipped; choose Ship for BRTC. For Mule / Local Proxy, enter the required proxy name or handoff instructions in Mule / Proxy Notes. A blank note will prevent submission. Review the shipping or handoff information and calculated total shown by the form.</p>
+            <p>Select Ship or Mule / Local Proxy when that option applies. For Ship, each carton holds up to six bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle. For SSW, eligible held bottles count toward carton capacity. The exact shipping amount due with this order appears at Review Order. BRTC requests are shipped; choose Ship for BRTC. For Mule / Local Proxy, enter the required proxy name or handoff instructions in Mule / Proxy Notes. A blank note will prevent submission.</p>
 
             <h4 class="font-semibold text-amber-400">6. Choose a payment platform</h4>
             <p>After selecting releases, choose a Preferred Payment Platform from the available options. Payment is due within 24 hours of bottle award confirmation.</p>
@@ -396,9 +396,10 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div>
             <label class="block text-stone-400 mb-1">Fulfillment Method *</label>
             <select id="mem-fulfillment" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
-              <option value="Ship">Ship ($25 1st btl, +$5 ea. add'l)</option>
+              <option value="Ship">Ship (Costs calculated on next screen)</option>
               <option value="Mule/Proxy">Mule / Local Proxy ($0 S&amp;H)</option>
             </select>
+            <p id="mem-shipping-fee-help" class="text-[11px] text-stone-400 mt-1">Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle. Eligible held SSW bottles count toward carton capacity. The exact shipping amount due with this order appears at Review Order.</p>
             <div class="mt-3">
               <label class="block text-stone-400 mb-1" id="mem-handoff-label" for="mem-handoff-notes">Delivery Notes (Optional)</label>
               <input id="mem-handoff-notes" type="text" placeholder="Optional delivery instructions" aria-describedby="mem-handoff-help" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
@@ -416,8 +417,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <!-- Prior Picks Bundling -->
         <div id="mem-prior-picks-section" class="space-y-2.5 pt-2 border-t border-oak-800">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-semibold text-stone-200">Bundle Available Prior Picks (Optional — Saves on Combined Shipping)</label>
-            <span class="text-[11px] text-stone-400">+$5 S&amp;H per bundled bottle</span>
+            <label class="text-xs font-semibold text-stone-200">Bundle Available Prior Picks (Optional)</label>
+            <span class="text-[11px] text-stone-400">Shipping is calculated at order review.</span>
           </div>
           <div id="member-prior-picks-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           <div class="pt-2 text-xs">
@@ -429,15 +430,15 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <!-- Live Estimate & Submit Bar -->
         <div class="p-4 rounded-2xl bg-oak-950 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div class="text-[10px] uppercase tracking-wider text-stone-400">Estimated Total Before Consolidation Review</div>
+            <div class="text-[10px] uppercase tracking-wider text-stone-400">Bottle Subtotal (Shipping Not Included)</div>
             <div id="mem-est-total" class="text-2xl font-mono font-bold text-amber-400">$0.00</div>
-            <div id="mem-est-breakdown" class="text-[11px] text-stone-400">Select quantity above</div>
+            <div id="mem-est-breakdown" class="text-[11px] text-stone-400">Select quantities above. Shipping will be calculated on the next screen.</div>
           </div>
           <button id="mem-review-button" type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-oak-950 font-bold text-xs shadow-lg cursor-pointer transition">
             Review Order
           </button>
         </div>
-      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
+      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><p id="mem-profile-save-note" class="hidden text-xs text-stone-400">Submitting this order also saves your updated contact and shipping details to your member profile for future orders.</p><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
 
       <!-- Feature 026B-01: standalone member registration; available with no open OOT release. -->
@@ -8887,16 +8888,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       );
       const priorBottles = selectedPriors.reduce((sum, prior) =>
         sum + (Number.isInteger(prior.quantity) && prior.quantity > 0 ? prior.quantity : 0), 0);
-      const totalBottles = qty + priorBottles;
-      const method = document.getElementById("mem-fulfillment")?.value || "Ship";
-
       const currentSubtotal = selections.reduce((n,x)=>n+x.quantity*computeBarrelMetrics(barrelsStore.find(b=>b.id===x.barrel_id)).taxedPrice,0);
-      const firstShipFee = 25;
-      const additionalShipFee = 5;
-      const shipCost = method === "Ship" && totalBottles > 0
-        ? firstShipFee + Math.max(0, totalBottles - 1) * additionalShipFee
-        : 0;
-      const grandTotal = currentSubtotal + priorSubtotal + shipCost;
+      const bottleSubtotal = currentSubtotal + priorSubtotal;
 
       if (selections.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||!openMemberReleases().some(b=>b.id===x.barrel_id&&(effectiveMemberLimit(b)===null||x.quantity<=effectiveMemberLimit(b))))) {totalEl.textContent="Unavailable";breakdownEl.textContent="Select quantities within shared inventory and member limits.";return;}
       if (hasMissingPriorPrice || hasInvalidPriorQuantity) {
@@ -8907,17 +8900,19 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         return;
       }
 
-      totalEl.textContent = `$${grandTotal.toFixed(2)}`;
+      totalEl.textContent = `$${bottleSubtotal.toFixed(2)}`;
       const priorLabel = priorBottles
         ? ` • Prior picks: ${priorBottles} bottle(s) $${priorSubtotal.toFixed(2)}`
         : "";
-      breakdownEl.textContent = `Current releases: ${qty} bottle(s) $${currentSubtotal.toFixed(2)}${priorLabel} • ${method === "Ship" ? `S&H $${shipCost.toFixed(2)}` : "Proxy pickup $0.00"}`;
+      breakdownEl.textContent = `Current releases: ${qty} bottle(s) $${currentSubtotal.toFixed(2)}${priorLabel} • Shipping will be calculated on the next screen.`;
     }
 
     function syncMemberMuleNotesRequirement(){
       const method=document.getElementById("mem-fulfillment"),notes=document.getElementById("mem-handoff-notes"),label=document.getElementById("mem-handoff-label"),help=document.getElementById("mem-handoff-help");
       if(!method||!notes)return;
       const required=method.value==="Mule/Proxy";
+      const shippingHelp=document.getElementById("mem-shipping-fee-help");
+      if(shippingHelp)shippingHelp.classList.toggle("hidden",required);
       notes.required=required;
       notes.setCustomValidity(required&&!notes.value.trim()?"Mule/Proxy notes are required. Enter a proxy name or handoff instructions.":"");
       notes.placeholder=required?"Required: proxy name or handoff instructions":"Optional delivery instructions";
@@ -9035,8 +9030,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         const items=[...releases.map(x=>{const barrel=open.find(b=>b.id===x.barrel_id);return {name:barrel.name,quantity:x.quantity,price:computeBarrelMetrics(barrel).taxedPrice};}),...selectedPriors.map(x=>({name:x.checkbox.dataset.priorName,quantity:x.quantity,price:Number(x.checkbox.dataset.priorPrice)}))];
         const subtotal=items.reduce((n,x)=>n+Math.round(x.price*100)*x.quantity,0)/100;
         const count=items.reduce((n,x)=>n+x.quantity,0);
-        const shipping=newOrder.method==="Ship"?25+5*(count-1):0;
-        const lines=["SIMULATION ONLY — no order, reservation or email will be created.",...items.map(x=>`${x.name} — ${x.quantity} × ${money(x.price)} = ${money(x.quantity*x.price)}`),"Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(subtotal),"Shipping: "+money(shipping),"Estimated total: "+money(subtotal+shipping),"Previously held bottles are excluded from this simulation."];
+        const cartons=newOrder.method==="Ship"?Math.ceil(count/6):0;
+        const shipping=newOrder.method==="Ship"?5*count+20*cartons:0;
+        const lines=["SIMULATION ONLY — no order, reservation or email will be created.",...items.map(x=>`${x.name} — ${x.quantity} × ${money(x.price)} = ${money(x.quantity*x.price)}`),"Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(subtotal),...(newOrder.method==="Ship"?[`Shipping cartons (up to 6 bottles each): ${cartons}`]:[]),"Shipping due with this simulated order: "+money(shipping),"Estimated total: "+money(subtotal+shipping),"Previously held bottles are excluded from this simulation."];
         if(newOrder.method==="Mule/Proxy")lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship")lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
@@ -9058,13 +9054,18 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
         const lines=q.lines.map(l=>`${l.name} — ${l.quantity} × ${money(l.unit_price)} = ${money(l.subtotal)}`);
-        lines.push("Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal),"Shipping: "+money(q.shipping.shipping_total),"Total due upon award: "+money(q.order_total));
+        lines.push("Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal));
+        if(newOrder.method==="Ship"){
+          const heldBottles=Number(q.shipping.held_bottles||0),newBottles=Number(q.shipping.new_bottles||0),shipmentBottles=heldBottles+newBottles,cartons=Math.ceil(shipmentBottles/6);
+          lines.push(`Held bottles included: ${heldBottles}`,`New bottles in this order: ${newBottles}`,`Total bottles in shipment: ${shipmentBottles}`,`Cartons (up to 6 bottles each): ${cartons}`,"Shipping due with this order: "+money(q.shipping.shipping_total),"Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle in that carton.");
+        }else lines.push("Shipping: $0.00 (Mule / Proxy)");
+        lines.push("Total due upon award: "+money(q.order_total));
         if(sswMarketingOptIn)lines.push("Optional marketing: I separately confirmed my subscription to SSW OOT announcements; consent will be recorded only on successful order submission.");
-        if(q.shipping.consolidated) lines.push(`Previously held bottles: ${q.shipping.held_bottles}`,`Total consolidated bottles: ${q.shipping.held_bottles+q.shipping.new_bottles}`);
         if(newOrder.method==="Mule/Proxy") lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
         document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
+        document.getElementById("mem-profile-save-note").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
         document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
         document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
@@ -9077,7 +9078,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       adminPreview=false; adminPreviewMode="live"; sharedReleaseStock=new Map(); ++sharedStockRequest;
       const el=id=>document.getElementById(id);
       el("oot-member-form").reset();syncMemberMuleNotesRequirement();memberPending=null; memberVerifiedEmail=null; memberAuth=null;resetMemberCheckoutConsent();syncMemberReferralSource();
-      el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden");
+      el("mem-releases").replaceChildren(); el("mem-details").disabled=true; el("mem-details").classList.add("hidden"); el("mem-profile-save-note").classList.add("hidden");
       el("mem-auth").classList.remove("hidden"); el("mem-code-wrap").classList.add("hidden"); el("mem-restart").classList.add("hidden"); el("mem-review").classList.add("hidden"); el("admin-preview-banner").classList.add("hidden");
       el("mem-review-button").type="submit"; el("mem-final").disabled=false; el("mem-final").textContent="Submit OOT request"; el("mem-email").readOnly=false; el("mem-review-button").classList.remove("hidden"); memberStatus("");
     }
