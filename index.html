@@ -3459,6 +3459,32 @@ function setupContextHowto(){
       };
     }
 
+    let legacySelloutPermissionUid=null,legacySelloutPermission=false;
+    function canEditLegacySelloutDates(){
+      const uid=supabaseSession?.user?.id||"";
+      return userRole==="admin"&&!!uid&&uid===legacySelloutPermissionUid&&legacySelloutPermission;
+    }
+    async function openLegacySelloutDateEditor(barrelId){
+      if(!canEditLegacySelloutDates())return showToast("This account is not authorized to adjust historical sellout dates.","warning");
+      const b=barrelsStore.find(x=>x.id===barrelId);
+      if(!b||b.status!=="archived")return showToast("Only archived legacy barrels can be adjusted.","warning");
+      const {data,error}=await supabaseClient.rpc("admin_barrel_sellout_dates");
+      if(error)throw error;
+      const record=(Array.isArray(data)?data:[]).find(x=>x.barrel_id===barrelId);
+      if(!record)throw new Error("Sellout timing record was not returned for this barrel.");
+      if(record.date_source==="system_timer")return showToast("This barrel has Feature 004 timing. Its system timer remains the source of truth.","warning");
+      let dialog=document.getElementById("legacy-sellout-date-dialog");
+      if(!dialog){dialog=document.createElement("dialog");dialog.id="legacy-sellout-date-dialog";dialog.className="w-[min(94vw,34rem)] rounded-2xl border border-oak-700 bg-oak-950 p-0 text-stone-100 shadow-2xl backdrop:bg-black/70";document.body.append(dialog);}
+      const live=b.ootWindowOpenISO||"",liveDate=live?live.slice(0,10):"",dropDate=b.dropDate||"";
+      const calendarDays=(start,end)=>{if(!start||!end)return null;const [ay,am,ad]=start.slice(0,10).split("-").map(Number),[zy,zm,zd]=end.slice(0,10).split("-").map(Number);return Math.round((Date.UTC(zy,zm-1,zd)-Date.UTC(ay,am-1,ad))/86400000);};
+      dialog.innerHTML=`<form class="space-y-4 p-5" method="dialog"><div class="flex items-start justify-between gap-3"><div><h2 class="text-lg font-bold text-amber-300">Adjust Historical Sellout Date</h2><p class="text-sm text-stone-300 mt-1">${escapeHTML(b.code)} — ${escapeHTML(b.name)}</p></div><button type="button" data-close class="rounded border border-oak-700 px-3 py-1">Close</button></div><div class="grid grid-cols-2 gap-3"><label class="text-xs text-stone-300">Drop Date<input type="date" readonly value="${escapeHTML(dropDate)}" class="mt-1 w-full rounded border border-oak-700 bg-oak-900 px-3 py-2 text-stone-100"></label><label class="text-xs text-stone-300">OOT Form Live<input type="date" readonly value="${escapeHTML(liveDate)}" class="mt-1 w-full rounded border border-oak-700 bg-oak-900 px-3 py-2 text-stone-100"></label></div><label class="block text-xs text-stone-300">Historical Sellout Date<input name="sellout_date" type="date" required min="${escapeHTML(liveDate)}" max="${centralDate(new Date())}" value="${escapeHTML(record.sellout_date||"")}" class="mt-1 w-full rounded border border-oak-700 bg-oak-900 px-3 py-2 text-stone-100"><span class="block mt-1 text-stone-400">Same-day sellout is 0 days. Days are measured from OOT Form Live, the first official sale date.</span></label><p data-preview class="rounded-lg border border-oak-800 bg-oak-900/60 p-3 text-sm text-amber-200"></p><p data-result role="status" class="text-sm text-stone-300"></p><div class="flex justify-end gap-2"><button type="button" data-close class="rounded border border-oak-700 px-4 py-2">Cancel</button><button type="submit" class="rounded bg-amber-500 px-4 py-2 font-bold text-oak-950">Save Date</button></div></form>`;
+      const form=dialog.querySelector("form"),dateInput=form.elements.sellout_date,preview=dialog.querySelector("[data-preview]");
+      const update=()=>{const d=dateInput.value,days=liveDate&&d?calendarDays(liveDate,d):null;preview.textContent=days===null?"Enter the historical sellout date to preview days to sell out.":days<0?"Sellout date cannot be before OOT Form Live.":`Calculated time to sell out: ${days} calendar day(s) from OOT Form Live.`;};
+      dateInput.oninput=update;update();dialog.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>dialog.close());
+      form.onsubmit=async e=>{e.preventDefault();const days=liveDate?calendarDays(liveDate,dateInput.value):null;if(days===null||days<0){form.querySelector("[data-result]").textContent="This barrel needs an OOT Form Live date, and sellout cannot precede it.";return;}const submit=form.querySelector('[type="submit"]');submit.disabled=true;form.querySelector("[data-result]").textContent="Saving…";try{const result=await supabaseClient.rpc("admin_set_legacy_barrel_sellout_date",{p_barrel_id:b.id,p_sellout_date:dateInput.value});if(result.error)throw result.error;dialog.close();document.getElementById("bp-run")?.click();showToast("Historical sellout date saved.","success");}catch(err){form.querySelector("[data-result]").textContent=err?.message||String(err);submit.disabled=false;}};
+      dialog.showModal();
+    }
+
     function prepareBarrelPerformanceReport(){
       const root=document.getElementById("barrel-performance-report");if(!root)return;
       root.hidden=userRole!=="admin";
@@ -3523,18 +3549,18 @@ function setupContextHowto(){
         try{
           const ageMin=readNumber("bp-age-min"),ageMax=readNumber("bp-age-max"),proofMin=readNumber("bp-proof-min"),proofMax=readNumber("bp-proof-max"),msrpMin=readNumber("bp-msrp-min"),msrpMax=readNumber("bp-msrp-max");
           if([[ageMin,ageMax,"Age"],[proofMin,proofMax,"Proof"],[msrpMin,msrpMax,"MSRP"]].some(([a,b])=>a!==null&&b!==null&&a>b))throw Error("Each lower filter value must be less than or equal to its upper value.");
-          const {data,error}=await supabaseClient.rpc("admin_barrel_archive_timestamps");if(error)throw error;
+          const {data,error}=await supabaseClient.rpc("admin_barrel_sellout_dates");if(error)throw error;
           if(userRole!=="admin"||supabaseSession?.user?.id!==actor)return;
-          const timers=new Map((Array.isArray(data)?data:[]).map(r=>[r.barrel_id,r.zero_since]));
-          const base=barrelsStore.filter(b=>b.status==="archived");missingTimerCount=base.filter(b=>!timers.has(b.id)).length;
+          const timing=new Map((Array.isArray(data)?data:[]).map(r=>[r.barrel_id,r]));
+          const base=barrelsStore.filter(b=>b.status==="archived");missingTimerCount=base.filter(b=>!timing.get(b.id)?.sellout_date).length;
           const distillery=document.getElementById("bp-distillery").value,pick=document.getElementById("bp-pick").value,product=document.getElementById("bp-product").value,ageStatement=document.getElementById("bp-age-statement").value;
           const rows=[];
           base.forEach(b=>{
-            const zeroSince=timers.get(b.id),live=b.ootWindowOpenISO;
-            if(!zeroSince||!live)return;
-            const days=dayDiff(live,zeroSince);if(days===null||days<0)return;
+            const timingRow=timing.get(b.id),selloutDate=timingRow?.sellout_date,live=b.ootWindowOpenISO;
+            if(!selloutDate||!live)return;
+            const days=dayDiff(live,selloutDate);if(days===null||days<0)return;
             const ageMonths=b.age_statement==="stated"?(Number(b.age_years||0)*12+Number(b.age_months||0)):null;
-            const row={id:b.id,code:b.code||"",distillery:b.distillery||"",name:b.name||"",product:b.product_name||"",age:ageLabel(b),ageStatement:b.age_statement||"",ageMonths,proof:b.proof==null?null:Number(b.proof),msrp:b.retailCost==null?null:Number(b.retailCost),liveDate:displayDate(live),selloutDate:displayDate(zeroSince),zeroSince,days,bottles:b.retailerBottles??"",host:b.primaryRetailer||"—",sc:b.coordinators?.shipping||"—",coordinators:COORDINATOR_ROLES.map(c=>{const name=b.coordinators?.[c.key];return name?`${c.title}: ${name}`:""}).filter(Boolean).join("; ")||"—"};
+            const row={id:b.id,code:b.code||"",distillery:b.distillery||"",name:b.name||"",product:b.product_name||"",age:ageLabel(b),ageStatement:b.age_statement||"",ageMonths,proof:b.proof==null?null:Number(b.proof),msrp:b.retailCost==null?null:Number(b.retailCost),liveDate:displayDate(live),selloutDate:displayDate(selloutDate),zeroSince:selloutDate,days,bottles:b.retailerBottles??"",host:b.primaryRetailer||"—",sc:b.coordinators?.shipping||"—",coordinators:COORDINATOR_ROLES.map(c=>{const name=b.coordinators?.[c.key];return name?`${c.title}: ${name}`:""}).filter(Boolean).join("; ")||"—"};
             if(distillery&&row.distillery!==distillery)return;if(pick&&row.name!==pick)return;if(product&&row.product!==product)return;
             if(ageStatement&&row.ageStatement!==ageStatement)return;
             if(ageMin!==null&&(row.ageMonths===null||row.ageMonths<ageMin*12))return;if(ageMax!==null&&(row.ageMonths===null||row.ageMonths>ageMax*12))return;
@@ -3543,7 +3569,7 @@ function setupContextHowto(){
             rows.push(row);
           });
           rows.sort((a,b)=>a.distillery.localeCompare(b.distillery)||a.name.localeCompare(b.name));render(rows);
-          status.textContent=`${rows.length} archived barrel(s) match. ${missingTimerCount} archived barrel(s) without a Feature 004 timer are excluded because their historical sellout dates are unknown.`;
+          status.textContent=`${rows.length} archived barrel(s) match. ${missingTimerCount} archived barrel(s) have no recorded sellout date and are excluded.`;
         }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor){status.textContent="Report unavailable: "+(e?.message||String(e));render([]);}}
         finally{run.disabled=false;}
       };
@@ -3556,7 +3582,7 @@ function setupContextHowto(){
           ["Archived barrels",filteredRows.length].map(sanitizeCSVCell).join(","),
           ["Average days to sell out",avg.toFixed(1)].map(sanitizeCSVCell).join(","),
           ["Median MSRP",median==null?"":median.toFixed(2)].map(sanitizeCSVCell).join(","),
-          ["Sellout date source","Feature 004 zero_since; archived barrels without a reliable timer excluded"].map(sanitizeCSVCell).join(","),
+          ["Sellout date source","Feature 004 zero_since for system timed barrels; admin-entered historical date for eligible legacy barrels"].map(sanitizeCSVCell).join(","),
           "",
           visible.map(c=>sanitizeCSVCell(c.label)).join(","),
           ...filteredRows.map(r=>visible.map(c=>sanitizeCSVCell(c.value(r))).join(","))
@@ -3569,6 +3595,13 @@ function setupContextHowto(){
       renderShippingIssues();
       const tbody = document.getElementById("all-barrels-tbody");
       if (!tbody) return;
+      const permissionUid=userRole==="admin"?(supabaseSession?.user?.id||""):"";
+      if(permissionUid&&permissionUid!==legacySelloutPermissionUid){
+        legacySelloutPermissionUid=permissionUid;legacySelloutPermission=false;
+        supabaseClient.rpc("admin_can_adjust_legacy_sellout_dates").then(({data,error})=>{
+          if(!error&&supabaseSession?.user?.id===permissionUid){legacySelloutPermission=data===true;renderAllBarrelsReport();}
+        }).catch(()=>{});
+      }
 
       const inventory = barrelsStore.filter(b => ["active", "completed"].includes(b.status)).map(allBarrelInventory);
       document.getElementById("master-kpi-available").textContent = inventory.some(i => i.total === null) ? "Unavailable" : inventory.reduce((sum,i) => sum+i.total,0);
@@ -3651,6 +3684,7 @@ function setupContextHowto(){
               <div class="inline-flex items-center justify-end gap-1.5">
                 <button type="button" data-action="barrel-more-info" data-barrel-id="${safeId}" class="px-2 py-1 rounded-lg border border-oak-700 text-amber-300">More Info</button>
                 <button type="button" data-action="open-edit-barrel-modal" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer">Edit All</button>
+                ${b.status==="archived"&&canEditLegacySelloutDates()?`<button type="button" data-action="adjust-legacy-sellout-date" data-barrel-id="${safeId}" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-200 font-semibold cursor-pointer">Adjust Sellout Date</button>`:""}
               </div>
             </td>
           </tr>
@@ -9534,6 +9568,10 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             openReleaseInfo(btn.dataset.barrelId); break;
           case "edit-release-notes":
             openReleaseInfo(btn.dataset.barrelId,true); break;
+          case "adjust-legacy-sellout-date":
+            e.preventDefault();
+            Promise.resolve().then(()=>openLegacySelloutDateEditor(btn.dataset.barrelId)).catch(err=>showToast("Sellout date editor unavailable: "+(err?.message||String(err)),"warning"));
+            break;
           case "open-edit-barrel-modal":
             e.preventDefault();
             if (btn.dataset.opening === "true") break;
