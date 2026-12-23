@@ -1163,7 +1163,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <div class="glass-card rounded-2xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div><h2 class="font-display text-lg font-bold text-amber-400">Partner Store Inventory Overview</h2>
-          <p class="text-xs text-stone-400">Current active and completed barrel stock by retailer. Distributor-held bottles are separate and not sellable.</p></div>
+          <p class="text-xs text-stone-400">Active stores with remaining active or completed barrel inventory. Distributor-held bottles are shown separately and are not sellable.</p></div>
           <button id="store-overview-refresh" type="button" class="rounded-lg border border-amber-500 px-3 py-2 text-amber-300 text-xs">Refresh inventory</button>
         </div>
         <p id="store-overview-status" role="status" class="text-xs text-stone-300 mb-2"></p>
@@ -5371,7 +5371,7 @@ function setupContextHowto(){
       if(userRole!=="admin"||!supabaseSession)return;
       const head=document.getElementById("store-overview-head"),body=document.getElementById("store-overview-body"),foot=document.getElementById("store-overview-foot"),status=document.getElementById("store-overview-status");
       if(!head||!body||!foot)return;
-      const cols=retailerDirectory.map(r=>r.name);
+      const cols=retailerDirectory.filter(r=>r.is_active).map(r=>r.name);
       head.innerHTML=`<tr class="border-b border-oak-700 text-amber-300"><th class="p-2">Barrel</th>${cols.map(r=>`<th class="p-2 text-right">${escapeHTML(r)}</th>`).join("")}<th class="p-2 text-right">Store total</th><th class="p-2 text-right">Distributor-held</th><th class="p-2 text-right">Combined</th></tr>`;
       const names=new Map();
       try{const {data,error}=await supabaseClient.from("distributors").select("id,name");if(error)throw error;(data||[]).forEach(d=>names.set(d.id,d.name));}
@@ -5381,16 +5381,16 @@ function setupContextHowto(){
         if(!["active","completed"].includes(b.status))continue;
         if(b.status==="completed" && !priorPicks.some(p=>p.sourceBarrelId===b.id || (!p.sourceBarrelId&&p.code===b.code))){unknown++;continue;}
         const inv=allBarrelInventory(b);if(!inv.stock){unknown++;continue;}
-        const st=cols.reduce((sum,r)=>sum+(Number(inv.stock[r])||0),0)+(Number(inv.extra)||0);
+        const st=cols.reduce((sum,r)=>sum+(Number(inv.stock[r])||0),0);
+        if(st===0)continue;
         const dist=Math.max(0,Number(b.distributorRemaining)||0);
-        if(st===0&&dist===0)continue;
         cols.forEach(r=>totals[r]+=Number(inv.stock[r])||0);
         storesTotal+=st;distTotal+=dist;
-        rows.push(`<tr class="border-b border-oak-800"><td class="p-2"><div class="font-mono text-amber-300">${escapeHTML(b.code)}</div>${escapeHTML(b.name)}<div class="text-stone-400">${escapeHTML(b.status)}</div></td>${cols.map(r=>`<td class="p-2 text-right font-mono">${Number(inv.stock[r])||0?Number(inv.stock[r]):"—"}</td>`).join("")}<td class="p-2 text-right font-mono">${st||"—"}</td><td class="p-2 text-right">${dist?`<span class="font-mono">${dist}</span><div class="text-stone-400">${escapeHTML(names.get(b.distributorId)||"Distributor")}</div>`:"—"}</td><td class="p-2 text-right font-mono font-bold">${st+dist}</td></tr>`);
+        rows.push(`<tr class="border-b border-oak-800"><td class="p-2"><div class="font-mono text-amber-300">${escapeHTML(b.code)}</div>${escapeHTML(b.name)}<div class="text-stone-400">${escapeHTML(b.status)}</div></td>${cols.map(r=>`<td class="p-2 text-right font-mono">${Number(inv.stock[r])||0?Number(inv.stock[r]):"—"}</td>`).join("")}<td class="p-2 text-right font-mono">${st}</td><td class="p-2 text-right">${dist?`<span class="font-mono">${dist}</span><div class="text-stone-400">${escapeHTML(names.get(b.distributorId)||"Distributor")}</div>`:"—"}</td><td class="p-2 text-right font-mono font-bold">${st+dist}</td></tr>`);
       }
-      body.innerHTML=rows.join("")||`<tr><td class="p-4 text-stone-400" colspan="${cols.length+4}">No active/completed barrels with remaining stock.</td></tr>`;
-      foot.innerHTML=`<tr class="border-t border-amber-500 font-bold"><td class="p-2">Totals</td>${cols.map(r=>`<td class="p-2 text-right">${totals[r]||"—"}</td>`).join("")}<td class="p-2 text-right">${storesTotal}</td><td class="p-2 text-right">${distTotal}</td><td class="p-2 text-right">${storesTotal+distTotal}</td></tr>`;
-      status.textContent=(unknown?unknown+" barrel(s) omitted because authoritative inventory is unavailable. ":"")+"Excludes upcoming planned inventory. Inactive stores remain in historical totals. " + (allBarrelsPriorInventoryLoaded?"Completed inventory verified from Prior Picks.":"Completed stock may be unavailable.");
+      body.innerHTML=rows.join("")||`<tr><td class="p-4 text-stone-400" colspan="${cols.length+4}">No active or completed barrels have inventory at active stores.</td></tr>`;
+      foot.innerHTML=`<tr class="border-t border-amber-500 font-bold"><td class="p-2">Totals</td>${cols.map(r=>`<td class="p-2 text-right">${totals[r]||"—"}</td>`).join("")}<td class="p-2 text-right">${storesTotal}</td><td class="p-2 text-right">${distTotal||"—"}</td><td class="p-2 text-right">${storesTotal+distTotal}</td></tr>`;
+      status.textContent=(unknown?unknown+" barrel(s) omitted because authoritative inventory is unavailable. ":"")+"Shows active stores and barrels with remaining inventory at an active store. Distributor-held bottles are tallied separately. "+(allBarrelsPriorInventoryLoaded?"Completed inventory verified from Prior Picks.":"Completed stock may be unavailable.");
     }
 
     async function openDistributorDirectory(){
