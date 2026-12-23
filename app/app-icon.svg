@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#2b2118"/>
+  <path d="M177 72h158v57l-25 42v91l53 117v50H149v-50l53-117v-91l-25-42z" fill="#e6a343"/>
+  <path d="M207 128h98l-18 35v104l-47 104-47-104V163z" fill="#f6e8d1"/>
+  <path d="M207 266c29-21 70-21 98 0l-25 57h-48z" fill="#9f4c21"/>
+  <text x="256" y="449" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="52" fill="#fff7e8">SSW</text>
+</svg>
