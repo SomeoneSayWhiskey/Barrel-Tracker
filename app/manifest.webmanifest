@@ -1,0 +1,15 @@
+{
+  "id": "/app/",
+  "name": "Someone Say Whiskey Mobile",
+  "short_name": "SSW Mobile",
+  "description": "Member OOT access and mobile admin tasks for Someone Say Whiskey",
+  "start_url": "/app/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#17130f",
+  "theme_color": "#17130f",
+  "icons": [
+    {"src":"./app-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
