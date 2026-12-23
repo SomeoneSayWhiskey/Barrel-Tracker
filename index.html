@@ -895,6 +895,48 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
   <p class="text-xs text-stone-400">Release, opening, dispatch mode, recipients, accepted sends, suppressed members, provider failures and uncertain outcomes. No duplicate email sends for the same opening.</p>
   <div id="marketing-history-list" class="overflow-x-auto text-sm" aria-live="polite">Loading history…</div>
 </div>
+<div id="admin-activity-log-report" class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div><h2 class="font-display font-bold text-lg text-amber-400">Admin Activity Log</h2>
+      <p class="text-xs text-stone-400 mt-1">Read-only history of recorded administrative changes. Member contact and shipping details are omitted from change summaries.</p></div>
+    <span class="rounded-full border border-amber-500/40 px-3 py-1 text-[11px] text-amber-300">Admin report</span>
+  </div>
+  <p class="text-[11px] text-stone-400">The report starts with activity from Dec 21, 2026. Earlier development and legacy records are retained and can be included by clearing the From date.</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <label class="text-xs">Search barrel code, pick name, order reference, record ID, or actor email
+      <input id="aal-search" type="search" maxlength="100" placeholder="Example: 2026-SA-001 or SSW-2026-000031" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+    <label class="text-xs">Actor
+      <select id="aal-actor" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2"><option value="">Any actor</option></select>
+    </label>
+    <label class="text-xs">Record type
+      <select id="aal-table" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2"><option value="">All recorded types</option></select>
+    </label>
+    <label class="text-xs">Action
+      <select id="aal-action" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+        <option value="">All actions</option><option value="INSERT">Created</option><option value="UPDATE">Updated</option><option value="DELETE">Deleted</option>
+      </select>
+    </label>
+    <label class="text-xs">From (Central time)
+      <input id="aal-from" type="date" value="2026-12-21" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+    <label class="text-xs">Through (Central time)
+      <input id="aal-to" type="date" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button id="aal-run" type="button" class="bg-amber-600 hover:bg-amber-500 rounded px-4 py-2 text-sm font-bold text-oak-950">Search Activity</button>
+    <button id="aal-reset" type="button" class="border border-oak-700 rounded px-4 py-2 text-sm">Reset filters</button>
+    <p id="aal-status" role="status" aria-live="polite" class="text-xs text-stone-400"></p>
+  </div>
+  <div class="overflow-x-auto rounded-xl border border-oak-700">
+    <table class="w-full min-w-[880px] text-left text-xs">
+      <thead class="bg-oak-900 text-amber-300"><tr><th class="p-2">When</th><th class="p-2">Who</th><th class="p-2">Record</th><th class="p-2">Action and changes</th><th class="p-2">Details</th></tr></thead>
+      <tbody id="aal-results" class="divide-y divide-oak-800"><tr><td colspan="5" class="p-4 text-stone-400">Search to view recorded activity.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="flex justify-center"><button id="aal-more" type="button" class="hidden border border-amber-500/50 rounded px-4 py-2 text-xs text-amber-300">Load more</button></div>
+</div>
     </section>
 
     <section id="view-oot" class="hidden space-y-6">
@@ -2154,6 +2196,7 @@ function setupContextHowto(){
       } else if (view === "reports") {
         prepareBottleSalesReport();
         prepareBarrelPerformanceReport();
+        prepareAdminActivityLogReport();
         void refreshMarketingDashboard();
       } else if (view === "marketing") {
         void refreshMarketingDashboard();
@@ -3445,6 +3488,144 @@ function setupContextHowto(){
           add(table.createTFoot(),["Total","","",...totals],"th");out.append(table);status.textContent=rows.length?rows.length+" daily records":"No recorded transactions match these filters.";
         }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor)status.textContent="Report unavailable: "+e.message;}finally{button.disabled=false;}
       };
+    }
+
+    const activityLogTableLabels={
+      admin_profiles:"Admin profiles",barrel_coordinators:"Barrel coordinators",barrel_retailer_splits:"Barrel retailer inventory",
+      barrels:"Barrels",oot_requests:"OOT orders",prior_pick_store_inventory:"Prior-pick inventory",retailer_contact_details:"Retailer contact records",
+      retailers:"Retailers",website_appearance:"Website appearance"
+    };
+    const activityLogFields={
+      barrels:[
+        ["code","Barrel code"],["name","Pick name"],["status","Lifecycle"],["distillery","Distillery"],["product_name","Product"],
+        ["retail_cost","MSRP"],["taxed_bottle_price","Price with tax"],["drop_date","Drop date"],["oot_window_open","OOT opens"],["oot_window_close","OOT closes"],
+        ["max_bottles_per_member","Member limit"],["bottles_per_retailer","Retailer bottles"],["bottles_per_producer","Producer bottles"],
+        ["distributor_bottles_initial","Distributor received"],["distributor_bottles_remaining","Distributor remaining"],["has_sticker","Sticker"],
+        ["holdback_artists","Artist allocation"],["primary_retailer_id","Host store"]
+      ],
+      oot_requests:[
+        ["order_reference","Order reference"],["paid_status","Payment"],["shipment_status","Fulfillment"],["bottles_requested","Bottles"],
+        ["fulfillment_method","Method"],["referral_source","Club"],["payment_platform","Payment platform"],["shipping_total","Shipping charged"],
+        ["order_total","Order total"],["barrel_id","Barrel"]
+      ],
+      barrel_coordinators:[["barrel_id","Barrel"],["role_key","Role"],["role_title","Role title"],["admin_profile_id","Coordinator"]],
+      barrel_retailer_splits:[["barrel_id","Barrel"],["retailer_id","Retailer"],["allocated_bottles","Allocated bottles"],["portal_status","Portal status"],["sold_online","Online sales"],["picked_up_in_store","In-store sales"]],
+      prior_pick_store_inventory:[["prior_pick_id","Prior pick ID"],["retailer_id","Retailer"],["quantity_available","Available bottles"],["post_completion_sold_online","Online sales"],["post_completion_picked_up","In-store sales"],["pre_completion_returns","Returns"]],
+      admin_profiles:[["full_name","Admin name"],["is_active","Active"]],
+      retailers:[["name","Retailer name"],["is_active","Active"]],
+      retailer_contact_details:[["retailer_id","Retailer"]],
+      website_appearance:[["theme","Theme"]]
+    };
+    const activityLogSelectFields=["id","occurred_at","actor_auth_user_id","actor_email","table_name","action","record_id"];
+    const activityLogUniqueKeys=[...new Set(Object.values(activityLogFields).flatMap(fields=>fields.map(([key])=>key)))];
+    for(const key of activityLogUniqueKeys)activityLogSelectFields.push(`old_${key}:old_data->>${key}`,`new_${key}:new_data->>${key}`);
+    let activityLogRequestId=0;
+    function activityLogFriendlyValue(key,value){
+      if(value===null||value===undefined||value==="")return "—";
+      if(key==="status")return String(value).split(/[_ ]+/).map(x=>x?x[0].toUpperCase()+x.slice(1).toLowerCase():"").join(" ");
+      if(["paid_status","shipment_status","portal_status","role_key","referral_source","fulfillment_method","payment_platform","role_title"].includes(key))return String(value).replaceAll("_"," ");
+      if(["is_active","has_sticker"].includes(key))return value==="true"?"Yes":value==="false"?"No":String(value);
+      if(key==="age_statement")return value==="nas"?"Unstated":value==="stated"?"Stated":String(value);
+      if(["retail_cost","taxed_bottle_price","shipping_total","order_total"].includes(key)&&Number.isFinite(Number(value)))return "$"+Number(value).toFixed(2);
+      if(key==="primary_retailer_id"||key==="retailer_id")return retailerDirectory.find(x=>x.id===value)?.name||String(value);
+      if(key==="barrel_id")return barrelsStore.find(x=>x.id===value)?.code||String(value);
+      if(key==="admin_profile_id")return Object.values(adminPaymentProfiles).find(x=>x.id===value)?.fullName||String(value);
+      if(key==="prior_pick_id")return String(value);
+      if(["drop_date","oot_window_open","oot_window_close"].includes(key)){const dateOnly=!String(value).includes("T"),d=new Date(dateOnly?String(value)+"T12:00:00Z":value);return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",dateStyle:"medium",...(dateOnly?{}:{timeStyle:"short"})}).format(d);}
+      return String(value).length>160?String(value).slice(0,157)+"…":String(value);
+    }
+    function activityLogRecordLabel(row){
+      const old=row.old_data||{},next=row.new_data||{};
+      const v=(key)=>row[`new_${key}`]??row[`old_${key}`]??old[key]??next[key];
+      if(row.table_name==="barrels")return [v("code"),v("name")].filter(Boolean).join(" — ")||row.record_id;
+      if(row.table_name==="oot_requests")return [v("order_reference"),v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="barrel_coordinators")return [v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):"",v("role_title")||v("role_key")].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="barrel_retailer_splits")return [v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):"",v("retailer_id")?activityLogFriendlyValue("retailer_id",v("retailer_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="prior_pick_store_inventory")return [v("prior_pick_id"),v("retailer_id")?activityLogFriendlyValue("retailer_id",v("retailer_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="admin_profiles")return v("full_name")||row.record_id;
+      if(row.table_name==="retailer_contact_details")return retailerDirectory.find(x=>x.id===v("retailer_id"))?.name||"Retailer contact record";
+      if(row.table_name==="retailers")return v("name")||row.record_id;
+      if(row.table_name==="website_appearance")return "Website appearance";
+      return row.record_id||"Record";
+    }
+    function activityLogChanges(row){
+      const fields=activityLogFields[row.table_name]||[];
+      const changes=[];
+      for(const [key,label] of fields){
+        const before=row[`old_${key}`]??null,after=row[`new_${key}`]??null;
+        if(before===after)continue;
+        changes.push({label,before:activityLogFriendlyValue(key,before),after:activityLogFriendlyValue(key,after)});
+      }
+      return changes;
+    }
+    function activityLogActorLabel(row){
+      const profile=Object.values(adminPaymentProfiles).find(x=>x.authUserId===row.actor_auth_user_id);
+      if(profile?.fullName)return profile.fullName+(row.actor_email&&row.actor_email!==profile.email?` (${row.actor_email})`:"");
+      if(row.actor_auth_user_id)return row.actor_email||"Administrator";
+      return row.actor_email==="system_or_public_rpc"?"System / public RPC":row.actor_email||"System (actor not identified)";
+    }
+    function activityLogDateLabel(value){const date=new Date(value);return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",dateStyle:"medium",timeStyle:"short"}).format(date);}
+    function prepareAdminActivityLogReport(){
+      const root=document.getElementById("admin-activity-log-report");if(!root)return;
+      root.hidden=userRole!=="admin";
+      const status=document.getElementById("aal-status"),results=document.getElementById("aal-results"),more=document.getElementById("aal-more");
+      if(root.hidden){status.textContent="";results.replaceChildren();more.classList.add("hidden");return;}
+      const actorSelect=document.getElementById("aal-actor"),previousActor=actorSelect.value;
+      actorSelect.replaceChildren(new Option("Any actor",""));
+      const profiles=[...new Map(Object.values(adminPaymentProfiles).filter(x=>x.authUserId).map(x=>[x.authUserId,x])).values()].sort((a,b)=>a.fullName.localeCompare(b.fullName));
+      profiles.forEach(p=>actorSelect.add(new Option(p.fullName,p.authUserId)));
+      actorSelect.add(new Option("System / actor not identified","system"));
+      if([...actorSelect.options].some(x=>x.value===previousActor))actorSelect.value=previousActor;
+      const tableSelect=document.getElementById("aal-table"),previousTable=tableSelect.value;
+      tableSelect.replaceChildren(new Option("All recorded types",""));
+      Object.entries(activityLogTableLabels).forEach(([value,label])=>tableSelect.add(new Option(label,value)));
+      if([...tableSelect.options].some(x=>x.value===previousTable))tableSelect.value=previousTable;
+      let offset=0,hasMore=false;
+      const load=async(append=false)=>{
+        if(userRole!=="admin"||!supabaseClient)return;
+        const requestId=++activityLogRequestId,actorId=supabaseSession?.user?.id;
+        const from=document.getElementById("aal-from").value,to=document.getElementById("aal-to").value;
+        const search=document.getElementById("aal-search").value.trim(),actor=actorSelect.value,table=tableSelect.value,action=document.getElementById("aal-action").value;
+        if(from&&to&&from>to){status.textContent="From date must not follow Through date.";return;}
+        if(search&&!/^[A-Za-z0-9 @._-]{1,100}$/.test(search)){status.textContent="Search with letters, numbers, spaces, @, periods, hyphens, or underscores.";return;}
+        const start=append?offset:0;if(!append){results.replaceChildren();more.classList.add("hidden");status.textContent="Loading activity…";}
+        let query=supabaseClient.from("admin_audit_logs").select(activityLogSelectFields.join(",")).order("occurred_at",{ascending:false}).order("id",{ascending:false}).range(start,start+99);
+        if(from)query=query.gte("occurred_at",centralReportBoundary(from));
+        if(to)query=query.lt("occurred_at",centralReportBoundary(to,true));
+        if(actor==="system")query=query.is("actor_auth_user_id",null);else if(actor)query=query.eq("actor_auth_user_id",actor);
+        if(table)query=query.eq("table_name",table);
+        if(action)query=query.eq("action",action);
+        if(search){const pattern=`%${search}%`;query=query.or([`record_id.ilike.${pattern}`,`actor_email.ilike.${pattern}`,`old_data->>code.ilike.${pattern}`,`new_data->>code.ilike.${pattern}`,`old_data->>name.ilike.${pattern}`,`new_data->>name.ilike.${pattern}`,`old_data->>order_reference.ilike.${pattern}`,`new_data->>order_reference.ilike.${pattern}`,`old_data->>full_name.ilike.${pattern}`,`new_data->>full_name.ilike.${pattern}`].join(","));}
+        try{
+          const {data,error}=await query;if(error)throw error;
+          if(requestId!==activityLogRequestId||userRole!=="admin"||supabaseSession?.user?.id!==actorId)return;
+          const rows=Array.isArray(data)?data:[];offset=start+rows.length;hasMore=rows.length===100;
+          for(const row of rows){
+            const tr=document.createElement("tr");
+            const when=document.createElement("td");when.className="p-2 align-top whitespace-nowrap";when.textContent=activityLogDateLabel(row.occurred_at);tr.append(when);
+            const who=document.createElement("td");who.className="p-2 align-top";who.textContent=activityLogActorLabel(row);tr.append(who);
+            const record=document.createElement("td");record.className="p-2 align-top";record.textContent=activityLogRecordLabel(row);tr.append(record);
+            const actionCell=document.createElement("td");actionCell.className="p-2 align-top";
+            const actionLabel={INSERT:"Created",UPDATE:"Updated",DELETE:"Deleted"}[row.action]||row.action;
+            const changes=activityLogChanges(row);
+            actionCell.textContent=changes.length?`${actionLabel}: ${changes.slice(0,2).map(c=>`${c.label}: ${c.before} → ${c.after}`).join("; ")}${changes.length>2?`; +${changes.length-2} more`:""}`:row.table_name==="retailer_contact_details"?`${actionLabel}: contact values hidden`:actionLabel;
+            tr.append(actionCell);
+            const detailsCell=document.createElement("td");detailsCell.className="p-2 align-top";
+            const details=document.createElement("details"),summary=document.createElement("summary");summary.className="cursor-pointer text-amber-300";summary.textContent="View changes";details.append(summary);
+            const detailBody=document.createElement("div");detailBody.className="mt-2 min-w-[260px] space-y-1 text-[11px] text-stone-300";
+            if(changes.length){for(const change of changes){const line=document.createElement("p");line.textContent=`${change.label}: ${change.before} → ${change.after}`;detailBody.append(line);}}
+            else{const line=document.createElement("p");line.textContent=row.table_name==="retailer_contact_details"?"A retailer contact record changed. Contact values are hidden in this report.":"No additional displayable fields are available for this record type.";detailBody.append(line);}
+            details.append(detailBody);detailsCell.append(details);tr.append(detailsCell);results.append(tr);
+          }
+          if(!append&&rows.length===0){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="p-4 text-stone-400";td.textContent="No recorded activity matches these filters.";tr.append(td);results.append(tr);}
+          more.classList.toggle("hidden",!hasMore);
+          status.textContent=(append?"More activity loaded. ":"")+`${results.querySelectorAll("tr").length} row(s) displayed${hasMore?"; more results are available":""}.`;
+        }catch(error){if(requestId===activityLogRequestId&&userRole==="admin"&&supabaseSession?.user?.id===actorId){status.textContent="Activity log unavailable: "+(error?.message||String(error));more.classList.add("hidden");}}
+      };
+      document.getElementById("aal-run").onclick=()=>{offset=0;void load(false);};
+      document.getElementById("aal-reset").onclick=()=>{document.getElementById("aal-search").value="";actorSelect.value="";tableSelect.value="";document.getElementById("aal-action").value="";document.getElementById("aal-from").value="2026-12-21";document.getElementById("aal-to").value="";offset=0;void load(false);};
+      more.onclick=()=>void load(true);
+      offset=0;void load(false);
     }
 
     let legacySelloutPermissionUid=null,legacySelloutPermission=false;
