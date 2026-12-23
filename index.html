@@ -329,6 +329,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <!-- Shipping Recipient & Mailing Address -->
         <div class="space-y-3 pt-2 border-t border-oak-800 text-xs">
           <h3 class="font-semibold text-stone-200 uppercase tracking-wider text-[11px]">Shipping Recipient &amp; Mailing Address</h3>
+          <p class="text-[11px] text-amber-300">Shipping is available to U.S. residents only. Enter a U.S. shipping address with a valid U.S. state and ZIP Code.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-stone-400 mb-1">Recipient First Name *</label>
@@ -356,11 +357,14 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </div>
             <div>
               <label class="block text-stone-400 mb-1">State (2-Letter) *</label>
-              <input id="mem-state" type="text" maxlength="2" required placeholder="TX" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 uppercase text-stone-100">
+              <select id="mem-state" required autocomplete="address-level1" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
+                <option value="">Select state</option>
+                <option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option><option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option><option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option><option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option><option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option><option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option><option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option><option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option><option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option><option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option><option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option><option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option><option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option>
+              </select>
             </div>
             <div>
               <label class="block text-stone-400 mb-1">ZIP Code *</label>
-              <input id="mem-zip" type="text" required placeholder="75001" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
+              <input id="mem-zip" type="text" maxlength="10" pattern="[0-9]{5}(-[0-9]{4})?" required placeholder="75001" autocomplete="postal-code" title="Enter a U.S. ZIP Code, such as 75001 or 75001-1234." class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100">
             </div>
           </div>
         </div>
@@ -401,7 +405,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
               <option value="Ship">Ship (Costs calculated on next screen)</option>
               <option value="Mule/Proxy">Mule / Local Proxy ($0 S&amp;H)</option>
             </select>
-            <p id="mem-shipping-fee-help" class="text-[11px] text-stone-400 mt-1">Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle. Eligible held SSW bottles count toward carton capacity. The exact shipping amount due with this order appears at Review Order.</p>
+            <p id="mem-shipping-fee-help" class="text-[11px] text-stone-400 mt-1">Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle. Eligible held SSW bottles count toward carton capacity. The exact shipping amount due with this order appears at Review Order. Rates shown apply to the contiguous 48 states. Alaska and Hawaii may incur additional costs; the Shipping Coordinator will reach out if there is an additional cost.</p>
             <div class="mt-3">
               <label class="block text-stone-400 mb-1" id="mem-handoff-label" for="mem-handoff-notes">Delivery Notes (Optional)</label>
               <input id="mem-handoff-notes" type="text" placeholder="Optional delivery instructions" aria-describedby="mem-handoff-help" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100">
@@ -472,10 +476,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             <label class="block text-stone-300 sm:col-span-2">Shipping Street *<input id="profile-street" name="mailing_street" type="text" maxlength="300" required autocomplete="address-line1" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
             <label class="block text-stone-300">Apartment / Suite / Unit<input id="profile-unit" name="mailing_unit" type="text" maxlength="120" autocomplete="address-line2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
             <label class="block text-stone-300">City *<input id="profile-city" name="mailing_city" type="text" maxlength="120" required autocomplete="address-level2" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
-            <label class="block text-stone-300">State (two letters) *<input id="profile-state" name="mailing_state" type="text" minlength="2" maxlength="2" pattern="[A-Za-z]{2}" required autocomplete="address-level1" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100 uppercase"></label>
+            <label class="block text-stone-300">U.S. State *<select id="profile-state" name="mailing_state" required autocomplete="address-level1" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"><option value="">Select state</option>
+                <option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option><option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option><option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option><option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option><option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option><option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option><option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option><option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option><option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option><option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option><option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option><option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option><option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option></select></label>
             <label class="block text-stone-300">ZIP Code *<input id="profile-zip" name="mailing_zip" type="text" maxlength="10" pattern="[0-9]{5}(-[0-9]{4})?" required autocomplete="postal-code" class="mt-1 w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 text-stone-100"></label>
           </div>
-          <p class="text-xs text-stone-400">Your saved details will prefill future SSW and BRTC requests after email verification. Shipping details are still confirmed for each order. Marketing notification preferences are separate and will not change when you save this profile.</p>
+          <p class="text-xs text-stone-400">Shipping is available to U.S. residents only. Enter a U.S. shipping address with a valid U.S. state and ZIP Code. Your saved details will prefill future SSW and BRTC requests after email verification. Shipping details are still confirmed for each order. Marketing notification preferences are separate and will not change when you save this profile.</p>
           <button id="profile-save" type="submit" class="rounded-xl bg-amber-500 px-5 py-3 text-oak-950 text-xs font-bold">Save member profile</button>
         </form>
         <p id="profile-status" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
@@ -889,6 +894,48 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
   </div>
   <p class="text-xs text-stone-400">Release, opening, dispatch mode, recipients, accepted sends, suppressed members, provider failures and uncertain outcomes. No duplicate email sends for the same opening.</p>
   <div id="marketing-history-list" class="overflow-x-auto text-sm" aria-live="polite">Loading history…</div>
+</div>
+<div id="admin-activity-log-report" class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div><h2 class="font-display font-bold text-lg text-amber-400">Admin Activity Log</h2>
+      <p class="text-xs text-stone-400 mt-1">Read-only history of recorded administrative changes. Member contact and shipping details are omitted from change summaries.</p></div>
+    <span class="rounded-full border border-amber-500/40 px-3 py-1 text-[11px] text-amber-300">Admin report</span>
+  </div>
+  <p class="text-[11px] text-stone-400">The report starts with activity from Dec 21, 2026. Earlier development and legacy records are retained and can be included by clearing the From date.</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <label class="text-xs">Search barrel code, pick name, order reference, record ID, or actor email
+      <input id="aal-search" type="search" maxlength="100" placeholder="Example: 2026-SA-001 or SSW-2026-000031" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+    <label class="text-xs">Actor
+      <select id="aal-actor" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2"><option value="">Any actor</option></select>
+    </label>
+    <label class="text-xs">Record type
+      <select id="aal-table" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2"><option value="">All recorded types</option></select>
+    </label>
+    <label class="text-xs">Action
+      <select id="aal-action" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+        <option value="">All actions</option><option value="INSERT">Created</option><option value="UPDATE">Updated</option><option value="DELETE">Deleted</option>
+      </select>
+    </label>
+    <label class="text-xs">From (Central time)
+      <input id="aal-from" type="date" value="2026-12-21" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+    <label class="text-xs">Through (Central time)
+      <input id="aal-to" type="date" class="mt-1 block w-full bg-oak-950 border border-oak-700 rounded p-2">
+    </label>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button id="aal-run" type="button" class="bg-amber-600 hover:bg-amber-500 rounded px-4 py-2 text-sm font-bold text-oak-950">Search Activity</button>
+    <button id="aal-reset" type="button" class="border border-oak-700 rounded px-4 py-2 text-sm">Reset filters</button>
+    <p id="aal-status" role="status" aria-live="polite" class="text-xs text-stone-400"></p>
+  </div>
+  <div class="overflow-x-auto rounded-xl border border-oak-700">
+    <table class="w-full min-w-[880px] text-left text-xs">
+      <thead class="bg-oak-900 text-amber-300"><tr><th class="p-2">When</th><th class="p-2">Who</th><th class="p-2">Record</th><th class="p-2">Action and changes</th><th class="p-2">Details</th></tr></thead>
+      <tbody id="aal-results" class="divide-y divide-oak-800"><tr><td colspan="5" class="p-4 text-stone-400">Search to view recorded activity.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="flex justify-center"><button id="aal-more" type="button" class="hidden border border-amber-500/50 rounded px-4 py-2 text-xs text-amber-300">Load more</button></div>
 </div>
     </section>
 
@@ -2149,6 +2196,7 @@ function setupContextHowto(){
       } else if (view === "reports") {
         prepareBottleSalesReport();
         prepareBarrelPerformanceReport();
+        prepareAdminActivityLogReport();
         void refreshMarketingDashboard();
       } else if (view === "marketing") {
         void refreshMarketingDashboard();
@@ -3441,6 +3489,145 @@ function setupContextHowto(){
         }catch(e){if(userRole==="admin"&&supabaseSession?.user?.id===actor)status.textContent="Report unavailable: "+e.message;}finally{button.disabled=false;}
       };
     }
+
+    const activityLogTableLabels={
+      admin_profiles:"Admin profiles",barrel_coordinators:"Barrel coordinators",barrel_retailer_splits:"Barrel retailer inventory",
+      barrels:"Barrels",oot_requests:"OOT orders",prior_pick_store_inventory:"Prior-pick inventory",retailer_contact_details:"Retailer contact records",
+      retailers:"Retailers",website_appearance:"Website appearance"
+    };
+    const activityLogFields={
+      barrels:[
+        ["code","Barrel code"],["name","Pick name"],["status","Lifecycle"],["distillery","Distillery"],["product_name","Product"],
+        ["retail_cost","MSRP"],["taxed_bottle_price","Price with tax"],["drop_date","Drop date"],["oot_window_open","OOT opens"],["oot_window_close","OOT closes"],
+        ["max_bottles_per_member","Member limit"],["bottles_per_retailer","Retailer bottles"],["bottles_per_producer","Producer bottles"],
+        ["distributor_bottles_initial","Distributor received"],["distributor_bottles_remaining","Distributor remaining"],["has_sticker","Sticker"],
+        ["holdback_artists","Artist allocation"],["primary_retailer_id","Host store"]
+      ],
+      oot_requests:[
+        ["order_reference","Order reference"],["paid_status","Payment"],["shipment_status","Fulfillment"],["bottles_requested","Bottles"],
+        ["fulfillment_method","Method"],["referral_source","Club"],["payment_platform","Payment platform"],["shipping_total","Shipping charged"],
+        ["order_total","Order total"],["barrel_id","Barrel"]
+      ],
+      barrel_coordinators:[["barrel_id","Barrel"],["role_key","Role"],["role_title","Role title"],["admin_profile_id","Coordinator"]],
+      barrel_retailer_splits:[["barrel_id","Barrel"],["retailer_id","Retailer"],["allocated_bottles","Allocated bottles"],["portal_status","Portal status"],["sold_online","Online sales"],["picked_up_in_store","In-store sales"]],
+      prior_pick_store_inventory:[["prior_pick_id","Prior pick ID"],["retailer_id","Retailer"],["quantity_available","Available bottles"],["post_completion_sold_online","Online sales"],["post_completion_picked_up","In-store sales"],["pre_completion_returns","Returns"]],
+      admin_profiles:[["full_name","Admin name"],["is_active","Active"]],
+      retailers:[["name","Retailer name"],["is_active","Active"]],
+      retailer_contact_details:[["retailer_id","Retailer"]],
+      website_appearance:[["theme","Theme"]]
+    };
+    const activityLogSelectFields=["id","occurred_at","actor_auth_user_id","actor_email","table_name","action","record_id"];
+    const activityLogUniqueKeys=[...new Set(Object.values(activityLogFields).flatMap(fields=>fields.map(([key])=>key)))];
+    for(const key of activityLogUniqueKeys)activityLogSelectFields.push(`old_${key}:old_data->>${key}`,`new_${key}:new_data->>${key}`);
+    let activityLogRequestId=0;
+    function activityLogFriendlyValue(key,value){
+      if(value===null||value===undefined||value==="")return "—";
+      if(key==="status")return String(value).split(/[_ ]+/).map(x=>x?x[0].toUpperCase()+x.slice(1).toLowerCase():"").join(" ");
+      if(["paid_status","shipment_status","portal_status","role_key","referral_source","fulfillment_method","payment_platform","role_title"].includes(key))return String(value).replaceAll("_"," ");
+      if(["is_active","has_sticker"].includes(key))return value==="true"?"Yes":value==="false"?"No":String(value);
+      if(key==="age_statement")return value==="nas"?"Unstated":value==="stated"?"Stated":String(value);
+      if(["retail_cost","taxed_bottle_price","shipping_total","order_total"].includes(key)&&Number.isFinite(Number(value)))return "$"+Number(value).toFixed(2);
+      if(key==="primary_retailer_id"||key==="retailer_id")return retailerDirectory.find(x=>x.id===value)?.name||String(value);
+      if(key==="barrel_id")return barrelsStore.find(x=>x.id===value)?.code||String(value);
+      if(key==="admin_profile_id")return Object.values(adminPaymentProfiles).find(x=>x.id===value)?.fullName||String(value);
+      if(key==="prior_pick_id")return String(value);
+      if(["drop_date","oot_window_open","oot_window_close"].includes(key)){const dateOnly=!String(value).includes("T"),d=new Date(dateOnly?String(value)+"T12:00:00Z":value);return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",dateStyle:"medium",...(dateOnly?{}:{timeStyle:"short"})}).format(d);}
+      return String(value).length>160?String(value).slice(0,157)+"…":String(value);
+    }
+    function activityLogRecordLabel(row){
+      const old=row.old_data||{},next=row.new_data||{};
+      const v=(key)=>row[`new_${key}`]??row[`old_${key}`]??old[key]??next[key];
+      if(row.table_name==="barrels")return [v("code"),v("name")].filter(Boolean).join(" — ")||row.record_id;
+      if(row.table_name==="oot_requests")return [v("order_reference"),v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="barrel_coordinators")return [v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):"",v("role_title")||v("role_key")].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="barrel_retailer_splits")return [v("barrel_id")?activityLogFriendlyValue("barrel_id",v("barrel_id")):"",v("retailer_id")?activityLogFriendlyValue("retailer_id",v("retailer_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="prior_pick_store_inventory")return [v("prior_pick_id"),v("retailer_id")?activityLogFriendlyValue("retailer_id",v("retailer_id")):""].filter(Boolean).join(" · ")||row.record_id;
+      if(row.table_name==="admin_profiles")return v("full_name")||row.record_id;
+      if(row.table_name==="retailer_contact_details")return retailerDirectory.find(x=>x.id===v("retailer_id"))?.name||"Retailer contact record";
+      if(row.table_name==="retailers")return v("name")||row.record_id;
+      if(row.table_name==="website_appearance")return "Website appearance";
+      return row.record_id||"Record";
+    }
+    function activityLogChanges(row){
+      const fields=activityLogFields[row.table_name]||[];
+      const changes=[];
+      for(const [key,label] of fields){
+        const before=row[`old_${key}`]??null,after=row[`new_${key}`]??null;
+        if(before===after)continue;
+        changes.push({label,before:activityLogFriendlyValue(key,before),after:activityLogFriendlyValue(key,after)});
+      }
+      return changes;
+    }
+    function activityLogActorLabel(row){
+      const profile=Object.values(adminPaymentProfiles).find(x=>x.authUserId===row.actor_auth_user_id);
+      if(profile?.fullName)return profile.fullName+(row.actor_email&&row.actor_email!==profile.email?` (${row.actor_email})`:"");
+      if(row.actor_auth_user_id)return row.actor_email||"Administrator";
+      return row.actor_email==="system_or_public_rpc"?"System / public RPC":row.actor_email||"System (actor not identified)";
+    }
+    function activityLogDateLabel(value){const date=new Date(value);return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",dateStyle:"medium",timeStyle:"short"}).format(date);}
+    function prepareAdminActivityLogReport(){
+      const root=document.getElementById("admin-activity-log-report");if(!root)return;
+      root.hidden=userRole!=="admin";
+      const status=document.getElementById("aal-status"),results=document.getElementById("aal-results"),more=document.getElementById("aal-more");
+      if(root.hidden){status.textContent="";results.replaceChildren();more.classList.add("hidden");return;}
+      const actorSelect=document.getElementById("aal-actor"),previousActor=actorSelect.value;
+      actorSelect.replaceChildren(new Option("Any actor",""));
+      const profiles=[...new Map(Object.values(adminPaymentProfiles).filter(x=>x.authUserId).map(x=>[x.authUserId,x])).values()].sort((a,b)=>a.fullName.localeCompare(b.fullName));
+      profiles.forEach(p=>actorSelect.add(new Option(p.fullName,p.authUserId)));
+      actorSelect.add(new Option("System / actor not identified","system"));
+      if([...actorSelect.options].some(x=>x.value===previousActor))actorSelect.value=previousActor;
+      const tableSelect=document.getElementById("aal-table"),previousTable=tableSelect.value;
+      tableSelect.replaceChildren(new Option("All recorded types",""));
+      Object.entries(activityLogTableLabels).forEach(([value,label])=>tableSelect.add(new Option(label,value)));
+      if([...tableSelect.options].some(x=>x.value===previousTable))tableSelect.value=previousTable;
+      let offset=0,hasMore=false;
+      const load=async(append=false)=>{
+        if(userRole!=="admin"||!supabaseClient)return;
+        const requestId=++activityLogRequestId,actorId=supabaseSession?.user?.id;
+        const from=document.getElementById("aal-from").value,to=document.getElementById("aal-to").value;
+        const search=document.getElementById("aal-search").value.trim(),actor=actorSelect.value,table=tableSelect.value,action=document.getElementById("aal-action").value;
+        if(from&&to&&from>to){status.textContent="From date must not follow Through date.";return;}
+        if(search&&!/^[A-Za-z0-9 @._-]{1,100}$/.test(search)){status.textContent="Search with letters, numbers, spaces, @, periods, hyphens, or underscores.";return;}
+        const start=append?offset:0;if(!append){results.replaceChildren();more.classList.add("hidden");status.textContent="Loading activity…";}
+        let query=supabaseClient.from("admin_audit_logs").select(activityLogSelectFields.join(",")).order("occurred_at",{ascending:false}).order("id",{ascending:false}).range(start,start+99);
+        if(from)query=query.gte("occurred_at",centralReportBoundary(from));
+        if(to)query=query.lt("occurred_at",centralReportBoundary(to,true));
+        if(actor==="system")query=query.is("actor_auth_user_id",null);else if(actor)query=query.eq("actor_auth_user_id",actor);
+        if(table)query=query.eq("table_name",table);
+        if(action)query=query.eq("action",action);
+        if(search){const pattern=`%${search}%`;query=query.or([`record_id.ilike.${pattern}`,`actor_email.ilike.${pattern}`,`old_data->>code.ilike.${pattern}`,`new_data->>code.ilike.${pattern}`,`old_data->>name.ilike.${pattern}`,`new_data->>name.ilike.${pattern}`,`old_data->>order_reference.ilike.${pattern}`,`new_data->>order_reference.ilike.${pattern}`,`old_data->>full_name.ilike.${pattern}`,`new_data->>full_name.ilike.${pattern}`].join(","));}
+        try{
+          const {data,error}=await query;if(error)throw error;
+          if(requestId!==activityLogRequestId||userRole!=="admin"||supabaseSession?.user?.id!==actorId)return;
+          const rows=Array.isArray(data)?data:[];offset=start+rows.length;hasMore=rows.length===100;
+          for(const row of rows){
+            const tr=document.createElement("tr");
+            const when=document.createElement("td");when.className="p-2 align-top whitespace-nowrap";when.textContent=activityLogDateLabel(row.occurred_at);tr.append(when);
+            const who=document.createElement("td");who.className="p-2 align-top";who.textContent=activityLogActorLabel(row);tr.append(who);
+            const record=document.createElement("td");record.className="p-2 align-top";record.textContent=activityLogRecordLabel(row);tr.append(record);
+            const actionCell=document.createElement("td");actionCell.className="p-2 align-top";
+            const actionLabel={INSERT:"Created",UPDATE:"Updated",DELETE:"Deleted"}[row.action]||row.action;
+            const changes=activityLogChanges(row);
+            actionCell.textContent=changes.length?`${actionLabel}: ${changes.slice(0,2).map(c=>`${c.label}: ${c.before} → ${c.after}`).join("; ")}${changes.length>2?`; +${changes.length-2} more`:""}`:row.table_name==="retailer_contact_details"?`${actionLabel}: contact values hidden`:actionLabel;
+            tr.append(actionCell);
+            const detailsCell=document.createElement("td");detailsCell.className="p-2 align-top";
+            const details=document.createElement("details"),summary=document.createElement("summary");summary.className="cursor-pointer text-amber-300";summary.textContent="View changes";details.append(summary);
+            const detailBody=document.createElement("div");detailBody.className="mt-2 min-w-[260px] space-y-1 text-[11px] text-stone-300";
+            if(changes.length){for(const change of changes){const line=document.createElement("p");line.textContent=`${change.label}: ${change.before} → ${change.after}`;detailBody.append(line);}}
+            else{const line=document.createElement("p");line.textContent=row.table_name==="retailer_contact_details"?"A retailer contact record changed. Contact values are hidden in this report.":"No additional displayable fields are available for this record type.";detailBody.append(line);}
+            details.append(detailBody);detailsCell.append(details);tr.append(detailsCell);results.append(tr);
+          }
+          if(!append&&rows.length===0){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="p-4 text-stone-400";td.textContent="No recorded activity matches these filters.";tr.append(td);results.append(tr);}
+          more.classList.toggle("hidden",!hasMore);
+          status.textContent=(append?"More activity loaded. ":"")+`${results.querySelectorAll("tr").length} row(s) displayed${hasMore?"; more results are available":""}.`;
+        }catch(error){if(requestId===activityLogRequestId&&userRole==="admin"&&supabaseSession?.user?.id===actorId){status.textContent="Activity log unavailable: "+(error?.message||String(error));more.classList.add("hidden");}}
+      };
+      document.getElementById("aal-run").onclick=()=>{offset=0;void load(false);};
+      document.getElementById("aal-reset").onclick=()=>{document.getElementById("aal-search").value="";actorSelect.value="";tableSelect.value="";document.getElementById("aal-action").value="";document.getElementById("aal-from").value="2026-12-21";document.getElementById("aal-to").value="";offset=0;void load(false);};
+      more.onclick=()=>void load(true);
+      offset=0;void load(false);
+    }
+
 
     let legacySelloutPermissionUid=null,legacySelloutPermission=false;
     function canEditLegacySelloutDates(){
@@ -9063,7 +9250,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         lines.push("Referral source: "+newOrder.referralSource,"Payment method: "+newOrder.platform,"Bottle subtotal: "+money(q.bottle_subtotal));
         if(newOrder.method==="Ship"){
           const heldBottles=Number(q.shipping.held_bottles||0),newBottles=Number(q.shipping.new_bottles||0),shipmentBottles=heldBottles+newBottles,cartons=Math.ceil(shipmentBottles/6);
-          lines.push(`Held bottles included: ${heldBottles}`,`New bottles in this order: ${newBottles}`,`Total bottles in shipment: ${shipmentBottles}`,`Cartons (up to 6 bottles each): ${cartons}`,"Shipping due with this order: "+money(q.shipping.shipping_total),"Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle in that carton.");
+          lines.push(`Held bottles included: ${heldBottles}`,`New bottles in this order: ${newBottles}`,`Total bottles in shipment: ${shipmentBottles}`,`Cartons (up to 6 bottles each): ${cartons}`,"Shipping due with this order: "+money(q.shipping.shipping_total),"Each carton holds up to 6 bottles. Shipping is $25 for the first bottle in each carton and $5 for each additional bottle in that carton. Rates shown apply to the contiguous 48 states. Alaska and Hawaii may incur additional costs; the Shipping Coordinator will reach out if there is an additional cost.");
         }else lines.push("Shipping: $0.00 (Mule / Proxy)");
         lines.push("Total due upon award: "+money(q.order_total));
         if(sswMarketingOptIn)lines.push("Optional marketing: I separately confirmed my subscription to SSW OOT announcements; consent will be recorded only on successful order submission.");
