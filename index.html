@@ -1122,7 +1122,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div>
             <label class="block text-stone-400 mb-1">Venmo Handle</label>
             <label class="block text-xs mb-1"><input type="checkbox" id="prof-venmo-enabled"> Accept Venmo</label>
-            <input id="prof-venmo" type="text" placeholder="@handle" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100"><div class="mt-2 space-y-2"><label class="block text-xs">Optional official payment link</label><input id="pay-link-venmo" type="url" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2" placeholder="https://..."><label class="block text-xs">Official QR image (optional, max 500 KB)</label><input id="pay-file-venmo" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-xs"><button type="button" id="pay-remove-venmo" class="text-xs underline">Remove uploaded QR</button><div id="pay-preview-venmo" class="text-xs space-y-2"></div></div>
+            <input id="prof-venmo" type="text" placeholder="@handle" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100"><label class="block text-xs mt-2">Recipient phone last four digits<input id="prof-venmo-phone-last4" type="text" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="1234" class="block w-full mt-1 bg-oak-950 border border-oak-700 rounded-xl px-3 py-2 font-mono text-stone-100"><span class="block text-[11px] text-stone-400 mt-1">Enter only the last four digits. Included in payment emails when Venmo is available.</span></label><div class="mt-2 space-y-2"><label class="block text-xs">Optional official payment link</label><input id="pay-link-venmo" type="url" class="w-full bg-oak-950 border border-oak-700 rounded-xl px-3 py-2" placeholder="https://..."><label class="block text-xs">Official QR image (optional, max 500 KB)</label><input id="pay-file-venmo" type="file" accept="image/png,image/jpeg,image/webp" class="w-full text-xs"><button type="button" id="pay-remove-venmo" class="text-xs underline">Remove uploaded QR</button><div id="pay-preview-venmo" class="text-xs space-y-2"></div></div>
           </div>
           <div>
             <label class="block text-stone-400 mb-1">PayPal Handle / Email</label>
@@ -2568,6 +2568,7 @@ function setupContextHowto(){
             email: p.email || "",
             venmoEnabled: p.venmo_enabled === true,
             venmo: p.venmo_handle || "",
+            venmoPhoneLast4: p.venmo_phone_last4 || "",
             paypalEnabled: p.paypal_enabled === true,
             paypal: p.paypal_handle || "",
             zelleEnabled: p.zelle_enabled === true,
@@ -7961,6 +7962,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         document.getElementById("prof-full-name").value = myProfile.fullName || "";
         document.getElementById("prof-email").value = myProfile.email || "";
         document.getElementById("prof-venmo").value = myProfile.venmo || "";
+        document.getElementById("prof-venmo-phone-last4").value = myProfile.venmoPhoneLast4 || "";
         document.getElementById("prof-venmo-enabled").checked = myProfile.venmoEnabled;
         document.getElementById("prof-paypal").value = myProfile.paypal || "";
         document.getElementById("prof-paypal-enabled").checked = myProfile.paypalEnabled;
@@ -8040,10 +8042,13 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const fullName = document.getElementById("prof-full-name").value.trim();
       const email = document.getElementById("prof-email").value.trim();
       const venmo = document.getElementById("prof-venmo").value.trim();
+      const venmoPhoneLast4 = document.getElementById("prof-venmo-phone-last4").value.trim();
       const paypal = document.getElementById("prof-paypal").value.trim();
       const zelle = document.getElementById("prof-zelle").value.trim();
 
       if (["venmo","paypal","zelle","cash-app"].some(k => document.getElementById("prof-"+k+"-enabled").checked && !document.getElementById("prof-"+k).value.trim())) { showToast("Enter payment details for each enabled method.", "warning"); return; }
+      if (venmoPhoneLast4 && !/^\d{4}$/.test(venmoPhoneLast4)) { showToast("Enter exactly four digits for the Venmo recipient phone number.", "warning"); return; }
+      if (document.getElementById("prof-venmo-enabled").checked && !/^\d{4}$/.test(venmoPhoneLast4)) { showToast("Enter the Venmo recipient phone number’s last four digits when Venmo is enabled.", "warning"); return; }
       if (!fullName || !email) {
         showToast("Display Name and Email are required.", "warning");
         return;
@@ -8057,6 +8062,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           full_name: fullName,
           email,
           venmo_handle: venmo,
+          venmo_phone_last4: venmoPhoneLast4 || null,
           venmo_enabled: document.getElementById("prof-venmo-enabled").checked,
           paypal_handle: paypal,
           paypal_enabled: document.getElementById("prof-paypal-enabled").checked,
