@@ -1177,11 +1177,11 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
         <div class="flex flex-col sm:flex-row sm:justify-between gap-3">
           <div>
             <h2 class="text-lg font-display font-bold text-sky-400">OOT Bottle Pull Sheet</h2>
-            <p class="text-xs text-stone-400 mt-1">Retailer bottle set-asides and paid-only Shipping Coordinator pickup confirmations. Detailed SC collection and prior-coordinator custody lists remain in the separate SC Pull Sheet and manifest documents.</p>
+            <p class="text-xs text-stone-400 mt-1">Paid/Pending retailer set-asides and Shipping Coordinator pickups. OOT bottles and named allocations have separate all-or-nothing retailer confirmations. Paid/Held bottles are listed separately by holder on each SC sheet.</p>
           </div>
           <div class="flex flex-wrap items-end gap-2">
             <button type="button" id="oot-pull-refresh" class="px-3 py-2 rounded-lg bg-oak-900 border border-oak-700 text-xs text-amber-400">Refresh</button>
-            <button type="button" id="oot-print-retailer" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Retailer Set-Asides</button><button type="button" id="oot-print-brtc" class="px-3 py-2 rounded-lg border border-amber-500 text-amber-300 font-bold text-xs">Print BRTC Pull Sheet</button><button type="button" id="oot-print-sc" class="px-3 py-2 rounded-lg bg-sky-700 text-white font-bold text-xs">Print SC Collection Sheet</button>
+            <button type="button" id="oot-print-retailer" class="px-3 py-2 rounded-lg bg-amber-600 text-oak-950 font-bold text-xs">Print Retailer Set-Asides</button><button type="button" id="oot-print-brtc" class="px-3 py-2 rounded-lg border border-amber-500 text-amber-300 font-bold text-xs">Print BRTC SC Pull Sheet</button><button type="button" id="oot-print-sc" class="px-3 py-2 rounded-lg bg-sky-700 text-white font-bold text-xs">Print SC Collection Sheet</button>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-end">
@@ -1195,7 +1195,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           <div class="flex flex-wrap justify-between items-center gap-3">
             <div>
               <h3 class="font-display font-bold text-amber-400 text-base">Physical Bottle Set-Asides</h3>
-              <p class="text-xs text-stone-400 mt-1">After physically checking the bottles, enter the quantity put aside at the responsible store. Set-asides do not deduct inventory, confirm payment, or mark bottles as picked up.</p>
+              <p class="text-xs text-stone-400 mt-1">After physically checking the bottles, confirm all currently outstanding OOT bottles or all named allocations for your store. No partial quantities. New Paid/Pending orders appear for a later confirmation. Confirmations do not deduct inventory or mark bottles collected.</p>
             </div>
             <span class="text-[11px] text-amber-300 border border-amber-600/40 rounded-lg px-3 py-2">Retailer / SSW Admin only</span>
           </div>
@@ -8133,7 +8133,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           userRole === "admin" ? supabaseClient.rpc("oot_sc_collection_rows_026a") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_rows") : Promise.resolve({data:[],error:null}),
           userRole === "admin" ? supabaseClient.rpc("oot_sc_held_release_dates") : Promise.resolve({data:[],error:null}),
-          supabaseClient.rpc("feature027a_named_pull_sheet")
+          supabaseClient.rpc("feature027a_named_setaside_outstanding")
         ]);
         if (pullResult.error) throw pullResult.error;
         if (setAsideResult.error) throw setAsideResult.error;
@@ -8180,86 +8180,96 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const filter = document.getElementById("oot-pull-retailer")?.value||"";
       const rows = ootPullRows.filter(row => !filter || row.retailer_name === filter);
       const total = rows.reduce((sum, row) => sum + Number(row.bottles_to_pull || 0), 0);
-      document.getElementById("oot-pull-status").textContent = `${rows.length} reserved bottle line(s) · ${total} reserved bottle(s) · Current data`;
+      document.getElementById("oot-pull-status").textContent = rows.length+" outstanding Paid/Pending OOT line(s) · "+total+" bottle(s) · Confirmed set-asides omitted";
       renderOOTSetAsideRows();
       renderOOTPickupRows();
       document.getElementById("oot-print-sc")?.classList.toggle("hidden",userRole!=="admin");
+      document.getElementById("oot-print-brtc")?.classList.toggle("hidden",userRole!=="admin");
       renderOOTPickupCorrections();
     }
     function renderOOTSetAsideRows() {
-      const container = document.getElementById("oot-setaside-list");
-      const status = document.getElementById("oot-setaside-status");
-      const filter = document.getElementById("oot-pull-retailer").value;
-      if (!container || !status) return;
-      const bottleNames = new Map(ootPullRows.map(r => [ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id), {name:r.bottle_name,code:r.bottle_code,store:r.retailer_name}]));
-      const entries = ootSetAsideRows.filter(r => {
-        if (r.acknowledgment_state === "confirmed" || Number(r.expected_quantity||0)===0) return false;
-        const store = bottleNames.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id))?.store || retailerDirectory.find(loc => loc.id === r.retailer_id)?.name || "";
-        return !filter || store === filter;
-      });
-      const mismatch = entries.filter(r=>r.acknowledgment_state === "needs_review").length;
-      container.innerHTML = entries.length ? entries.map((r,i) => {
-        const info = bottleNames.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id)) || {};
-        const retailerName = info.store || retailerDirectory.find(loc => loc.id === r.retailer_id)?.name || "Store";
-        const expected = Number(r.expected_quantity || 0);
-        const confirmed = Number(r.acknowledged_quantity || 0);
-        const state = r.acknowledgment_state || "not_confirmed";
-        const pending = Math.max(0,expected-confirmed);
-        const updated = r.acknowledged_at ? new Date(r.acknowledged_at).toLocaleString() : "Never";
-        return `<div class="rounded-xl border ${state === "needs_review" ? "border-rose-500/60" : "border-oak-700"} p-3 space-y-2" data-setaside-row="${i}">
-          <div class="flex flex-wrap items-start justify-between gap-2"><div>
-            <div class="font-semibold text-sm text-stone-100">${escapeHTML(info.name || "Previously acknowledged bottle")}</div>
-            <div class="text-xs text-stone-400">${escapeHTML(info.code || "")} · ${escapeHTML(r.bottle_type)} · ${escapeHTML(retailerName)}</div></div>
-            <div class="text-xs font-semibold ${state === "needs_review" ? "text-rose-300" : state === "confirmed" ? "text-green-300" : "text-amber-300"}">${ootSetAsideStateLabel(state)}</div>
-          </div>
-          <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs"><span>Current OOT commitment: <strong class="text-stone-100">${expected}</strong></span><span>Physically acknowledged: <strong class="text-stone-100">${confirmed}</strong></span><span>Not yet acknowledged: <strong class="text-amber-300">${pending}</strong></span></div>
-          ${state === "needs_review" ? `<p class="text-xs text-rose-300">Commitment changed since the last acknowledgment (previously ${Number(r.expected_at_acknowledgment || 0)}). Physically recheck before saving.</p>` : ""}
-          <div class="flex flex-wrap gap-2 items-end print:hidden">
-            <label class="text-xs text-stone-300">Verified set-aside quantity<input type="number" min="0" max="${expected}" step="1" inputmode="numeric" data-setaside-count="${i}" value="${confirmed}" class="block w-28 mt-1 bg-oak-950 border border-oak-700 rounded px-2 py-2 text-stone-100"></label>
-            <button type="button" data-setaside-save="${i}" class="px-3 py-2 bg-amber-600 text-oak-950 rounded-lg text-xs font-semibold">Save verified count</button>
-            <button type="button" data-setaside-history="${i}" class="px-3 py-2 border border-oak-700 rounded-lg text-xs">History</button>
-          </div>
-          <div class="text-[11px] text-stone-400">Last acknowledged: ${escapeHTML(updated)}${r.acknowledged_role ? ` by ${escapeHTML(r.acknowledged_role)}` : ""}</div>
-        </div>`;
-      }).join("") : '<p class="text-xs text-stone-400">No active commitments or existing set-aside confirmations for this retailer.</p>';
-      container._visibleSetAsideRows = entries;
-      status.textContent = `${entries.length} bottle/store line(s) · ${mismatch} requiring recheck · Recording a set-aside does not affect inventory`;
+      const container=document.getElementById("oot-setaside-list");
+      const status=document.getElementById("oot-setaside-status");
+      const filter=document.getElementById("oot-pull-retailer")?.value||"";
+      if(!container||!status)return;
+      const groups=new Map(),pullTotals=new Map();
+      const ensure=(id,name)=>{
+        if(!groups.has(id))groups.set(id,{retailer_id:id,retailer_name:name||retailerDirectory.find(r=>r.id===id)?.name||"Retailer",ssw:[],brtc:[],ootDue:[],named:[]});
+        return groups.get(id);
+      };
+      for(const r of ootPullRows){
+        if(filter&&r.retailer_name!==filter)continue;
+        const g=ensure(r.retailer_id,r.retailer_name);
+        const line={name:(r.bottle_name||r.bottle_code||"Bottle")+" ("+r.bottle_type+")",qty:Number(r.bottles_to_pull||0),bottle_type:r.bottle_type,bottle_id:r.bottle_id};
+        (r.referral_source==="BRTC"?g.brtc:g.ssw).push(line);
+        const key=ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id);
+        pullTotals.set(key,(pullTotals.get(key)||0)+line.qty);
+      }
+      for(const r of ootSetAsideRows){
+        const expected=Number(r.expected_quantity||0),acked=Number(r.acknowledged_quantity||0),pending=Math.max(0,expected-acked);
+        if(!pending)continue;
+        const store=retailerDirectory.find(x=>x.id===r.retailer_id)?.name||"Retailer";
+        if(filter&&store!==filter)continue;
+        const key=ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id);
+        const g=ensure(r.retailer_id,store),displayed=pullTotals.get(key)||0;
+        g.ootDue.push({bottle_type:r.bottle_type,bottle_id:r.bottle_id,quantity:pending,consistent:displayed===pending});
+      }
+      for(const r of feature027aNamedRows){
+        if(filter&&r.retailer_name!==filter)continue;
+        const g=ensure(r.retailer_id,r.retailer_name);
+        g.named.push({barrel_id:r.barrel_id,allocation_group:r.allocation_group,recipient_name:r.recipient_name,quantity:Number(r.quantity||0),name:(r.barrel_name||"Pick name unavailable")+" — "+r.allocation_group+": "+r.recipient_name});
+      }
+      const entries=[...groups.values()].filter(g=>g.ssw.length||g.brtc.length||g.ootDue.length||g.named.length).sort((a,b)=>a.retailer_name.localeCompare(b.retailer_name));
+      const totalOOT=entries.reduce((n,g)=>n+g.ootDue.reduce((m,r)=>m+r.quantity,0),0);
+      const totalNamed=entries.reduce((n,g)=>n+g.named.reduce((m,r)=>m+r.quantity,0),0);
+      container._setAsideStoreGroups=entries;
+      const lineHTML=items=>items.map(r=>'<div class="flex justify-between gap-3 border-b border-oak-800 py-1.5 text-xs"><span>'+escapeHTML(r.name)+'</span><strong class="font-mono">'+Number((r.qty??r.quantity)||0)+'</strong></div>').join("");
+      container.innerHTML=entries.length?entries.map((g,i)=>{
+        const ootQty=g.ootDue.reduce((n,r)=>n+r.quantity,0),namedQty=g.named.reduce((n,r)=>n+r.quantity,0);
+        const consistent=g.ootDue.every(r=>r.consistent);
+        const sswHTML=g.ssw.length?'<h5 class="mt-2 text-xs font-bold text-stone-200">SSW</h5>'+lineHTML(g.ssw):"";
+        const brtcHTML=g.brtc.length?'<h5 class="mt-2 text-xs font-bold text-stone-200">BRTC</h5>'+lineHTML(g.brtc):"";
+        const ootButton=ootQty?'<button type="button" data-setaside-oot-confirm="'+i+'" '+(!consistent?"disabled":"")+' class="mt-2 w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-oak-950 disabled:opacity-50">Confirm all '+ootQty+' OOT bottles set aside</button>':'<p class="mt-2 text-xs text-stone-400">No new OOT bottles to confirm.</p>';
+        const namedButton=namedQty?'<button type="button" data-setaside-named-confirm="'+i+'" class="mt-2 w-full rounded-lg border border-amber-500 px-3 py-2 text-xs font-bold text-amber-200">Confirm all '+namedQty+' named bottles set aside</button>':"";
+        const warning=!consistent?'<p class="mt-2 text-xs text-rose-300">The OOT line details do not match the current confirmation total. Refresh before confirming.</p>':"";
+        return '<section class="rounded-xl border border-oak-700 p-3 sm:p-4 space-y-3" data-setaside-store="'+escapeHTML(g.retailer_id)+'"><h3 class="font-display font-bold text-base text-amber-300">'+escapeHTML(g.retailer_name)+'</h3>'+
+          '<div class="grid md:grid-cols-2 gap-3"><div class="rounded-lg border border-sky-700/40 p-3"><h4 class="font-semibold text-sky-300">OOT Set-Aside</h4>'+sswHTML+brtcHTML+'<p class="mt-2 text-xs text-stone-300">'+ootQty+' new Paid/Pending bottle(s) to set aside</p>'+ootButton+warning+'</div>'+
+          '<div class="rounded-lg border border-amber-700/40 p-3"><h4 class="font-semibold text-amber-300">Named Set-Aside</h4>'+(g.named.length?lineHTML(g.named):'<p class="mt-2 text-xs text-stone-400">No new named allocations to confirm.</p>')+'<p class="mt-2 text-xs text-stone-300">'+namedQty+' named bottle(s) to set aside</p>'+namedButton+'</div></div>'+
+          '<p class="text-[11px] text-stone-400">Each button confirms the full displayed category for this store. Confirmed quantities leave the outstanding list; later orders appear as a new OOT set-aside.</p></section>';
+      }).join(""):'<p class="text-xs text-stone-400">No outstanding OOT or named set-asides for this retailer selection.</p>';
+      status.textContent=entries.length+" retailer(s) with outstanding set-asides · "+totalOOT+" OOT bottle(s) · "+totalNamed+" named bottle(s). Confirm each category in full.";
     }
     async function handleOOTSetAsideAction(event) {
-      const save = event.target.closest("[data-setaside-save]");
-      const history = event.target.closest("[data-setaside-history]");
-      if ((!save && !history) || ootSetAsideBusy) return;
-      const list = document.getElementById("oot-setaside-list");
-      const index = Number((save || history).dataset[save ? "setasideSave" : "setasideHistory"]);
-      const row = list._visibleSetAsideRows?.[index];
-      if (!row || !supabaseClient || !supabaseSession || !["admin","retailer"].includes(userRole)) return;
-      const status = document.getElementById("oot-setaside-status");
-      if (history) {
-        const dlg = document.getElementById("oot-setaside-history-dialog");
-        dlg.querySelector("[data-setaside-history-content]").textContent = "Loading history…";
-        dlg.showModal();
-        try {
-          const {data,error} = await supabaseClient.rpc("oot_set_aside_history", {p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id});
-          if (error) throw error;
-          dlg.querySelector("[data-setaside-history-content]").innerHTML = (data||[]).length ? data.map(item=>`<div class="py-2 border-b border-oak-700 text-xs">${escapeHTML(new Date(item.occurred_at).toLocaleString())} · ${escapeHTML(item.actor_role)} · ${item.previous_quantity == null ? "New" : Number(item.previous_quantity)} → ${Number(item.new_quantity)} set aside (expected ${Number(item.expected_quantity)})</div>`).join("") : '<p class="text-xs text-stone-400">No acknowledgment history.</p>';
-        } catch(err) {dlg.querySelector("[data-setaside-history-content]").textContent = `History unavailable: ${err.message || err}`;}
+      const ootButton=event.target.closest("[data-setaside-oot-confirm]");
+      const namedButton=event.target.closest("[data-setaside-named-confirm]");
+      const button=ootButton||namedButton;
+      if(!button||ootSetAsideBusy||!supabaseClient||!supabaseSession||!["admin","retailer"].includes(userRole))return;
+      const list=document.getElementById("oot-setaside-list");
+      const index=Number(ootButton?ootButton.dataset.setasideOotConfirm:namedButton.dataset.setasideNamedConfirm);
+      const group=list?._setAsideStoreGroups?.[index];
+      if(!group)return;
+      const status=document.getElementById("oot-setaside-status");
+      const lines=ootButton
+        ?group.ootDue.map(r=>({bottle_type:r.bottle_type,bottle_id:r.bottle_id,quantity:r.quantity}))
+        :group.named.map(r=>({barrel_id:r.barrel_id,allocation_group:r.allocation_group,recipient_name:r.recipient_name,quantity:r.quantity}));
+      const total=lines.reduce((n,r)=>n+Number(r.quantity||0),0);
+      if(!lines.length||lines.some(r=>!Number.isSafeInteger(Number(r.quantity))||Number(r.quantity)<=0)){
+        status.textContent="Refresh: the current set-aside list is incomplete or has changed.";
         return;
       }
-      const input = list.querySelector(`[data-setaside-count="${index}"]`);
-      const raw = input?.value?.trim() ?? "";
-      const qty = Number(raw);
-      const expected = Number(row.expected_quantity);
-      if (!raw || !Number.isSafeInteger(qty) || qty<0 || qty>expected) {status.textContent = `Enter a whole verified quantity between 0 and ${expected}.`;return;}
-      if (!confirm(`Confirm you physically verified ${qty} bottle(s) set aside for this store? This does not deduct inventory or mark orders paid/picked up.`))return;
-      ootSetAsideBusy = true;save.disabled = true;
-      status.textContent = "Saving verified set-aside count…";
-      try {
-        const {error} = await supabaseClient.rpc("acknowledge_oot_set_aside",{p_retailer_id:row.retailer_id,p_bottle_type:row.bottle_type,p_bottle_id:row.bottle_id,p_quantity:qty});
-        if (error) throw error;
+      const category=ootButton?"OOT":"named";
+      if(!confirm("Confirm ALL "+total+" "+category+" bottle(s) are physically set aside at "+group.retailer_name+"? This is all-or-nothing for this category and store. It does not deduct inventory or mark bottles collected."))return;
+      ootSetAsideBusy=true;button.disabled=true;
+      status.textContent="Confirming all "+total+" "+category+" bottle(s) at "+group.retailer_name+"…";
+      try{
+        const functionName=ootButton?"acknowledge_oot_set_asides_batch":"acknowledge_named_set_asides_batch";
+        const {data,error}=await supabaseClient.rpc(functionName,{p_retailer_id:group.retailer_id,p_expected_lines:lines});
+        if(error)throw error;
         await loadOOTPullSheet();
-        document.getElementById("oot-setaside-status").textContent = `Saved ${qty} physically verified bottle(s). Inventory and payment status were not changed.`;
-      } catch(err) {status.textContent = `Set-aside not saved: ${err.message || err}. Refresh and recheck current commitments.`;}
-      finally {ootSetAsideBusy = false;save.disabled = false;}
+        document.getElementById("oot-setaside-status").textContent="Confirmed all "+(Number(data)||total)+" "+category+" bottle(s) at "+group.retailer_name+". They are removed from the outstanding list.";
+      }catch(err){
+        status.textContent="Set-aside confirmation not saved: "+(err.message||err)+". Refresh and check the current list.";
+      }finally{ootSetAsideBusy=false;button.disabled=false;}
     }
     function renderOOTPickupRows() {
       const panel=document.getElementById("oot-pickup-panel"),list=document.getElementById("oot-pickup-list"),status=document.getElementById("oot-pickup-status");
@@ -8384,106 +8394,71 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
     window.addEventListener("afterprint",clearOOTPullPrint);
     function printOOTPullSheet(kind){
-      const view=document.getElementById("view-oot-pull");
-      const out=document.getElementById("oot-print-output");
+      const view=document.getElementById("view-oot-pull"),out=document.getElementById("oot-print-output");
       if(currentView!=="oot-pull"||!view||!out||!supabaseSession||!["admin","retailer"].includes(userRole))return;
       const filter=document.getElementById("oot-pull-retailer")?.value||"";
-      const table=(rows)=>`<table><thead><tr><th>✓</th><th>Bottle / allocation</th><th>Qty</th></tr></thead><tbody>${rows.map(r=>`<tr><td>☐</td><td>${escapeHTML(r.name||"Bottle")}</td><td>${Number(r.qty||0)}</td></tr>`).join("")}</tbody></table>`;
+      const table=rows=>'<table><thead><tr><th>✓</th><th>Bottle / allocation</th><th>Qty</th></tr></thead><tbody>'+
+        rows.map(r=>'<tr><td>☐</td><td>'+escapeHTML(r.name||"Bottle")+'</td><td>'+Number(r.qty||0)+'</td></tr>').join("")+'</tbody></table>';
       let html="";
       if(kind==="retailer"){
         if(!feature027aNamedLoaded){showToast("Named allocation data is unavailable; refresh before printing a complete retailer sheet.","warning");return;}
-        const names=new Map(ootPullRows.map(r=>[ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id),r]));
-        const groups=new Map();
-        for(const r of ootSetAsideRows){
-          const expected=Number(r.expected_quantity||0),acked=Number(r.acknowledged_quantity||0);
-          if(r.acknowledgment_state==="confirmed"||expected<=0)continue;
-          const outstanding=Math.max(0,expected-acked);
-          if(!outstanding&&r.acknowledgment_state!=="needs_review")continue;
-          const info=names.get(ootSetAsideKey(r.retailer_id,r.bottle_type,r.bottle_id))||{};
-          const store=info.retailer_name||retailerDirectory.find(t=>t.id===r.retailer_id)?.name||"Retailer";
-          if(filter&&store!==filter)continue;
-          const sourceRows=ootPullRows.filter(x=>x.retailer_id===r.retailer_id&&x.bottle_type===r.bottle_type&&x.bottle_id===r.bottle_id);
-          const sourceTotal=sourceRows.reduce((n,x)=>n+Number(x.bottles_to_pull||0),0);
-          if(sourceTotal!==expected){showToast(`Set-aside/referral totals disagree at ${store}; refresh and reconcile before printing.`,"warning");return;}
-          if(!groups.has(store))groups.set(store,{ssw:[],brtc:[],outstanding:0,acked:0});
-          const g=groups.get(store);g.outstanding+=outstanding;g.acked+=acked;
-          for(const x of sourceRows){
-            const row={name:`${x.bottle_name||x.bottle_code||"Bottle"} (${x.bottle_type})`,qty:Number(x.bottles_to_pull||0)};
-            g[x.referral_source==="BRTC"?"brtc":"ssw"].push(row);
-          }
-        }
-        // Append fixed named holds to the SAME retailer sheet; OOT counts and named
-        // holds are distinct physical obligations and must never be merged in inventory.
-        const namedGroups=new Map();
-        for(const r of feature027aNamedRows){
-          const store=r.retailer_name||"Retailer";
-          if(filter&&store!==filter)continue;
-          if(!namedGroups.has(store))namedGroups.set(store,[]);
-          namedGroups.get(store).push({name:`${r.barrel_name||"Pick name unavailable"} — ${r.allocation_group}: ${r.recipient_name}`,qty:Number(r.quantity)});
-        }
-        html=`<h1>SSW — Retailer Set-Aside Sheet</h1><p>One physical sheet: SSW + BRTC + named allocations · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
-        const stores=new Set([...groups.keys(),...namedGroups.keys()]);
-        for(const store of stores){
-          const group=groups.get(store)||{ssw:[],brtc:[],outstanding:0,acked:0},named=namedGroups.get(store)||[];
-          const sswQty=group.ssw.reduce((n,r)=>n+r.qty,0),brtcQty=group.brtc.reduce((n,r)=>n+r.qty,0);
-          const namedTotal=named.reduce((n,r)=>n+r.qty,0);
-          html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>`;
-          if(group.ssw.length)html+=`<h3>SSW OOT bottles — barrel SC</h3>${table(group.ssw)}<p>${sswQty} SSW committed bottles</p>`;
-          if(group.brtc.length)html+=`<h3>BRTC Bottles — Randall Sullivan</h3>${table(group.brtc)}<p>${brtcQty} BRTC committed bottles</p>`;
-          if(group.acked)html+=`<p><strong>${group.acked} OOT bottles already physically acknowledged across SSW/BRTC.</strong> Source rows above show total commitments, not additional bottles to re-pull. Confirm the physical source split before allocating the ${group.outstanding} outstanding bottles.</p>`;
-          if(named.length)html+=`<h3>Named Admin / Pick Team / Artist set-asides</h3>${table(named)}<p>${namedTotal} named bottles</p>`;
-          html+=`<p class="sheet-total">${group.outstanding} OOT bottles remain to set aside + ${namedTotal} named bottles = ${group.outstanding+namedTotal} bottles outstanding at ${escapeHTML(store)}</p></div>`;
-        }
-        if(!stores.size)html+="<p>No outstanding retailer set-asides or named allocations.</p>";
-      }else if(kind==="brtc"){
-        const rows=ootPullRows.filter(r=>r.referral_source==="BRTC"&&(!filter||r.retailer_name===filter));
-        html=`<h1>BRTC — Bottle Pull Sheet</h1><p>Retailer bottle commitments routed to Randall Sullivan · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
-        const grouped=new Map();
-        for(const r of rows){
-          const store=r.retailer_name||"Retailer";
-          if(!grouped.has(store))grouped.set(store,[]);
-          grouped.get(store).push({name:`${r.bottle_name||r.bottle_code||"Bottle"} (${r.bottle_type})`,qty:Number(r.bottles_to_pull||0)});
-        }
-        for(const [store,lines] of grouped){
-          const total=lines.reduce((n,r)=>n+r.qty,0);
-          html+=`<div class="print-section"><h2>${escapeHTML(store)}</h2>${table(lines)}<p class="sheet-total">${total} BRTC bottles assigned to Randy</p></div>`;
-        }
-        if(!grouped.size)html+="<p>No BRTC bottle commitments for the selected retailer.</p>";
-      }else{
-        if(userRole!=="admin")return;
-        html=`<h1>SSW — SC Collection & Custody Sheet</h1><p>Paid retailer pickups and held bottles by original SC · Printed ${escapeHTML(new Date().toLocaleString())}</p>`;
-        const groups=new Map();let purchaseTotal=0,retailerBottles=0;
-        for(const r of ootSCCollectionRows){
+        const stores=new Map();
+        const ensure=(id,name)=>{if(!stores.has(id))stores.set(id,{id,name:name||"Retailer",ssw:[],brtc:[],named:[]});return stores.get(id);};
+        for(const r of ootPullRows){
           if(filter&&r.retailer_name!==filter)continue;
-          const store=r.retailer_name||"Retailer",coordinator=r.coordinator_name||"Unassigned SC",source=r.referral_source==="BRTC"?"BRTC":"SSW";
-          const key=[store,r.coordinator_id||"",source].join("|");
-          if(!groups.has(key))groups.set(key,{store,coordinator,source,lines:new Map(),total:0,qty:0});
-          const g=groups.get(key),lineKey=r.bottle_type+"|"+r.bottle_id;
-          if(!g.lines.has(lineKey))g.lines.set(lineKey,{name:r.bottle_name||r.bottle_code||"Bottle",qty:0});
-          const n=Number(r.quantity_to_collect||0);
-          g.lines.get(lineKey).qty+=n;g.qty+=n;g.total+=Number(r.estimated_retail_total||0);
-          purchaseTotal+=Number(r.estimated_retail_total||0);retailerBottles+=n;
+          const g=ensure(r.retailer_id,r.retailer_name),row={name:(r.bottle_name||r.bottle_code||"Bottle")+" ("+r.bottle_type+")",qty:Number(r.bottles_to_pull||0)};
+          (r.referral_source==="BRTC"?g.brtc:g.ssw).push(row);
         }
-        for(const g of groups.values())html+=`<div class="print-section"><h2>${escapeHTML(g.source)} — ${escapeHTML(g.coordinator)}: purchase/collect from ${escapeHTML(g.store)}</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Expected retail purchase incl. tax: ${ootMoney(g.total)}</p></div>`;
-        if(!groups.size)html+="<p>No outstanding paid retailer pickups.</p>";
-        const heldGroups=new Map();let shippingFunds=0,heldBottles=0;
-        for(const r of [...ootSCHeldRows].sort((a,b)=>
-          (ootHeldReleaseDates.get(b.order_id)||"").localeCompare(ootHeldReleaseDates.get(a.order_id)||"") ||
-          String(b.order_reference||"").localeCompare(String(a.order_reference||"")))){
+        for(const r of feature027aNamedRows){
+          if(filter&&r.retailer_name!==filter)continue;
+          ensure(r.retailer_id,r.retailer_name).named.push({name:(r.barrel_name||"Pick name unavailable")+" — "+r.allocation_group+": "+r.recipient_name,qty:Number(r.quantity||0)});
+        }
+        html='<h1>Retailer Set-Aside Sheet</h1><p>Outstanding Paid/Pending OOT bottles and unconfirmed named allocations · Printed '+escapeHTML(new Date().toLocaleString())+'</p>';
+        for(const g of [...stores.values()].sort((a,b)=>a.name.localeCompare(b.name))){
+          const ssw=g.ssw.reduce((n,r)=>n+r.qty,0),brtc=g.brtc.reduce((n,r)=>n+r.qty,0),named=g.named.reduce((n,r)=>n+r.qty,0);
+          html+='<div class="print-section"><h2>'+escapeHTML(g.name)+'</h2>';
+          if(g.ssw.length)html+='<h3>SSW Set-Aside — Paid/Pending OOT</h3>'+table(g.ssw)+'<p>'+ssw+' SSW bottle(s)</p>';
+          if(g.brtc.length)html+='<h3>BRTC Set-Aside — Paid/Pending OOT</h3>'+table(g.brtc)+'<p>'+brtc+' BRTC bottle(s)</p>';
+          if(g.named.length)html+='<h3>Named Set-Aside</h3>'+table(g.named)+'<p>'+named+' named bottle(s)</p>';
+          html+='<p class="sheet-total">'+(ssw+brtc)+' OOT bottle(s) + '+named+' named bottle(s) = '+(ssw+brtc+named)+' total outstanding at '+escapeHTML(g.name)+'</p></div>';
+        }
+        if(!stores.size)html+="<p>No outstanding Paid/Pending OOT or named set-asides for the selected retailer.</p>";
+      }else if(kind==="brtc"||kind==="sc"){
+        if(userRole!=="admin")return;
+        const source=kind==="brtc"?"BRTC":"SSW";
+        const rows=ootSCCollectionRows.filter(r=>r.referral_source===source&&(!filter||r.retailer_name===filter)&&Number(r.quantity_to_collect)>0);
+        const held=source==="SSW"?ootSCHeldRows:[];
+        html='<h1>'+source+' — Shipping Coordinator Pull Sheet</h1><p>Paid/Pending bottles remaining to collect from each store, followed by Paid/Held bottles grouped by the assigned holder · Printed '+escapeHTML(new Date().toLocaleString())+'</p>';
+        const groups=new Map();let retailerBottles=0,purchaseTotal=0;
+        for(const r of rows){
+          const store=r.retailer_name||"Retailer",coordinator=r.coordinator_name||"Unassigned SC",key=[store,r.coordinator_id||""].join("|");
+          if(!groups.has(key))groups.set(key,{store,coordinator,lines:new Map(),qty:0,total:0});
+          const g=groups.get(key),lineKey=r.bottle_type+"|"+r.bottle_id;
+          if(!g.lines.has(lineKey))g.lines.set(lineKey,{name:(r.bottle_name||r.bottle_code||"Bottle")+" ("+r.bottle_type+")",qty:0});
+          const qty=Number(r.quantity_to_collect||0);
+          g.lines.get(lineKey).qty+=qty;g.qty+=qty;g.total+=Number(r.estimated_retail_total||0);retailerBottles+=qty;purchaseTotal+=Number(r.estimated_retail_total||0);
+        }
+        for(const g of groups.values())html+='<div class="print-section"><h2>'+escapeHTML(g.coordinator)+': collect from '+escapeHTML(g.store)+'</h2>'+table([...g.lines.values()])+'<p class="sheet-total">'+g.qty+' '+source+' Paid/Pending bottle(s) · Expected retail purchase incl. tax: '+ootMoney(g.total)+'</p></div>';
+        if(!groups.size)html+='<p>No '+source+' Paid/Pending retailer pickups remain for the selected retailer.</p>';
+        const heldGroups=new Map();let heldBottles=0,shippingFunds=0;
+        for(const r of held){
           const who=r.coordinator_name||"Unassigned SC";
           if(!heldGroups.has(who))heldGroups.set(who,{lines:new Map(),qty:0,funds:0});
           const g=heldGroups.get(who),key=r.bottle_type+"|"+r.bottle_code;
-          if(!g.lines.has(key))g.lines.set(key,{name:r.bottle_name||r.bottle_code||"Bottle",qty:0});
-          const n=Number(r.bottle_quantity||0),fees=Number(r.shipping_funds_expected||0);
-          g.lines.get(key).qty+=n;g.qty+=n;g.funds+=fees;heldBottles+=n;shippingFunds+=fees;
+          if(!g.lines.has(key))g.lines.set(key,{name:(r.bottle_name||r.bottle_code||"Bottle")+" ("+r.bottle_type+")",qty:0});
+          const qty=Number(r.bottle_quantity||0),fees=Number(r.shipping_funds_expected||0);
+          g.lines.get(key).qty+=qty;g.qty+=qty;g.funds+=fees;heldBottles+=qty;shippingFunds+=fees;
         }
-        for(const [who,g] of heldGroups)html+=`<div class="print-section"><h2>Held by ${escapeHTML(who)} — collect when arranging shipment</h2>${table([...g.lines.values()])}<p class="sheet-total">${g.qty} bottles · Member shipping funds held/expected: ${ootMoney(g.funds)}</p></div>`;
-
-        html+=`<h2>SC Summary</h2><p>Retailer purchases: ${retailerBottles} bottles · ${ootMoney(purchaseTotal)} incl. tax</p>${heldBottles>0?`<p>Held with previous SCs: ${heldBottles} bottles · ${ootMoney(shippingFunds)} recorded shipping fees</p>`:""}<p><small>Amounts are based on stored order values. Actual purchase receipts and cash handoffs require independent confirmation.</small></p>`;
+        if(heldGroups.size){
+          html+='<h2>'+source+' Paid/Held — already with the Shipping Coordinator</h2>';
+          for(const [who,g] of heldGroups)html+='<div class="print-section"><h3>Held by '+escapeHTML(who)+'</h3>'+table([...g.lines.values()])+'<p class="sheet-total">'+g.qty+' '+source+' bottle(s) held · Member shipping funds held/expected: '+ootMoney(g.funds)+'</p></div>';
+        }
+        html+='<h2>'+source+' Summary</h2><p>Paid/Pending retailer pickups: '+retailerBottles+' bottles · '+ootMoney(purchaseTotal)+' incl. tax</p>'+
+          (heldBottles?'<p>Paid/Held with coordinator(s): '+heldBottles+' bottles · '+ootMoney(shippingFunds)+' recorded shipping fees</p>':"")+
+          '<p><small>Paid/Pending rows fall off after the Shipping Coordinator confirms collection. Paid/Held rows remain grouped by holder until shipped.</small></p>';
       }
-      out.innerHTML=html;
-      document.body.classList.add("oot-pull-print-active");
-      try { window.print(); } finally { clearOOTPullPrint(); }
+      out.innerHTML=html;document.body.classList.add("oot-pull-print-active");
+      try{window.print();}finally{clearOOTPullPrint();}
     }
     // -------------------------------------------------------------------------
     // PARTNER RETAILER PORTAL
