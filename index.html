@@ -5880,6 +5880,7 @@ function setupContextHowto(){
       const renderGroup=(visible,panel)=>{
         const first=visible[0];
         const fullGroup=first.combinedOrderId?allOOTOrders().filter(x=>x.combinedOrderId===first.combinedOrderId):visible;
+        const groupCorrectionEligible=userRole==='admin'&&fullGroup.length>0&&fullGroup.every(x=>['Paid','Unpaid'].includes(x.paidStatus)&&x.shipmentStatus==='Pending'&&Number(x.priorPickQty||0)===0);
         const isUnpaid=panel==='unpaid';
                 const quantity=fullGroup.reduce((n,o)=>n+(Number(o.qty)||0),0);
                 const amountKnown=fullGroup.every(o=>o.orderTotal!=null&&Number.isFinite(Number(o.orderTotal)));
@@ -5901,6 +5902,9 @@ function setupContextHowto(){
         const lines=visible.map(o=>{
           const fullStreet=[o.street,o.unit,o.city,o.state,o.zip].filter(Boolean).join(', ');
           const selected='';
+          const correctionButton=groupCorrectionEligible
+            ? `<button type="button" data-action="correct-oot-order-quantity" data-order-id="${escapeHTML(o.id)}" class="text-xs text-amber-300 underline decoration-amber-700 underline-offset-2">Correct order…</button>`
+            : '';
           // Feature 020 Rev4: no normal delete control in any OOT Operations panel.
           // Eligible Unpaid/Pending orders use the audited cancellation RPC instead.
           return `<div class="border-t border-oak-700 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 text-xs">
@@ -5910,7 +5914,7 @@ function setupContextHowto(){
               <div class="text-stone-400">Phone: ${escapeHTML(o.phone||'—')}</div>
               <div class="text-stone-400">Prior picks: ${escapeHTML(o.priorPicksList||'None')}</div>
               <div class="text-stone-400">SC: ${escapeHTML(coordinatorName(o))}</div>
-              <div class="mt-1">${reservationDetailsButton(o.id)}</div></div>
+              <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1">${reservationDetailsButton(o.id)}${correctionButton}</div></div>
             <div><div class="text-stone-400">Saved release total</div><div class="font-semibold font-mono">${fmtAmount(o.orderTotal)}</div>
               <div class="text-[11px] text-stone-400 whitespace-normal">${escapeHTML(savedPricingText(o))}</div></div>
             <div class="flex flex-col gap-2 items-start">${selected}<div>Fulfillment: ${shipmentControl(o)}</div></div>
@@ -6146,6 +6150,126 @@ function setupContextHowto(){
         });
         notes.focus();
       });
+    }
+
+    async function openAdminOOTOrderQuantityCorrection(orderId) {
+      if(userRole!=='admin'||!supabaseClient||!supabaseSession||bulkOOTBusy)return;
+      const order=allOOTOrders().find(o=>o.id===orderId);
+      if(!order||!['Paid','Unpaid'].includes(order.paidStatus)||order.shipmentStatus!=='Pending'||Number(order.priorPickQty||0)>0){
+        showToast('This order is not eligible for the quantity correction workflow. Refresh and review the order.','warning');
+        return;
+      }
+      const group=order.combinedOrderId?allOOTOrders().filter(o=>o.combinedOrderId===order.combinedOrderId):[order];
+      if(!group.length||group.some(o=>!['Paid','Unpaid'].includes(o.paidStatus)||o.shipmentStatus!=='Pending'||Number(o.priorPickQty||0)>0)){
+        showToast('This payment group needs manual reconciliation before quantity correction.','warning');
+        return;
+      }
+      const barrel=barrelsStore.find(b=>b.id===order.barrelId);
+      const dialog=document.createElement('dialog');
+      dialog.className='bg-oak-900 text-stone-100 border border-amber-700 rounded-xl p-5 w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto backdrop:bg-black/70';
+      dialog.setAttribute('aria-label','Correct OOT order quantity');
+      dialog.innerHTML=`<form class="space-y-4">
+        <div><h2 class="font-display text-lg font-bold text-amber-300">Correct OOT Order</h2>
+          <p class="text-xs text-stone-300 mt-1">${escapeHTML(order.orderReference)} · ${escapeHTML(order.fbName||'Member')} · ${escapeHTML(order.barrelCode)}</p>
+          <p class="text-xs text-stone-400 mt-1">Payment status: ${escapeHTML(order.paidStatus)} · Fulfillment: Pending. Payment status and verification details will remain unchanged.</p></div>
+        <label class="block text-sm">Correct bottle quantity
+          <input name="quantity" type="number" min="1" ${barrel?.maxBottles!=null?`max="${escapeHTML(String(barrel.maxBottles))}"`:''} step="1" required value="${Number(order.qty)||1}" class="mt-1 block w-full rounded border border-oak-700 bg-oak-950 px-3 py-2 text-stone-100">
+        </label>
+        <p class="text-xs text-stone-400">Shipping and total will be recalculated from the saved bottle prices and current carton rules. The reservation is reallocated by the database; insufficient inventory prevents the correction. If a retailer previously confirmed the set-aside, the pull sheet will flag the changed quantity for review.</p>
+        <section data-correction-quote class="hidden rounded-lg border border-sky-700/50 bg-oak-950/70 p-3 text-sm"></section>
+        <label class="block text-sm">Reason for correction (10–1000 characters)
+          <textarea name="reason" required minlength="10" maxlength="1000" rows="3" class="mt-1 block w-full rounded border border-oak-700 bg-oak-950 px-3 py-2 text-stone-100" placeholder="Example: Member contacted the Shipping Coordinator to correct the bottle quantity before shipment."></textarea>
+        </label>
+        <label class="flex items-start gap-2 rounded border border-oak-700 p-3 text-xs text-amber-200">
+          <input name="paymentReconciled" type="checkbox" class="mt-0.5">
+          <span>${order.paidStatus==='Paid'
+            ?'I confirm payment has been reconciled with the corrected total outside this website, including any required refund or credit.'
+            :'I confirm no payment has been recorded for this order, or any external payment discrepancy has been resolved.'}</span>
+        </label>
+        <p data-error role="alert" class="text-xs text-rose-300"></p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" data-close class="rounded border border-oak-700 px-4 py-2 text-sm">Cancel</button>
+          <button type="button" data-review class="rounded border border-sky-600 px-4 py-2 text-sm text-sky-200">Review corrected total</button>
+          <button type="button" data-save disabled class="rounded bg-amber-500 px-4 py-2 text-sm font-bold text-oak-950 disabled:opacity-40">Save correction</button>
+        </div>
+      </form>`;
+      document.body.append(dialog);
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      dialog.showModal();
+      const form=dialog.querySelector('form'),quantityInput=form.elements.quantity,reasonInput=form.elements.reason;
+      const quoteSection=dialog.querySelector('[data-correction-quote]'),errorNode=dialog.querySelector('[data-error]');
+      const reviewButton=dialog.querySelector('[data-review]'),saveButton=dialog.querySelector('[data-save]');
+      let acceptedQuote=null,previewQuantity=null,working=false;
+      const invalidate=()=>{acceptedQuote=null;previewQuantity=null;saveButton.disabled=true;quoteSection.classList.add('hidden');quoteSection.replaceChildren();errorNode.textContent='';};
+      const renderQuote=q=>{
+        quoteSection.replaceChildren();
+        const heading=document.createElement('h3');heading.className='font-semibold text-sky-300';heading.textContent='Corrected order totals';quoteSection.append(heading);
+        for(const line of q.lines||[]){
+          const detail=document.createElement('p');detail.className='mt-2 text-xs text-stone-300';
+          detail.textContent=`${line.barrel_code}: ${line.quantity_before} → ${line.quantity_after} bottle(s) · Shipping ${savedMoney(line.shipping_after)} · Total ${savedMoney(line.order_total_after)}`;
+          quoteSection.append(detail);
+        }
+        const summary=document.createElement('p');summary.className='mt-3 border-t border-oak-700 pt-2 font-semibold text-stone-100';
+        summary.textContent=`Bottle subtotal ${savedMoney(q.bottle_subtotal)} · Shipping ${savedMoney(q.shipping_total)} · Corrected total ${savedMoney(q.order_total)}`;
+        quoteSection.append(summary);quoteSection.classList.remove('hidden');
+      };
+      quantityInput.addEventListener('input',invalidate);
+      dialog.querySelector('[data-close]').addEventListener('click',()=>dialog.close());
+      reviewButton.addEventListener('click',async()=>{
+        if(working)return;
+        const newQuantity=Number(quantityInput.value);
+        if(!Number.isSafeInteger(newQuantity)||newQuantity<1){invalidate();errorNode.textContent='Enter a positive whole-number bottle quantity.';return;}
+        if(newQuantity===Number(order.qty)){invalidate();errorNode.textContent='Enter a quantity different from the saved quantity.';return;}
+        if(barrel?.maxBottles!=null&&newQuantity>barrel.maxBottles){invalidate();errorNode.textContent=`This barrel limit is ${barrel.maxBottles} bottle(s) per member.`;return;}
+        working=true;reviewButton.disabled=true;saveButton.disabled=true;errorNode.textContent='';
+        try{
+          const {data,error}=await supabaseClient.rpc('admin_preview_oot_order_quantity_correction',{
+            p_order_id:order.id,p_expected_reference:order.orderReference,p_expected_quantity:Number(order.qty),
+            p_new_quantity:newQuantity,p_expected_paid_status:order.paidStatus
+          });
+          if(error)throw error;
+          if(!data||data.order_reference!==order.orderReference||data.order_id!==order.id||!Array.isArray(data.lines))
+            throw new Error('The server did not return a valid correction preview.');
+          if(Number(quantityInput.value)!==newQuantity){invalidate();errorNode.textContent='The quantity changed while the quote was loading. Review it again.';return;}
+          acceptedQuote=data;previewQuantity=newQuantity;renderQuote(data);saveButton.disabled=false;
+        }catch(err){invalidate();errorNode.textContent=err?.message||'Could not calculate the corrected total.';}
+        finally{working=false;reviewButton.disabled=false;}
+      });
+      saveButton.addEventListener('click',async()=>{
+        if(working||!acceptedQuote||previewQuantity!==Number(quantityInput.value))return;
+        const reason=reasonInput.value.trim();
+        if(reason.length<10||reason.length>1000){errorNode.textContent='Enter an audit reason of 10–1000 characters.';return;}
+        if(!form.elements.paymentReconciled.checked){errorNode.textContent='Confirm the payment reconciliation before saving.';return;}
+        if(!confirm(`Save the quantity correction for ${order.orderReference}?\n\nPayment status remains ${order.paidStatus}. Inventory reservations and the order totals will be updated, and the correction will be audited.`))return;
+        working=true;bulkOOTBusy=true;saveButton.disabled=true;reviewButton.disabled=true;errorNode.textContent='';
+        let committed=false;
+        try{
+          const {data,error}=await supabaseClient.rpc('admin_apply_oot_order_quantity_correction',{
+            p_order_id:order.id,p_expected_reference:order.orderReference,p_expected_quantity:Number(order.qty),
+            p_new_quantity:previewQuantity,p_expected_paid_status:order.paidStatus,p_accepted_quote:acceptedQuote,
+            p_reason:reason,p_payment_reconciled_attested:true
+          });
+          if(error)throw error;
+          if(data?.result!=='corrected'||data?.order_reference!==order.orderReference||data?.audit_recorded!==true)
+            throw new Error('Correction response was not confirmed. Check order history before retrying.');
+          committed=true;dialog.close();
+          try{
+            await syncAllFromSupabase({preserveView:true});
+            renderOOTPortalTable();renderOOTMemberHistoryReport();
+            await loadOOTPullSheet();
+            showToast(`Order ${order.orderReference} corrected. Payment status preserved; inventory and pull sheets refreshed.`,'success');
+          }catch(refreshErr){
+            showToast(`Order ${order.orderReference} was corrected and audited, but refresh failed. Reload before doing anything else; do not repeat the correction.`,'warning');
+          }
+        }catch(err){
+          errorNode.textContent=`Correction not confirmed: ${err?.message||'Check order history before retrying.'}`;
+          acceptedQuote=null;previewQuantity=null;saveButton.disabled=true;
+        }finally{
+          working=false;bulkOOTBusy=false;
+          if(!committed){reviewButton.disabled=false;saveButton.disabled=!acceptedQuote;}
+        }
+      });
+      dialog.addEventListener('keydown',event=>{if(event.key==='Escape'&&working){event.preventDefault();}});
     }
 
     // Feature 020 Rev5: payment correction is a separate, audited, server-guarded path.
@@ -9828,6 +9952,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
             break;
           case "toggle-oot-paid":
             toggleOOTPaidStatus(btn.dataset.orderId);
+            break;
+          case "correct-oot-order-quantity":
+            void openAdminOOTOrderQuantityCorrection(btn.dataset.orderId);
             break;
           case "oot-reservation-details":
             showOOTReservationDetails(btn.dataset.orderId);
