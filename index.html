@@ -8283,15 +8283,23 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const entries=[...groups.values()].filter(g=>g.ssw.length||g.brtc.length||g.ootDue.length||g.named.length).sort((a,b)=>a.retailer_name.localeCompare(b.retailer_name));
       const totalOOT=entries.reduce((n,g)=>n+g.ootDue.reduce((m,r)=>m+r.quantity,0),0);
       const totalNamed=entries.reduce((n,g)=>n+g.named.reduce((m,r)=>m+r.quantity,0),0);
-      const outstandingPullRows=ootPullRows.filter(r=>!filter||r.retailer_name===filter);
-      const totalSSW=outstandingPullRows.reduce((n,r)=>n+(r.referral_source==="SSW"?Number(r.bottles_to_pull||0):0),0);
-      const totalBRTC=outstandingPullRows.reduce((n,r)=>n+(r.referral_source==="BRTC"?Number(r.bottles_to_pull||0):0),0);
-      const totalSetAside=totalSSW+totalBRTC+totalNamed;
-      const totalParts=[totalSSW?totalSSW+" OOT SSW":"",totalBRTC?totalBRTC+" OOT BRTC":"",totalNamed?totalNamed+" Named Set-Aside":""].filter(Boolean);
-      const totalBanner=totalSetAside?'<div class="rounded-lg border border-amber-600/50 bg-oak-950/70 px-3 py-2.5"><div class="font-display text-sm font-bold text-amber-300">'+totalSetAside+' outstanding bottles to set aside</div><p class="mt-1 text-xs text-stone-300">'+totalParts.join(' · ')+'</p></div>':"";
+      const heldByRetailerBottle=new Map();
+      if(userRole==="admin")for(const r of ootSCCollectionRows){
+        if(filter&&r.retailer_name!==filter)continue;
+        const quantity=Number(r.quantity_to_collect||0);
+        if(quantity<=0)continue;
+        const bottleName=(r.bottle_name||r.bottle_code||"Bottle")+(r.bottle_type?" ("+r.bottle_type+")":"");
+        const key=[r.retailer_id||r.retailer_name,r.bottle_id||r.bottle_code||bottleName].join("|");
+        const current=heldByRetailerBottle.get(key)||{retailer_name:r.retailer_name||"Retailer",name:bottleName,quantity:0};
+        current.quantity+=quantity;
+        heldByRetailerBottle.set(key,current);
+      }
+      const heldRows=[...heldByRetailerBottle.values()].sort((a,b)=>a.retailer_name.localeCompare(b.retailer_name)||a.name.localeCompare(b.name));
+      const heldTotal=heldRows.reduce((n,r)=>n+r.quantity,0);
+      const heldSummary=userRole==="admin"?'<div class="rounded-lg border border-sky-700/50 bg-oak-950/70 p-3"><div class="font-display text-sm font-bold text-sky-300">Bottles held at retailers, awaiting SC pickup'+(heldTotal?' · '+heldTotal+' total':'')+'</div>'+(heldRows.length?'<div class="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-x-3 border-b border-oak-700 pb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400"><span>Retailer</span><span>Bottle</span><span class="text-right">Held</span></div>'+heldRows.map(r=>'<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-x-3 border-b border-oak-800 py-1.5 text-xs"><span>'+escapeHTML(r.retailer_name)+'</span><span>'+escapeHTML(r.name)+'</span><strong class="text-right font-mono">'+r.quantity+'</strong></div>').join(""):'<p class="mt-1 text-xs text-stone-400">No bottles are currently awaiting SC pickup.</p>')+'</div>':"";
       container._setAsideStoreGroups=entries;
       const lineHTML=items=>items.map(r=>'<div class="flex justify-between gap-3 border-b border-oak-800 py-1.5 text-xs"><span>'+escapeHTML(r.name)+'</span><strong class="font-mono">'+Number((r.qty??r.quantity)||0)+'</strong></div>').join("");
-      container.innerHTML=totalBanner+(entries.length?entries.map((g,i)=>{
+      container.innerHTML=heldSummary+(entries.length?entries.map((g,i)=>{
         const ootQty=g.ootDue.reduce((n,r)=>n+r.quantity,0),namedQty=g.named.reduce((n,r)=>n+r.quantity,0);
         const consistent=g.ootDue.every(r=>r.consistent);
         const sswHTML=g.ssw.length?'<h5 class="mt-2 text-xs font-bold text-stone-200">SSW</h5>'+lineHTML(g.ssw):"";
