@@ -3063,6 +3063,7 @@ function setupContextHowto(){
         const names=a=>(Array.isArray(a)?a:[]).map(x=>typeof x==='string'?x:x?.full_name||x?.name||'').filter(Boolean);
         const uniqueNames=a=>[...new Set(names(a).map(x=>String(x).trim()).filter(Boolean))];
         const date=v=>v?new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(v)):'Not scheduled';
+        const dateOnly=v=>{if(!v)return 'Not scheduled';const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);const value=m?new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),12)):new Date(v);return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'long',day:'numeric',year:'numeric'}).format(value);};
         const money=v=>v==null?'Not available':'$'+Number(v).toFixed(2);
         const schedule=b=>'OOT opens: '+date(b.oot_window_open)+'\nOOT closes: '+date(b.oot_window_close);
         const shared=data.barrels.every(b=>b.oot_window_open===data.barrels[0].oot_window_open&&b.oot_window_close===data.barrels[0].oot_window_close);
@@ -3076,7 +3077,11 @@ function setupContextHowto(){
           if(b.tasting_notes?.trim())lines.push('',b.tasting_notes);
           if(!shared)lines.push(schedule(b));
         }
-        lines.push('','Local release details will be posted on MM/DD/YYYY (admin will fill this in.).','','Out-of-town members: https://ssw-barreltracker.vercel.app/');
+        const signupText=b=>'OOT Members! Signups will begin on '+dateOnly(b.oot_window_open)+' and end on '+dateOnly(b.oot_window_close)+'. Make sure you visit our OOT Form at https://ssw-barreltracker.vercel.app/ to get your bottle reserved!';
+        const sharedSignupDates=data.barrels.every(b=>dateOnly(b.oot_window_open)===dateOnly(data.barrels[0].oot_window_open)&&dateOnly(b.oot_window_close)===dateOnly(data.barrels[0].oot_window_close));
+        if(sharedSignupDates)lines.push('',signupText(data.barrels[0]));
+        else for(const b of data.barrels)lines.push('',b.name+': '+signupText(b));
+        lines.push('','Local release details will be posted on MM/DD/YYYY (admin will fill this in.).');
         if(shared)lines.push(schedule(data.barrels[0]));
         const pickTeam=uniqueNames(data.barrels.flatMap(b=>Array.isArray(b.pickers)?b.pickers:[]));
         const artists=uniqueNames(data.barrels.filter(b=>b.has_sticker).map(b=>b.artist_name));
