@@ -8283,9 +8283,15 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const entries=[...groups.values()].filter(g=>g.ssw.length||g.brtc.length||g.ootDue.length||g.named.length).sort((a,b)=>a.retailer_name.localeCompare(b.retailer_name));
       const totalOOT=entries.reduce((n,g)=>n+g.ootDue.reduce((m,r)=>m+r.quantity,0),0);
       const totalNamed=entries.reduce((n,g)=>n+g.named.reduce((m,r)=>m+r.quantity,0),0);
+      const outstandingPullRows=ootPullRows.filter(r=>!filter||r.retailer_name===filter);
+      const totalSSW=outstandingPullRows.reduce((n,r)=>n+(r.referral_source==="SSW"?Number(r.bottles_to_pull||0):0),0);
+      const totalBRTC=outstandingPullRows.reduce((n,r)=>n+(r.referral_source==="BRTC"?Number(r.bottles_to_pull||0):0),0);
+      const totalSetAside=totalSSW+totalBRTC+totalNamed;
+      const totalParts=[totalSSW?totalSSW+" OOT SSW":"",totalBRTC?totalBRTC+" OOT BRTC":"",totalNamed?totalNamed+" Named Set-Aside":""].filter(Boolean);
+      const totalBanner=totalSetAside?'<div class="rounded-lg border border-amber-600/50 bg-oak-950/70 px-3 py-2.5"><div class="font-display text-sm font-bold text-amber-300">'+totalSetAside+' outstanding bottles to set aside</div><p class="mt-1 text-xs text-stone-300">'+totalParts.join(' · ')+'</p></div>':"";
       container._setAsideStoreGroups=entries;
       const lineHTML=items=>items.map(r=>'<div class="flex justify-between gap-3 border-b border-oak-800 py-1.5 text-xs"><span>'+escapeHTML(r.name)+'</span><strong class="font-mono">'+Number((r.qty??r.quantity)||0)+'</strong></div>').join("");
-      container.innerHTML=entries.length?entries.map((g,i)=>{
+      container.innerHTML=totalBanner+(entries.length?entries.map((g,i)=>{
         const ootQty=g.ootDue.reduce((n,r)=>n+r.quantity,0),namedQty=g.named.reduce((n,r)=>n+r.quantity,0);
         const consistent=g.ootDue.every(r=>r.consistent);
         const sswHTML=g.ssw.length?'<h5 class="mt-2 text-xs font-bold text-stone-200">SSW</h5>'+lineHTML(g.ssw):"";
@@ -8297,7 +8303,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
           '<div class="grid md:grid-cols-2 gap-3"><div class="rounded-lg border border-sky-700/40 p-3"><h4 class="font-semibold text-sky-300">OOT Set-Aside</h4>'+sswHTML+brtcHTML+'<p class="mt-2 text-xs text-stone-300">'+ootQty+' new Paid/Pending bottle(s) to set aside</p>'+ootButton+warning+'</div>'+
           '<div class="rounded-lg border border-amber-700/40 p-3"><h4 class="font-semibold text-amber-300">Named Set-Aside</h4>'+(g.named.length?lineHTML(g.named):'<p class="mt-2 text-xs text-stone-400">No new named allocations to confirm.</p>')+'<p class="mt-2 text-xs text-stone-300">'+namedQty+' named bottle(s) to set aside</p>'+namedButton+'</div></div>'+
           '<p class="text-[11px] text-stone-400">Each button confirms the full displayed category for this store. Confirmed quantities leave the outstanding list; later orders appear as a new OOT set-aside.</p></section>';
-      }).join(""):'<p class="text-xs text-stone-400">No outstanding OOT or named set-asides for this retailer selection.</p>';
+      }).join(""):'<p class="text-xs text-stone-400">No outstanding OOT or named set-asides for this retailer selection.</p>');
       status.textContent=entries.length+" retailer(s) with outstanding set-asides · "+totalOOT+" OOT bottle(s) · "+totalNamed+" named bottle(s). Confirm each category in full.";
     }
     async function handleOOTSetAsideAction(event) {
