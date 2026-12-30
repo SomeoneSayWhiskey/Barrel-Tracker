@@ -8,12 +8,43 @@
   const state = {profile:null, busy:false, groups:[], distilleries:[], distributors:[], idle:null};
   const defaultSlogans = ["Good Whiskey. Good People.","Good pours. Better company.","A little oak. A lot of character.","Find your next favorite.","Barrel picks and good people.","Here’s to what’s in the glass."];
   const allowedThemes = new Set(["classic","christmas","newyear","valentine","stpatrick","spring","fourth","halloween","thanksgiving"]);
-  function chooseSlogan(list){const clean=Array.isArray(list)?list.map(x=>String(x||"").trim()).filter(x=>x&&x.length<=90):[];const options=clean.length?clean:defaultSlogans;const previous=localStorage.getItem("ssw_pwa_last_slogan");const fresh=options.length>1?options.filter(x=>x!==previous):options;const picked=fresh[Math.floor(Math.random()*fresh.length)]||defaultSlogans[0];localStorage.setItem("ssw_pwa_last_slogan",picked);$("launch-slogan").textContent=picked}
+  function normalizeSlogans(list){const clean=Array.isArray(list)?[...new Set(list.map(x=>String(x||"").trim()).filter(x=>x&&x.length<=90))]:[];return clean.length?clean:defaultSlogans}
+  function chooseSlogan(list){const options=normalizeSlogans(list);const previous=localStorage.getItem("ssw_pwa_last_slogan");const candidates=options.length>1?options.filter(x=>x!==previous):options;const picked=candidates[Math.floor(Math.random()*candidates.length)]||defaultSlogans[0];localStorage.setItem("ssw_pwa_last_slogan",picked);const line=$("launch-slogan");line.textContent=picked;line.classList.remove("pending")}
   function applyAppearance(theme){const selected=allowedThemes.has(theme)?theme:"classic";document.documentElement.dataset.sswTheme=selected;localStorage.setItem("ssw_pwa_theme",selected)}
   function centralDateParts(date){return Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(date).filter(part=>part.type!=="literal").map(part=>[part.type,Number(part.value)]))}
   function millisecondsUntilCentralMidnight(){const today=centralDateParts(new Date());const tomorrow=new Date(Date.UTC(today.year,today.month-1,today.day+1));const targetWall=Date.UTC(tomorrow.getUTCFullYear(),tomorrow.getUTCMonth(),tomorrow.getUTCDate(),0,0,5);let guess=targetWall;for(let attempt=0;attempt<3;attempt++){const atGuess=centralDateParts(new Date(guess));const representedWall=Date.UTC(atGuess.year,atGuess.month-1,atGuess.day,atGuess.hour,atGuess.minute,atGuess.second);guess+=targetWall-representedWall}return Math.max(1000,guess-Date.now())}
   function scheduleThemeRefresh(){setTimeout(async()=>{try{const {data,error}=await client.rpc("ssw_current_website_theme");if(!error)applyAppearance(data)}finally{scheduleThemeRefresh()}},millisecondsUntilCentralMidnight())}
-  async function loadLaunchAppearance(){const cachedSlogans=localStorage.getItem("ssw_pwa_slogans");let slogans=defaultSlogans;try{if(cachedSlogans){const parsed=JSON.parse(cachedSlogans);if(Array.isArray(parsed)&&parsed.length)slogans=parsed}}catch{}chooseSlogan(slogans);applyAppearance(localStorage.getItem("ssw_pwa_theme")||"classic");const [themeResult,slogansResult]=await Promise.all([client.rpc("ssw_current_website_theme"),client.from("website_appearance").select("splash_slogans").eq("id",1).single()]);let theme=themeResult.data;if(themeResult.error||!allowedThemes.has(theme)){const legacy=await client.from("website_appearance").select("theme").eq("id",1).single();if(!legacy.error)theme=legacy.data.theme;else console.warn("PWA scheduled theme unavailable",themeResult.error?.message||legacy.error.message)}applyAppearance(theme);if(slogansResult.error){console.warn("PWA splash slogans unavailable",slogansResult.error.message);return}const next=Array.isArray(slogansResult.data?.splash_slogans)?slogansResult.data.splash_slogans:defaultSlogans;localStorage.setItem("ssw_pwa_slogans",JSON.stringify(next));chooseSlogan(next)}
+  async function loadLaunchAppearance(){
+    let cachedSlogans=defaultSlogans;
+    try{const raw=localStorage.getItem("ssw_pwa_slogans");if(raw)cachedSlogans=normalizeSlogans(JSON.parse(raw))}catch{}
+    applyAppearance(localStorage.getItem("ssw_pwa_theme")||"classic");
+    let sloganSelected=false;
+    const chooseOnce=list=>{if(sloganSelected)return;sloganSelected=true;chooseSlogan(list)};
+    const fallbackTimer=setTimeout(()=>chooseOnce(cachedSlogans),650);
+    try{
+      const [themeResult,slogansResult]=await Promise.all([
+        client.rpc("ssw_current_website_theme"),
+        client.from("website_appearance").select("splash_slogans").eq("id",1).single()
+      ]);
+      let theme=themeResult.data;
+      if(themeResult.error||!allowedThemes.has(theme)){
+        const legacy=await client.from("website_appearance").select("theme").eq("id",1).single();
+        if(!legacy.error)theme=legacy.data.theme;
+        else console.warn("PWA scheduled theme unavailable",themeResult.error?.message||legacy.error.message);
+      }
+      applyAppearance(theme);
+      if(slogansResult.error){
+        console.warn("PWA splash slogans unavailable",slogansResult.error.message);
+        clearTimeout(fallbackTimer);chooseOnce(cachedSlogans);return;
+      }
+      const next=normalizeSlogans(slogansResult.data?.splash_slogans);
+      localStorage.setItem("ssw_pwa_slogans",JSON.stringify(next));
+      clearTimeout(fallbackTimer);chooseOnce(next);
+    }catch(error){
+      clearTimeout(fallbackTimer);chooseOnce(cachedSlogans);
+      console.warn("PWA appearance settings unavailable",error.message);
+    }
+  }
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const money = value => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(value)||0);
   const showStatus = (id,text,kind="") => {const el=$(id);if(el){el.textContent=text;el.className="status"+(kind?" "+kind:"")}};
