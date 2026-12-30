@@ -9501,12 +9501,9 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         let response;try{response=await fetch("/api/geo-eligibility",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},signal:controller.signal,body:JSON.stringify({address:{street:order.street,unit:order.unit,city:order.city,state:order.state,zip:order.zip},barrel_ids:releases.map(x=>x.barrel_id)})});}finally{clearTimeout(timeout);}
         if(!response.ok)throw new Error("Geo advisory unavailable");
         const result=await response.json();
-        const previewNotice=text=>{const notice=document.createElement("p");notice.className="rounded-lg border border-oak-700 bg-oak-950/60 p-3 text-xs text-stone-300";notice.textContent=text;panel.append(notice);panel.classList.remove("hidden");};
-        if(result?.unavailable){if(adminPreview)previewNotice(`Geo check unavailable (${String(result.reason||"SERVICE_UNAVAILABLE")}). Check the Google Geocoding API/key restrictions and Vercel function logs. The simulated order is still safe.`);return;}
-        if(!result||result.nearest==null){if(adminPreview)previewNotice("No active retailer with available stock was found for the selected release(s).");return;}
-        if(!Number.isFinite(Number(result.nearest.distance_miles))){if(adminPreview)previewNotice("Geo check returned no usable distance. The simulated order is still safe.");return;}
+        if(result?.unavailable&&adminPreview)console.warn("Geo eligibility diagnostic:",String(result.reason||"SERVICE_UNAVAILABLE"));
+        if(!result||result.nearest==null||result.nearest.under_50_miles!==true||!Number.isFinite(Number(result.nearest.distance_miles)))return;
         const miles=Number(result.nearest.distance_miles);
-        if(result.nearest.under_50_miles!==true){if(adminPreview)previewNotice(`Nearest eligible retailer: ${String(result.nearest.store_name||"retailer")} at approximately ${miles.toFixed(1)} driving miles, outside the 50-mile alert range.`);return;}
         memberGeoAdvisory={store_name:String(result.nearest.store_name||"nearby retailer"),distance_miles:miles};
         const box=document.createElement("div");box.className="rounded-xl border border-amber-500 bg-amber-950/40 p-3 space-y-2";
         const message=document.createElement("p");message.className="text-sm text-amber-100";message.textContent=`${memberGeoAdvisory.store_name} is approximately ${miles.toFixed(1)} driving miles from your shipping address and has availability for one of the releases you selected. Shipping is charged for OOT orders. Each carton is $25 for the first bottle and $5 for each additional bottle through six; a seventh bottle starts another carton. The order review above shows the actual amount due.`;
@@ -9516,11 +9513,6 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         label.append(check,copy);box.append(message,label);panel.append(box);panel.classList.remove("hidden");
       }catch(error){
         console.warn("Geo eligibility advisory skipped:",error);
-        if(adminPreview){
-          const notice=document.createElement("p");notice.className="rounded-lg border border-oak-700 bg-oak-950/60 p-3 text-xs text-stone-300";
-          notice.textContent="Geo check could not reach the Vercel function. The simulated order is still safe. Check the deployment and function logs.";
-          panel.append(notice);panel.classList.remove("hidden");
-        }
       }
     }
     let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
