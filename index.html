@@ -252,8 +252,8 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     			<h4 class="font-semibold text-amber-400">2. Complete your member and shipping information</h4>
     			<p>Accept the required terms. Enter your Facebook Full Name, email address and mobile phone number. After email verification, saved details may prefill the form. Review them for accuracy. Confirm the shipping recipient and address, including any apartment, suite or unit, for every request—even if the details were prefilled. After a successful order submission, your updated contact and shipping details are saved to your member profile for future requests.</p>
 
-    			<h4 class="font-semibold text-amber-400">3. Choose where you received the purchase link</h4>
-    			<p>Under Where did you receive the link for this purchase?, select Someone Say Whiskey (SSW) if the link came from SSW, or BRTC if it came from Bourbon Real Talk Community. There is no default selection. Choose the source that matches the link you received. BRTC requests are coordinated by Randall Sullivan and are shipped.</p>
+    			<h4 class="font-semibold text-amber-400">3. Use the correct club link</h4>
+    			<p>The main OOT page is the SSW link. BRTC members should use the separate BRTC link shared by an administrator. The form applies the club source automatically, including after email verification. BRTC requests are coordinated by Randall Sullivan and are shipped.</p>
 
 			    <h4 class="font-semibold text-amber-400">4. Select releases and quantities</h4>
     			<p>Choose from the releases shown as available and enter the quantity you want to request. Availability is subject to confirmation. If eligible prior picks are shown, you may select them as an optional bundle.</p>
@@ -369,15 +369,9 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
           </div>
         </div>
 
-        <!-- Feature 026A: explicit order referral source (never defaulted). -->
-        <fieldset class="rounded-xl border border-oak-700 p-3 space-y-2">
-          <legend class="text-sm font-semibold text-amber-300 px-1">Where did you receive the link for this purchase? *</legend>
-          <div class="flex flex-wrap gap-5 text-sm">
-            <label class="flex items-center gap-2"><input type="radio" name="mem-referral-source" value="SSW" required> Someone Say Whiskey (SSW)</label>
-            <label class="flex items-center gap-2"><input type="radio" name="mem-referral-source" value="BRTC" required> BRTC</label>
-          </div>
-          <p class="text-xs text-stone-400">BRTC orders are coordinated by Randall Sullivan. Eligible prior picks may be bundled. BRTC orders do not enter the held-order workflow.</p>
-        </fieldset>
+        <!-- Referral source comes from the link: the main URL defaults to SSW; ?ref=brtc selects BRTC. -->
+        <input id="mem-referral-source" type="hidden" value="SSW">
+        <p class="text-xs text-stone-400">Club source is set by the OOT link. BRTC orders are coordinated by Randall Sullivan, are shipped, and do not enter the held-order workflow.</p>
 
 
         <!-- Feature 026B-03: SSW checkout-only optional marketing consent. -->
@@ -444,7 +438,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             Review Order
           </button>
         </div>
-      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><p id="mem-profile-save-note" class="hidden text-xs text-stone-400">Submitting this order also saves your updated contact and shipping details to your member profile for future orders.</p><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
+      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><div id="mem-geo-advisory" class="hidden" aria-live="polite"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><p id="mem-profile-save-note" class="hidden text-xs text-stone-400">Submitting this order also saves your updated contact and shipping details to your member profile for future orders.</p><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
 
       <!-- Feature 026B-01: standalone member registration; available with no open OOT release. -->
@@ -551,6 +545,26 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             </button>
           </div>
           <div id="admin-barrel-sticker" class="shrink-0 lg:max-w-[240px] text-center"></div>
+        </div>
+
+        <div id="admin-oot-referral-links" class="glass-card rounded-xl p-4 space-y-3">
+          <div>
+            <h3 class="font-display font-bold text-sm text-amber-400">Member OOT Links</h3>
+            <p class="mt-1 text-xs text-stone-400">The main page link defaults to SSW. Share the BRTC link with BRTC members; it sets their club source automatically.</p>
+          </div>
+          <div class="grid gap-3 md:grid-cols-2">
+            <div class="rounded-lg border border-oak-700 p-3 space-y-2">
+              <div class="text-xs font-semibold text-stone-200">SSW · Main link</div>
+              <a id="admin-oot-link-ssw" class="block break-all text-xs text-sky-300 underline" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" data-copy-oot-referral="SSW" class="rounded-lg border border-amber-500 px-3 py-2 text-xs font-semibold text-amber-300">Copy SSW link</button>
+            </div>
+            <div class="rounded-lg border border-oak-700 p-3 space-y-2">
+              <div class="text-xs font-semibold text-stone-200">BRTC · Club-specific link</div>
+              <a id="admin-oot-link-brtc" class="block break-all text-xs text-sky-300 underline" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" data-copy-oot-referral="BRTC" class="rounded-lg border border-amber-500 px-3 py-2 text-xs font-semibold text-amber-300">Copy BRTC link</button>
+            </div>
+          </div>
+          <p id="admin-oot-link-status" role="status" aria-live="polite" class="text-xs text-stone-400"></p>
         </div>
 
         <p id="admin-marketing-test-status" role="status" aria-live="polite" class="text-xs text-amber-300"></p>
@@ -9056,7 +9070,33 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if(currentView==="member"){renderMemberActiveBarrelBanner(false);updateMemberFormEstimate();}
     }
     function memberSelections(){return Array.from(document.querySelectorAll(".mem-release-qty")).map(el=>({barrel_id:el.dataset.id,quantity:Number(el.value)})).filter(x=>x.quantity!==0);}
-    const memberReferralSource=()=>document.querySelector('input[name="mem-referral-source"]:checked')?.value||"";
+    const memberReferralSourceFromLink=(()=>{
+      const value=new URLSearchParams(window.location.search).get("ref");
+      return String(value||"").toLowerCase()==="brtc"?"BRTC":"SSW";
+    })();
+    const memberReferralSource=()=>memberReferralSourceFromLink;
+    function renderAdminOOTReferralLinks(){
+      const base=new URL(window.location.href);
+      base.search="";
+      base.hash="";
+      const ssw=base.toString(),brtcUrl=new URL(ssw);
+      brtcUrl.searchParams.set("ref","brtc");
+      const brtc=brtcUrl.toString();
+      for(const [id,url,label] of [["admin-oot-link-ssw",ssw,"Open SSW OOT link"],["admin-oot-link-brtc",brtc,"Open BRTC OOT link"]]){
+        const a=document.getElementById(id);if(!a)continue;
+        a.href=url;a.textContent=url;a.setAttribute("aria-label",label);
+      }
+      const panel=document.getElementById("admin-oot-referral-links");
+      if(!panel||panel.dataset.copyBound)return;
+      panel.dataset.copyBound="true";
+      panel.addEventListener("click",async event=>{
+        const button=event.target.closest("[data-copy-oot-referral]");if(!button)return;
+        const url=button.dataset.copyOotReferral==="BRTC"?brtc:ssw;
+        const status=document.getElementById("admin-oot-link-status");
+        try{await navigator.clipboard.writeText(url);status.textContent=button.dataset.copyOotReferral+" OOT link copied.";}
+        catch{const field=document.createElement("textarea");field.value=url;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();status.textContent=copied?button.dataset.copyOotReferral+" OOT link copied.":"Clipboard unavailable. Select and copy the link shown above.";}
+      });
+    }
     // Feature 026B-03: a separate verified, server-authoritative checkout consent status.
     // Never infer a subscription from a profile or a prior order. BRTC never offers opt-in.
     const memberCheckoutConsentVersion="SSW-OOT-ANNOUNCEMENTS-v1";
@@ -9106,6 +9146,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       document.getElementById("mem-ssw-second-confirmation").classList.toggle("hidden",!selected);
     });
     function syncMemberReferralSource(){
+      const sourceField=document.getElementById("mem-referral-source");
+      if(sourceField)sourceField.value=memberReferralSourceFromLink;
       paymentOptionsKey="";
       void refreshMemberPaymentOptions(true);
       updateMemberFormEstimate();
@@ -9403,6 +9445,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(newOrder.method==="Mule/Proxy")lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship")lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        await updateGeoEligibilityAdvisory(newOrder,releases);
         document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
         document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
@@ -9416,7 +9459,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       try {
         const sswMarketingOptIn=reviewedMemberMarketingOptIn();
         const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{ssw_marketing_opt_in:sswMarketingOptIn,ssw_marketing_confirmed:sswMarketingOptIn,ssw_marketing_consent_version:sswMarketingOptIn?memberCheckoutConsentVersion:null,agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,referral_source:referralSource,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
-        const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
+      const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
         if(error) throw error;
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
@@ -9431,6 +9474,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(newOrder.method==="Mule/Proxy") lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        await updateGeoEligibilityAdvisory(newOrder,releases);
         document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-profile-save-note").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
@@ -9438,9 +9482,46 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
       } catch(err){const msg=err.message||"Review failed.";memberStatus(msg);const notice=document.getElementById("mem-review-error");notice.textContent=msg;notice.classList.remove("hidden");} finally {submitBtn.disabled=false;}
     }
+    // PROD_Feature 005: advisory only. Any service or RPC failure fails open and leaves order review available.
+    let memberGeoAdvisory=null;
+    async function updateGeoEligibilityAdvisory(order,releases){
+      const panel=document.getElementById("mem-geo-advisory");
+      panel.replaceChildren();panel.classList.add("hidden");memberGeoAdvisory=null;
+      if(order.method!=="Ship")return;
+      try{
+        let accessToken="";
+        if(adminPreview){
+          accessToken=supabaseSession?.access_token||"";
+        }else{
+          const {data:sessionData,error:sessionError}=await memberAuth.auth.getSession();
+          if(!sessionError)accessToken=sessionData?.session?.access_token||"";
+        }
+        if(!accessToken)throw new Error("Verified session unavailable for advisory budget check");
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+        let response;try{response=await fetch("/api/geo-eligibility",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},signal:controller.signal,body:JSON.stringify({address:{street:order.street,unit:order.unit,city:order.city,state:order.state,zip:order.zip},barrel_ids:releases.map(x=>x.barrel_id)})});}finally{clearTimeout(timeout);}
+        if(!response.ok)throw new Error("Geo advisory unavailable");
+        const result=await response.json();
+        if(!result||result.nearest==null||result.nearest.under_50_miles!==true||!Number.isFinite(Number(result.nearest.distance_miles)))return;
+        const miles=Number(result.nearest.distance_miles);
+        memberGeoAdvisory={store_name:String(result.nearest.store_name||"nearby retailer"),distance_miles:miles};
+        const box=document.createElement("div");box.className="rounded-xl border border-amber-500 bg-amber-950/40 p-3 space-y-2";
+        const message=document.createElement("p");message.className="text-sm text-amber-100";message.textContent=`${memberGeoAdvisory.store_name} is approximately ${miles.toFixed(1)} driving miles from your shipping address and has availability for one of the releases you selected. Shipping is charged for OOT orders. Each carton is $25 for the first bottle and $5 for each additional bottle through six; a seventh bottle starts another carton. The order review above shows the actual amount due.`;
+        const label=document.createElement("label");label.className="flex items-start gap-2 text-sm text-stone-100";
+        const check=document.createElement("input");check.id="mem-geo-ack";check.type="checkbox";check.className="mt-1";
+        const copy=document.createElement("span");copy.textContent="I understand that a nearby retailer has availability and that shipping charges apply to this request.";
+        label.append(check,copy);box.append(message,label);panel.append(box);panel.classList.remove("hidden");
+      }catch(error){
+        console.warn("Geo eligibility advisory skipped:",error);
+        if(adminPreview){
+          const notice=document.createElement("p");notice.className="rounded-lg border border-oak-700 bg-oak-950/60 p-3 text-xs text-stone-300";
+          notice.textContent="Geo advisory could not run in this preview. Check that this Vercel deployment includes the geo-eligibility API and its required environment variables. This simulation will not create an order.";
+          panel.append(notice);panel.classList.remove("hidden");
+        }
+      }
+    }
     let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
     function memberStatus(t){document.getElementById("mem-status").textContent=t;}
-    function memberEdit(){memberPending=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
+    function memberEdit(){memberPending=null;memberGeoAdvisory=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-geo-advisory").replaceChildren();document.getElementById("mem-geo-advisory").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
     function resetAdminPreview(){
       adminPreview=false; adminPreviewMode="live"; sharedReleaseStock=new Map(); ++sharedStockRequest;
       const el=id=>document.getElementById(id);
@@ -9616,7 +9697,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();resetMemberCheckoutConsent();syncMemberReferralSource();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_member?.ssw_marketing_opt_in===true&&memberPending.p_member?.ssw_marketing_confirmed!==true)throw Error("Marketing consent confirmation missing. Review order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_member?.ssw_marketing_opt_in===true&&memberPending.p_member?.ssw_marketing_confirmed!==true)throw Error("Marketing consent confirmation missing. Review order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");if(memberGeoAdvisory&&!el("mem-geo-ack")?.checked)throw Error("Acknowledge the nearby retailer and shipping reminder to continue.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -9982,10 +10063,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
       document.addEventListener("change", (e) => {
         const el = e.target;
-        if (el.name === "mem-referral-source") {
-          memberEdit();
-          syncMemberReferralSource();
-        } else if (el.classList.contains("mem-prior-checkbox")) {
+        if (el.classList.contains("mem-prior-checkbox")) {
           const card = el.closest("[data-prior-pick-card]");
           const quantityWrap = card?.querySelector(".mem-prior-quantity-wrap");
           const quantityInput = card?.querySelector(".mem-prior-quantity");
@@ -10141,6 +10219,8 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       setupContextHowto();
       setupPasswordResetRequest();
       setupAppearance();
+      renderAdminOOTReferralLinks();
+      syncMemberReferralSource();
       document.getElementById("retailer-account-open").addEventListener("click",openRetailerAccountManagement);
       document.getElementById("retailer-manage-open").addEventListener("click",openRetailerDirectory);
       document.getElementById("store-overview-refresh").addEventListener("click",async()=>{try{await syncAllFromSupabase({preserveView:true});}catch(err){showToast(err.message||String(err),"warning");}});
