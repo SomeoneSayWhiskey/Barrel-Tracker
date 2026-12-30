@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self';" />
+  <link rel="icon" type="image/svg+xml" href="/app/app-icon.svg" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self';" />
   <title>Someone Say Whiskey — Single Barrel Drop &amp; OOT Management</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/tailwind.generated.css" />
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,9 +85,10 @@ body.oot-pull-print-active #oot-pull-table thead, body.oot-pull-print-active #oo
   </style>
 
 <style id="seasonal-theme-css">
+html[data-ssw-theme="christmas"]{--season-bg:#10251c;--season-panel:#152f23;--season-card:#193a29;--season-accent:#e6c46c;--season-secondary:#c63838;}
 html[data-ssw-theme="newyear"]{--season-bg:#10101c;--season-panel:#191929;--season-card:#232337;--season-accent:#e8cb83;--season-secondary:#a6a7c8;}
 html[data-ssw-theme="valentine"]{--season-bg:#2b101c;--season-panel:#371525;--season-card:#481d30;--season-accent:#ff91b1;--season-secondary:#d44c79;}
-html[data-ssw-theme="stpatrick"]{--season-bg:#0d1b18;--season-panel:#142722;--season-card:#1d3830;--season-accent:#e6bf74;--season-secondary:#a5cbb8;}
+html[data-ssw-theme="stpatrick"]{--season-bg:#092319;--season-panel:#103324;--season-card:#16432d;--season-accent:#91d77d;--season-secondary:#d6b85d;}
 html[data-ssw-theme="spring"]{--season-bg:#242334;--season-panel:#2e2c40;--season-card:#38354b;--season-accent:#e2b8f5;--season-secondary:#9adac4;}
 html[data-ssw-theme="fourth"]{--season-bg:#101d38;--season-panel:#162541;--season-card:#1d2d4d;--season-accent:#f5f5f4;--season-secondary:#d74949;}
 html[data-ssw-theme="halloween"]{--season-bg:#18101e;--season-panel:#24172e;--season-card:#30203c;--season-accent:#ff9a37;--season-secondary:#a878df;}
@@ -214,7 +216,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     </div>
   </header>
 
-  <dialog id="appearance-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-6 w-full max-w-md" aria-labelledby="appearance-title"><h2 id="appearance-title" class="font-display text-xl text-amber-400 mb-3">Website Appearance</h2><p class="text-sm mb-3">Preview the current theme locally. Apply the selected theme and splash slogans to the website and mobile app.</p><label for="appearance-select" class="text-sm">Theme</label><select id="appearance-select" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2"><option value="classic">Classic SSW</option><option value="newyear">New Year's</option><option value="valentine">Valentine’s Day</option><option value="stpatrick">St. Patrick’s Day</option><option value="spring">Easter / Spring</option><option value="fourth">Fourth of July</option><option value="halloween">Halloween</option><option value="thanksgiving">Thanksgiving</option></select><label for="appearance-slogans" class="text-sm mt-4 block">PWA splash slogans</label><p class="text-xs text-stone-400 mt-1">One slogan per line. A slogan is picked at random when the app opens.</p><textarea id="appearance-slogans" rows="7" maxlength="2000" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2" aria-describedby="appearance-slogans-help"></textarea><p id="appearance-slogans-help" class="text-xs text-stone-400">Use 1–20 slogans, up to 90 characters each.</p><p id="appearance-status" role="status" class="text-sm my-3"></p><div class="flex flex-wrap gap-2"><button id="appearance-save" class="bg-amber-500 text-stone-950 rounded-lg px-3 py-2">Apply Theme &amp; Slogans</button><button id="appearance-reset" class="bg-oak-800 rounded-lg px-3 py-2">Preview Classic</button><button id="appearance-close" class="bg-oak-800 rounded-lg px-3 py-2">Close</button></div></dialog>
+  <dialog id="appearance-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-6 w-full max-w-md" aria-labelledby="appearance-title"><h2 id="appearance-title" class="font-display text-xl text-amber-400 mb-3">Website Appearance</h2><p class="text-sm mb-3">Preview locally, then apply to all portals. Classic SSW restores the original appearance.</p><label for="appearance-select" class="text-sm">Theme</label><select id="appearance-select" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2"><option value="classic">Classic SSW</option><option value="christmas">Christmas</option><option value="newyear">New Year's</option><option value="valentine">Valentine’s Day</option><option value="stpatrick">St. Patrick’s Day</option><option value="spring">Easter / Spring</option><option value="fourth">Fourth of July</option><option value="halloween">Halloween</option><option value="thanksgiving">Thanksgiving</option></select><p id="appearance-status" role="status" class="text-sm my-3"></p><div class="flex flex-wrap gap-2"><button id="appearance-save" class="bg-amber-500 text-stone-950 rounded-lg px-3 py-2">Apply Theme</button><button id="appearance-reset" class="bg-oak-800 rounded-lg px-3 py-2">Preview Classic</button><button id="appearance-close" class="bg-oak-800 rounded-lg px-3 py-2">Close</button></div></dialog>
 <!-- Main Workspace -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
@@ -437,7 +439,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
             Review Order
           </button>
         </div>
-      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><p id="mem-profile-save-note" class="hidden text-xs text-stone-400">Submitting this order also saves your updated contact and shipping details to your member profile for future orders.</p><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
+      <p id="mem-review-error" role="alert" class="hidden text-sm text-rose-300"></p></fieldset><div id="mem-review" class="hidden space-y-4"><h3 class="text-amber-400 font-bold">3. Review and submit</h3><div id="mem-review-summary" class="space-y-2"></div><div id="mem-geo-advisory" class="hidden" aria-live="polite"></div><label id="mem-confirm-wrap" class="hidden text-sm"><input id="mem-confirm-address" type="checkbox"> I confirm this destination for all consolidated bottles.</label><p id="mem-profile-save-note" class="hidden text-xs text-stone-400">Submitting this order also saves your updated contact and shipping details to your member profile for future orders.</p><div class="flex gap-3"><button type="button" id="mem-back" class="border border-oak-700 rounded-xl p-3">Edit order</button><button type="button" id="mem-final" class="bg-amber-500 text-oak-950 rounded-xl p-3 font-bold">Submit OOT request</button></div></div>
       </form>
 
       <!-- Feature 026B-01: standalone member registration; available with no open OOT release. -->
@@ -1509,6 +1511,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <h2 id="password-link-title" class="text-xl font-bold">Create or reset password</h2>
       <p id="password-link-status" role="status" class="text-sm text-stone-300">Validating your email link…</p>
       <form id="password-link-form" hidden novalidate class="space-y-4">
+        <input id="password-username" name="username" type="email" autocomplete="username" class="sr-only" tabindex="-1" aria-label="Account email">
         <label class="block text-sm">New password (at least 12 characters)<input id="password-new" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
         <label class="block text-sm">Confirm password<input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-match-error" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
         <p id="password-match-error" role="alert" aria-live="assertive" hidden style="color:#fca5a5;font-size:14px;font-weight:600;padding:8px 10px;border:1px solid #b91c1c;border-radius:8px;background:#450a0a">Passwords do not match.</p>
@@ -1553,35 +1556,6 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       </form>
     </dialog>
   <script id="app-main-script">
-    if (window.tailwind) {
-      window.tailwind.config = {
-        darkMode: 'class',
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ['Inter', 'sans-serif'],
-              display: ['Cinzel', 'serif'],
-              mono: ['JetBrains Mono', 'monospace'],
-            },
-            colors: {
-              oak: {
-                950: '#0c0a09',
-                900: '#161311',
-                850: '#1e1916',
-                800: '#27201c',
-                700: '#382e28',
-                600: '#4d3f36',
-              },
-              amber: {
-                450: '#f59e0b',
-                550: '#d97706',
-              }
-            }
-          }
-        }
-      };
-    }
-
     // Optional pre-filled Supabase credentials (can also be entered in the Sign In modal)
     const DEFAULT_SUPABASE_URL = "https://eaaawoedrgtwplpsqmtr.supabase.co";
     const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_rF0CThSCO--PWJwBVbLjjw_XqjMduVO";
@@ -9444,6 +9418,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(newOrder.method==="Mule/Proxy")lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship")lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        await updateGeoEligibilityAdvisory(newOrder,releases);
         document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
         document.getElementById("mem-details").classList.add("hidden");document.getElementById("mem-details").disabled=true;
@@ -9457,7 +9432,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       try {
         const sswMarketingOptIn=reviewedMemberMarketingOptIn();
         const payload={p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_member:{ssw_marketing_opt_in:sswMarketingOptIn,ssw_marketing_confirmed:sswMarketingOptIn,ssw_marketing_consent_version:sswMarketingOptIn?memberCheckoutConsentVersion:null,agreed_to_terms:agreedToTerms,fb_full_name:newOrder.fbName,email:newOrder.email,phone:newOrder.phone,ship_first_name:newOrder.shipFirst,ship_last_name:newOrder.shipLast,mailing_street:newOrder.street,mailing_unit:newOrder.unit,mailing_city:newOrder.city,mailing_state:newOrder.state,mailing_zip:newOrder.zip,payment_platform:newOrder.platform,referral_source:referralSource,prior_pick_notes:combinedPriorNotes||null,handoff_notes:handoffNotes||null}};
-        const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
+      const {data:q,error}=await memberAuth.rpc("review_combined_oot_order_026a",{p_releases:releases,p_prior_picks:priorPickQuantities,p_method:newOrder.method,p_phone:newOrder.phone,p_referral_source:referralSource});
         if(error) throw error;
         memberPending={...payload,p_accepted_quote:q};
         const money=n=>"$"+Number(n).toFixed(2);
@@ -9472,6 +9447,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if(newOrder.method==="Mule/Proxy") lines.push("Mule / Proxy notes: "+handoffNotes);
         if(newOrder.method==="Ship") lines.push("Destination: "+[newOrder.shipFirst+" "+newOrder.shipLast,newOrder.street,newOrder.unit,newOrder.city,newOrder.state,newOrder.zip].filter(Boolean).join(", "));
         document.getElementById("mem-review-summary").replaceChildren(...lines.map(t=>{const el=document.createElement("p");el.textContent=t;return el;}));
+        await updateGeoEligibilityAdvisory(newOrder,releases);
         document.getElementById("mem-confirm-wrap").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-profile-save-note").classList.toggle("hidden",newOrder.method!=="Ship");
         document.getElementById("mem-confirm-address").checked=false;
@@ -9479,9 +9455,42 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         document.getElementById("mem-review").classList.remove("hidden");memberStatus("Review your server-calculated total before submitting.");
       } catch(err){const msg=err.message||"Review failed.";memberStatus(msg);const notice=document.getElementById("mem-review-error");notice.textContent=msg;notice.classList.remove("hidden");} finally {submitBtn.disabled=false;}
     }
+    // PROD_Feature 005: advisory only. Any service or RPC failure fails open and leaves order review available.
+    let memberGeoAdvisory=null;
+    async function updateGeoEligibilityAdvisory(order,releases){
+      const panel=document.getElementById("mem-geo-advisory");
+      panel.replaceChildren();panel.classList.add("hidden");memberGeoAdvisory=null;
+      if(order.method!=="Ship")return;
+      try{
+        let accessToken="";
+        if(adminPreview){
+          accessToken=supabaseSession?.access_token||"";
+        }else{
+          const {data:sessionData,error:sessionError}=await memberAuth.auth.getSession();
+          if(!sessionError)accessToken=sessionData?.session?.access_token||"";
+        }
+        if(!accessToken)throw new Error("Verified session unavailable for advisory budget check");
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+        let response;try{response=await fetch("/api/geo-eligibility",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken},signal:controller.signal,body:JSON.stringify({address:{street:order.street,unit:order.unit,city:order.city,state:order.state,zip:order.zip},barrel_ids:releases.map(x=>x.barrel_id)})});}finally{clearTimeout(timeout);}
+        if(!response.ok)throw new Error("Geo advisory unavailable");
+        const result=await response.json();
+        if(result?.unavailable&&adminPreview)console.warn("Geo eligibility diagnostic:",String(result.reason||"SERVICE_UNAVAILABLE"));
+        if(!result||result.nearest==null||result.nearest.under_50_miles!==true||!Number.isFinite(Number(result.nearest.distance_miles)))return;
+        const miles=Number(result.nearest.distance_miles);
+        memberGeoAdvisory={store_name:String(result.nearest.store_name||"nearby retailer"),distance_miles:miles};
+        const box=document.createElement("div");box.className="rounded-xl border border-amber-500 bg-amber-950/40 p-3 space-y-2";
+        const message=document.createElement("p");message.className="text-sm text-amber-100";message.textContent=`${memberGeoAdvisory.store_name} is approximately ${miles.toFixed(1)} driving miles from your shipping address and has availability for one of the releases you selected. Shipping is charged for OOT orders. Each carton is $25 for the first bottle and $5 for each additional bottle through six; a seventh bottle starts another carton. The order review above shows the actual amount due.`;
+        const label=document.createElement("label");label.className="flex items-start gap-2 text-sm text-stone-100";
+        const check=document.createElement("input");check.id="mem-geo-ack";check.type="checkbox";check.className="mt-1";
+        const copy=document.createElement("span");copy.textContent="I understand that a nearby retailer has availability and that shipping charges apply to this request.";
+        label.append(check,copy);box.append(message,label);panel.append(box);panel.classList.remove("hidden");
+      }catch(error){
+        console.warn("Geo eligibility advisory skipped:",error);
+      }
+    }
     let memberAuth=null,memberVerifiedEmail=null,memberPending=null;
     function memberStatus(t){document.getElementById("mem-status").textContent=t;}
-    function memberEdit(){memberPending=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
+    function memberEdit(){memberPending=null;memberGeoAdvisory=null;document.getElementById("mem-review").classList.add("hidden");document.getElementById("mem-geo-advisory").replaceChildren();document.getElementById("mem-geo-advisory").classList.add("hidden");document.getElementById("mem-details").classList.remove("hidden");document.getElementById("mem-details").disabled=false;}
     function resetAdminPreview(){
       adminPreview=false; adminPreviewMode="live"; sharedReleaseStock=new Map(); ++sharedStockRequest;
       const el=id=>document.getElementById(id);
@@ -9657,7 +9666,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       run("mem-verify-code",async()=>{const email=el("mem-auth-email").value.trim().toLowerCase(),token=el("mem-code").value.trim();if(!memberAuth||!/^\d{6}$/.test(token))throw Error("Enter the six-digit code.");const {error}=await memberAuth.auth.verifyOtp({email,token,type:"email"});if(error)throw error;const {data,error:profileError}=await memberAuth.rpc("get_verified_member_profile");if(profileError)throw profileError;memberVerifiedEmail=data.email;el("oot-member-form").reset();syncMemberMuleNotesRequirement();syncMemberReferralSource();el("mem-email").value=data.email;el("mem-email").readOnly=true;const map={fb_full_name:"fb-name",phone:"phone",ship_first_name:"ship-first",ship_last_name:"ship-last",mailing_street:"street",mailing_unit:"unit",mailing_city:"city",mailing_state:"state",mailing_zip:"zip",payment_platform:"platform"};for(const [k,v] of Object.entries(map))if(data.profile?.[k]!=null)el("mem-"+v).value=data.profile[k];paymentOptionsPreference=data.profile?.payment_platform||"";void refreshMemberPaymentOptions(true);el("mem-auth").classList.add("hidden");el("mem-restart").classList.remove("hidden");memberEdit();memberStatus(data.returning_member?"Email verified. Review your prefilled details.":"Email verified. Enter your details.");});
       run("mem-restart",async()=>{if(memberAuth)await memberAuth.auth.signOut({scope:"local"});memberVerifiedEmail=null;memberPending=null;el("oot-member-form").reset();syncMemberMuleNotesRequirement();resetMemberCheckoutConsent();syncMemberReferralSource();el("mem-details").disabled=true;el("mem-details").classList.add("hidden");el("mem-review").classList.add("hidden");el("mem-auth").classList.remove("hidden");el("mem-code-wrap").classList.add("hidden");el("mem-restart").classList.add("hidden");memberStatus("");});
       el("mem-back").addEventListener("click",memberEdit);
-      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_member?.ssw_marketing_opt_in===true&&memberPending.p_member?.ssw_marketing_confirmed!==true)throw Error("Marketing consent confirmation missing. Review order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
+      run("mem-final",async()=>{if(!memberPending||!memberVerifiedEmail)throw Error("Review your order first.");if(memberPending.p_member?.referral_source!==memberReferralSource())throw Error("Referral source changed. Review your order again.");if(memberPending.p_member?.ssw_marketing_opt_in===true&&memberPending.p_member?.ssw_marketing_confirmed!==true)throw Error("Marketing consent confirmation missing. Review order again.");if(memberPending.p_method==="Mule/Proxy"&&!String(memberPending.p_member?.handoff_notes||"").trim())throw Error("Mule/Proxy notes are required. Edit and review the order again.");if(memberGeoAdvisory&&!el("mem-geo-ack")?.checked)throw Error("Acknowledge the nearby retailer and shipping reminder to continue.");const confirmed=el("mem-confirm-address").checked;if(memberPending.p_method==="Ship"&&!confirmed)throw Error("Confirm the consolidated destination.");el("mem-back").disabled=true;el("mem-restart").disabled=true;try{const {data,error}=await memberAuth.rpc("submit_combined_oot_order",{...memberPending,p_address_confirmed:confirmed});if(error){memberEdit();throw error;}if(typeof data!=="string"||! /^[0-9a-f-]{36}$/i.test(data))throw Error("Submission result uncertain. Contact the coordinator before retrying.");memberPending=null;el("mem-review").classList.add("hidden");memberStatus("Order saved successfully. Check your email for payment details.");try{const {data:ref,error:refError}=await memberAuth.rpc("get_member_order_reference",{p_order_id:data});if(refError||!ref)throw Error("Reference unavailable");memberStatus("Order saved successfully. Check your email for payment details. Order Reference: "+ref);}catch(e){console.error(e);memberStatus("Order saved successfully. Payment reference could not be loaded. Do not resubmit. Contact your coordinator if needed. Internal Order ID: "+data);}try{await refreshMemberPriorPicks();renderMemberPriorPicks();await refreshSharedReleaseStock();}catch(e){console.error(e);}}finally{el("mem-back").disabled=false;el("mem-restart").disabled=false;}});
     }
 
     // -------------------------------------------------------------------------
@@ -9691,6 +9700,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
         const verified = await client.auth.getUser();
         if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-username").value = verified.data.user.email || "";
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
@@ -9730,36 +9740,21 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
     }
 
 
-    const allowedThemes = new Set(["classic", "newyear", "valentine", "stpatrick", "spring", "fourth", "halloween", "thanksgiving"]);
-    const defaultSplashSlogans = ["Good Whiskey. Good People.","Good pours. Better company.","A little oak. A lot of character.","Find your next favorite.","Barrel picks and good people.","Here’s to what’s in the glass."];
-    let publishedTheme = "classic", publishedSplashSlogans = defaultSplashSlogans, appearanceSaving = false;
-    const seasonalHeaderIcons = Object.freeze({classic:"🥃",newyear:"🥂",valentine:"❤️",stpatrick:"☘️",spring:"🌷",fourth:"🇺🇸",halloween:"🎃",thanksgiving:"🍂"});
+    const allowedThemes = new Set(["classic", "christmas", "newyear", "valentine", "stpatrick", "spring", "fourth", "halloween", "thanksgiving"]);
+    let publishedTheme = "classic", appearanceSaving = false;
+    const seasonalHeaderIcons = Object.freeze({classic:"🥃",christmas:"🎄",newyear:"🥂",valentine:"❤️",stpatrick:"☘️",spring:"🌷",fourth:"🇺🇸",halloween:"🎃",thanksgiving:"🍂"});
     function paintTheme(theme) {
       const selected = allowedThemes.has(theme) ? theme : "classic";
       document.documentElement.dataset.sswTheme = selected;
       const accent = document.getElementById("seasonal-header-accent");
       if (accent) accent.textContent = seasonalHeaderIcons[selected];
     }
-    function normalizeSplashSlogans(value) {
-      if (!Array.isArray(value)) return [...defaultSplashSlogans];
-      const clean = [...new Set(value.map(item => String(item ?? "").trim()).filter(Boolean))];
-      return clean.length ? clean.slice(0, 20).filter(item => item.length <= 90) : [...defaultSplashSlogans];
-    }
-    function parseSplashSlogans(value) {
-      const lines = String(value ?? "").split(/\r?\n/).map(item => item.trim()).filter(Boolean);
-      const unique = [...new Set(lines)];
-      if (!unique.length) throw new Error("Enter at least one splash slogan.");
-      if (unique.length > 20) throw new Error("Use no more than 20 splash slogans.");
-      if (unique.some(item => item.length > 90)) throw new Error("Each splash slogan must be 90 characters or fewer.");
-      return unique;
-    }
     async function loadWebsiteAppearance() {
       if (!supabaseClient) return;
       try {
-        const {data,error} = await supabaseClient.from("website_appearance").select("theme,splash_slogans").eq("id",1).single();
+        const {data,error} = await supabaseClient.from("website_appearance").select("theme").eq("id",1).single();
         if(error) throw error;
         publishedTheme = allowedThemes.has(data.theme) ? data.theme : "classic";
-        publishedSplashSlogans = normalizeSplashSlogans(data.splash_slogans);
         if (!document.getElementById("appearance-dialog").open) paintTheme(publishedTheme);
       } catch(e) { console.warn("Appearance unavailable",e.message); }
     }
@@ -9767,23 +9762,22 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       const dialog=document.getElementById("appearance-dialog"), select=document.getElementById("appearance-select"), status=document.getElementById("appearance-status"), save=document.getElementById("appearance-save");
       document.getElementById("appearance-open").onclick=async()=>{
         if(userRole!=="admin") return;
-        await loadWebsiteAppearance(); select.value=publishedTheme; document.getElementById("appearance-slogans").value=publishedSplashSlogans.join("\n"); status.textContent="Theme preview is local. Changes publish when you apply them."; dialog.showModal();
+        await loadWebsiteAppearance(); select.value=publishedTheme; status.textContent="Preview changes are visible only in this browser until applied."; dialog.showModal();
       };
       select.onchange=()=>paintTheme(select.value);
       document.getElementById("appearance-reset").onclick=()=>{select.value="classic";paintTheme("classic");};
       document.getElementById("appearance-close").onclick=()=>{if(!appearanceSaving)dialog.close();};
       dialog.addEventListener("cancel",e=>{if(appearanceSaving)e.preventDefault();});
-      dialog.addEventListener("close",()=>{paintTheme(publishedTheme);document.getElementById("appearance-slogans").value=publishedSplashSlogans.join("\n");});
+      dialog.addEventListener("close",()=>paintTheme(publishedTheme));
       save.onclick=async()=>{
         if(userRole!=="admin"||appearanceSaving||!allowedThemes.has(select.value))return;
-        let slogans; try{slogans=parseSplashSlogans(document.getElementById("appearance-slogans").value);}catch(e){status.textContent=e.message;return;}
-        const choice=select.value; appearanceSaving=true; save.disabled=true; select.disabled=true; document.getElementById("appearance-slogans").disabled=true; document.getElementById("appearance-reset").disabled=true;
+        const choice=select.value; appearanceSaving=true; save.disabled=true; select.disabled=true; document.getElementById("appearance-reset").disabled=true;
         try {
-          const {data,error}=await supabaseClient.from("website_appearance").update({theme:choice,splash_slogans:slogans}).eq("id",1).select("theme,splash_slogans").single();
-          if(error||data?.theme!==choice)throw error||new Error("Appearance settings were not saved");
-          publishedTheme=choice;publishedSplashSlogans=normalizeSplashSlogans(data.splash_slogans);paintTheme(choice);status.textContent="Appearance published. The website and PWA will use these settings on refresh or next launch.";
+          const {data,error}=await supabaseClient.from("website_appearance").update({theme:choice}).eq("id",1).select("theme").single();
+          if(error||data?.theme!==choice)throw error||new Error("Theme was not saved");
+          publishedTheme=choice;paintTheme(choice);status.textContent="Theme published. Other visitors will see it on refresh.";
         }catch(e){status.textContent="Unable to publish: "+(e.message||"Unknown error");}
-        finally{appearanceSaving=false;save.disabled=false;select.disabled=false;document.getElementById("appearance-slogans").disabled=false;document.getElementById("appearance-reset").disabled=false;}
+        finally{appearanceSaving=false;save.disabled=false;select.disabled=false;document.getElementById("appearance-reset").disabled=false;}
       };
     }
 
@@ -10150,6 +10144,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
         const verified = await client.auth.getUser();
         if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-username").value = verified.data.user.email || "";
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
