@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <link rel="icon" type="image/svg+xml" href="/app/app-icon.svg" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self';" />
   <title>Someone Say Whiskey — Single Barrel Drop &amp; OOT Management</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1510,6 +1511,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
       <h2 id="password-link-title" class="text-xl font-bold">Create or reset password</h2>
       <p id="password-link-status" role="status" class="text-sm text-stone-300">Validating your email link…</p>
       <form id="password-link-form" hidden novalidate class="space-y-4">
+        <input id="password-username" name="username" type="email" autocomplete="username" class="sr-only" tabindex="-1" aria-label="Account email">
         <label class="block text-sm">New password (at least 12 characters)<input id="password-new" type="password" autocomplete="new-password" minlength="12" required class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
         <label class="block text-sm">Confirm password<input id="password-confirm" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-match-error" class="block w-full bg-oak-950 border border-oak-700 rounded-xl p-3"></label>
         <p id="password-match-error" role="alert" aria-live="assertive" hidden style="color:#fca5a5;font-size:14px;font-weight:600;padding:8px 10px;border:1px solid #b91c1c;border-radius:8px;background:#450a0a">Passwords do not match.</p>
@@ -9727,6 +9729,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
         const verified = await client.auth.getUser();
         if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-username").value = verified.data.user.email || "";
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
@@ -10170,6 +10173,7 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
         if (result.error || !result.data.session) throw Error("Invalid or expired link. Request a new email.");
         const verified = await client.auth.getUser();
         if (verified.error || !verified.data.user) throw Error("Unable to verify this account.");
+        document.getElementById("password-username").value = verified.data.user.email || "";
         document.getElementById("password-link-title").textContent = type === "invite" ? "Create your password" : "Reset your password";
         status.textContent = "Account: " + verified.data.user.email;
         form.hidden = false;
