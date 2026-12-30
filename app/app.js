@@ -6,6 +6,11 @@
   });
   const $ = id => document.getElementById(id);
   const state = {profile:null, busy:false, groups:[], distilleries:[], distributors:[], idle:null};
+  const defaultSlogans = ["Good Whiskey. Good People.","Good pours. Better company.","A little oak. A lot of character.","Find your next favorite.","Barrel picks and good people.","Here’s to what’s in the glass."];
+  const allowedThemes = new Set(["classic","christmas","newyear","valentine","stpatrick","spring","fourth","halloween","thanksgiving"]);
+  function chooseSlogan(list){const clean=Array.isArray(list)?list.map(x=>String(x||"").trim()).filter(x=>x&&x.length<=90):[];const options=clean.length?clean:defaultSlogans;const previous=localStorage.getItem("ssw_pwa_last_slogan");const fresh=options.length>1?options.filter(x=>x!==previous):options;const picked=fresh[Math.floor(Math.random()*fresh.length)]||defaultSlogans[0];localStorage.setItem("ssw_pwa_last_slogan",picked);$("launch-slogan").textContent=picked}
+  function applyAppearance(theme){const selected=allowedThemes.has(theme)?theme:"classic";document.documentElement.dataset.sswTheme=selected;localStorage.setItem("ssw_pwa_theme",selected)}
+  async function loadLaunchAppearance(){const cachedSlogans=localStorage.getItem("ssw_pwa_slogans");let slogans=defaultSlogans;try{if(cachedSlogans){const parsed=JSON.parse(cachedSlogans);if(Array.isArray(parsed)&&parsed.length)slogans=parsed}}catch{}chooseSlogan(slogans);applyAppearance(localStorage.getItem("ssw_pwa_theme")||"classic");try{let {data,error}=await client.from("website_appearance").select("theme,splash_slogans").eq("id",1).single();if(error){const legacy=await client.from("website_appearance").select("theme").eq("id",1).single();if(legacy.error)throw error;data={...legacy.data,splash_slogans:slogans}}const next=Array.isArray(data?.splash_slogans)?data.splash_slogans:defaultSlogans;localStorage.setItem("ssw_pwa_slogans",JSON.stringify(next));chooseSlogan(next);applyAppearance(data?.theme)}catch(error){console.warn("PWA appearance settings unavailable",error.message)}}
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const money = value => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number(value)||0);
   const showStatus = (id,text,kind="") => {const el=$(id);if(el){el.textContent=text;el.className="status"+(kind?" "+kind:"")}};
@@ -113,6 +118,7 @@
   $("paid-refresh").addEventListener("click",loadPaid);$("pickup-refresh").addEventListener("click",loadPickups);$("newpick-form").addEventListener("submit",createPick);
   $("pick-distillery").addEventListener("change",syncPickDirectoryFields);$("pick-distributor").addEventListener("change",syncPickDirectoryFields);$("pick-age-statement").addEventListener("change",syncAgeFields);
   document.addEventListener("pointerdown",()=>{if($("tasks").classList.contains("active"))resetIdle()},{passive:true});document.addEventListener("keydown",()=>{if($("tasks").classList.contains("active"))resetIdle()},{passive:true});
+  loadLaunchAppearance();
   $("pick-date").value=todayLocal();syncAgeFields();
   client.auth.getSession().then(({data})=>{if(data.session)openAdmin(data.session)});
   if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(error=>console.warn("PWA worker registration unavailable",error)));
