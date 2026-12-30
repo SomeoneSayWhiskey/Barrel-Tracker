@@ -8,6 +8,12 @@ function json(res, status, body) {
   res.status(status).setHeader("Cache-Control", "no-store").json(body);
 }
 
+function geoError(message, reason) {
+  const error = new Error(message);
+  error.geoReason = reason;
+  return error;
+}
+
 async function claimGoogleEvent(supabaseUrl, anonKey, memberToken) {
   const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/oot_geo_claim_api_budget`, {
     method: "POST",
@@ -27,10 +33,13 @@ async function geocode(address, apiKey, budget, cacheable = false) {
   url.searchParams.set("components", "country:US");
   url.searchParams.set("key", apiKey);
   const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
-  if (!response.ok) throw new Error("Geocoding request failed");
+  if (!response.ok) throw geoError("Geocoding request failed", `GEOCODING_HTTP_${response.status}`);
   const result = await response.json();
   const location = result?.status === "OK" ? result.results?.[0]?.geometry?.location : null;
-  if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)) throw new Error("Address not geocoded");
+  if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)) {
+    const providerStatus = /^[A-Z_]+$/.test(String(result?.status || "")) ? result.status : "UNKNOWN";
+    throw geoError("Address not geocoded", `GEOCODING_${providerStatus}`);
+  }
   const coordinates = { lat: location.lat, lng: location.lng };
   if (cacheable) {
     if (geocodeCache.size > 500) geocodeCache.clear();
@@ -55,10 +64,10 @@ async function drivingMiles(origin, destination, apiKey, budget) {
     }),
     signal: AbortSignal.timeout(4500)
   });
-  if (!response.ok) throw new Error("Driving route request failed");
+  if (!response.ok) throw geoError("Driving route request failed", `ROUTES_HTTP_${response.status}`);
   const result = await response.json();
   const meters = result?.routes?.[0]?.distanceMeters;
-  if (!Number.isFinite(meters) || meters < 0) throw new Error("Driving route unavailable");
+  if (!Number.isFinite(meters) || meters < 0) throw geoError("Driving route unavailable", "ROUTES_UNAVAILABLE");
   return meters / 1609.344;
 }
 
@@ -97,7 +106,7 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({ p_barrel_ids: [...new Set(ids)] }),
       signal: AbortSignal.timeout(4500)
     });
-    if (!candidateResponse.ok) throw new Error("Candidate lookup failed");
+    if (!candidateResponse.ok) throw geoError("Candidate lookup failed", "CANDIDATE_LOOKUP_FAILED");
     const candidates = await candidateResponse.json();
     if (!Array.isArray(candidates) || candidates.length > 8) throw new Error("Invalid candidate response");
     if (!candidates.length) return json(res, 200, { nearest: null });
@@ -129,6 +138,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (error) {
     // Do not log the submitted address or provider URL, both of which may contain personal data.
-    return json(res, 200, { nearest: null, unavailable: true });
+    const reason = /^[A-Z0-9_]+$/.test(String(error?.geoReason || "")) ? error.geoReason : "SERVICE_UNAVAILABLE";
+    return json(res, 200, { nearest: null, unavailable: true, reason });
   }
 };
