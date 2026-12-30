@@ -215,7 +215,7 @@ html[data-ssw-theme]:not([data-ssw-theme="classic"]) header{border-bottom:2px so
     </div>
   </header>
 
-  <dialog id="appearance-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-6 w-full max-w-md" aria-labelledby="appearance-title"><h2 id="appearance-title" class="font-display text-xl text-amber-400 mb-3">Website Appearance</h2><p class="text-sm mb-3">Preview the current theme locally. Apply the selected theme and splash slogans to the website and mobile app.</p><label for="appearance-select" class="text-sm">Theme</label><select id="appearance-select" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2"><option value="classic">Classic SSW</option><option value="christmas">Christmas</option><option value="newyear">New Year's</option><option value="valentine">Valentine’s Day</option><option value="stpatrick">St. Patrick’s Day</option><option value="spring">Easter / Spring</option><option value="fourth">Fourth of July</option><option value="halloween">Halloween</option><option value="thanksgiving">Thanksgiving</option></select><label for="appearance-slogans" class="text-sm mt-4 block">PWA splash slogans</label><p class="text-xs text-stone-400 mt-1">One slogan per line. A slogan is picked at random when the app opens.</p><textarea id="appearance-slogans" rows="7" maxlength="2000" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2" aria-describedby="appearance-slogans-help"></textarea><p id="appearance-slogans-help" class="text-xs text-stone-400">Use 1–20 slogans, up to 90 characters each.</p><p id="appearance-status" role="status" class="text-sm my-3"></p><div class="flex flex-wrap gap-2"><button id="appearance-save" class="bg-amber-500 text-stone-950 rounded-lg px-3 py-2">Apply Theme &amp; Slogans</button><button id="appearance-reset" class="bg-oak-800 rounded-lg px-3 py-2">Preview Classic</button><button id="appearance-close" class="bg-oak-800 rounded-lg px-3 py-2">Close</button></div></dialog>
+  <dialog id="appearance-dialog" class="bg-oak-900 text-stone-100 border border-oak-700 rounded-xl p-6 w-full max-w-md" aria-labelledby="appearance-title"><h2 id="appearance-title" class="font-display text-xl text-amber-400 mb-3">Website Appearance</h2><p class="text-sm mb-3">The website and PWA theme changes automatically by date using Central Time.</p><p id="appearance-current-theme" class="text-sm text-amber-300 mb-4">Current theme: loading…</p><label for="appearance-slogans" class="text-sm mt-4 block">PWA splash slogans</label><p class="text-xs text-stone-400 mt-1">One slogan per line. A slogan is picked at random when the app opens.</p><textarea id="appearance-slogans" rows="7" maxlength="2000" class="block w-full bg-oak-950 border border-oak-700 rounded-lg p-2 my-2" aria-describedby="appearance-slogans-help"></textarea><p id="appearance-slogans-help" class="text-xs text-stone-400">Use 1–20 slogans, up to 90 characters each.</p><p id="appearance-status" role="status" class="text-sm my-3"></p><div class="flex flex-wrap gap-2"><button id="appearance-save" class="bg-amber-500 text-stone-950 rounded-lg px-3 py-2">Save Splash Slogans</button><button id="appearance-close" class="bg-oak-800 rounded-lg px-3 py-2">Close</button></div></dialog>
 <!-- Main Workspace -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
@@ -2431,6 +2431,7 @@ function setupContextHowto(){
 
       clearHowto({hideTab: true});
       await loadWebsiteAppearance();
+      scheduleAppearanceRefresh();
       // Check session
       const { data: sessData } = await supabaseClient.auth.getSession();
       supabaseSession = sessData?.session || null;
@@ -9732,14 +9733,17 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
 
 
     const allowedThemes = new Set(["classic", "christmas", "newyear", "valentine", "stpatrick", "spring", "fourth", "halloween", "thanksgiving"]);
+    const themeLabels = Object.freeze({classic:"Classic SSW",christmas:"Christmas",newyear:"New Year’s",valentine:"Valentine’s Day",stpatrick:"St. Patrick’s Day",spring:"Easter / Spring",fourth:"Fourth of July",halloween:"Halloween",thanksgiving:"Thanksgiving"});
     const defaultSplashSlogans = ["Good Whiskey. Good People.","Good pours. Better company.","A little oak. A lot of character.","Find your next favorite.","Barrel picks and good people.","Here’s to what’s in the glass."];
-    let publishedTheme = "classic", publishedSplashSlogans = defaultSplashSlogans, appearanceSaving = false;
+    let publishedTheme = "classic", publishedSplashSlogans = defaultSplashSlogans, appearanceSaving = false, appearanceRefreshTimer = null;
     const seasonalHeaderIcons = Object.freeze({classic:"🥃",christmas:"🎄",newyear:"🥂",valentine:"❤️",stpatrick:"☘️",spring:"🌷",fourth:"🇺🇸",halloween:"🎃",thanksgiving:"🍂"});
     function paintTheme(theme) {
       const selected = allowedThemes.has(theme) ? theme : "classic";
       document.documentElement.dataset.sswTheme = selected;
       const accent = document.getElementById("seasonal-header-accent");
       if (accent) accent.textContent = seasonalHeaderIcons[selected];
+      const label = document.getElementById("appearance-current-theme");
+      if (label) label.textContent = `Current scheduled theme: ${themeLabels[selected]}`;
     }
     function normalizeSplashSlogans(value) {
       if (!Array.isArray(value)) return [...defaultSplashSlogans];
@@ -9754,49 +9758,64 @@ document.addEventListener('DOMContentLoaded',bindPaymentAssets);
       if (unique.some(item => item.length > 90)) throw new Error("Each splash slogan must be 90 characters or fewer.");
       return unique;
     }
+    function centralDateParts(date) {
+      return Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(date).filter(part=>part.type!=="literal").map(part=>[part.type,Number(part.value)]));
+    }
+    function millisecondsUntilCentralMidnight() {
+      const today=centralDateParts(new Date());
+      const tomorrow=new Date(Date.UTC(today.year,today.month-1,today.day+1));
+      const targetWall=Date.UTC(tomorrow.getUTCFullYear(),tomorrow.getUTCMonth(),tomorrow.getUTCDate(),0,0,5);
+      let guess=targetWall;
+      for(let attempt=0;attempt<3;attempt++) {
+        const atGuess=centralDateParts(new Date(guess));
+        const representedWall=Date.UTC(atGuess.year,atGuess.month-1,atGuess.day,atGuess.hour,atGuess.minute,atGuess.second);
+        guess+=targetWall-representedWall;
+      }
+      return Math.max(1000,guess-Date.now());
+    }
+    function scheduleAppearanceRefresh() {
+      clearTimeout(appearanceRefreshTimer);
+      appearanceRefreshTimer=setTimeout(async()=>{await loadWebsiteAppearance();scheduleAppearanceRefresh();},millisecondsUntilCentralMidnight());
+    }
     async function loadWebsiteAppearance() {
       if (!supabaseClient) return;
-      try {
-        let {data,error} = await supabaseClient.from("website_appearance").select("theme,splash_slogans").eq("id",1).single();
-        if(error) {
-          const legacy = await supabaseClient.from("website_appearance").select("theme").eq("id",1).single();
-          if(legacy.error) throw error;
-          data = {...legacy.data,splash_slogans:defaultSplashSlogans};
-        }
-        publishedTheme = allowedThemes.has(data.theme) ? data.theme : "classic";
-        publishedSplashSlogans = normalizeSplashSlogans(data.splash_slogans);
-        if (!document.getElementById("appearance-dialog").open) paintTheme(publishedTheme);
-      } catch(e) { console.warn("Appearance unavailable",e.message); }
+      const [themeResult, slogansResult] = await Promise.all([
+        supabaseClient.rpc("ssw_current_website_theme"),
+        supabaseClient.from("website_appearance").select("splash_slogans").eq("id",1).single()
+      ]);
+      let theme = themeResult.data;
+      if (themeResult.error || !allowedThemes.has(theme)) {
+        const legacy = await supabaseClient.from("website_appearance").select("theme").eq("id",1).single();
+        theme = legacy.error ? "classic" : legacy.data.theme;
+        if (themeResult.error) console.warn("Scheduled theme unavailable; using stored theme",themeResult.error.message);
+      }
+      publishedTheme = allowedThemes.has(theme) ? theme : "classic";
+      if (slogansResult.error) {
+        publishedSplashSlogans = [...defaultSplashSlogans];
+        console.warn("Splash slogans unavailable",slogansResult.error.message);
+      } else publishedSplashSlogans = normalizeSplashSlogans(slogansResult.data.splash_slogans);
+      paintTheme(publishedTheme);
     }
     function setupAppearance() {
-      const dialog=document.getElementById("appearance-dialog"), select=document.getElementById("appearance-select"), status=document.getElementById("appearance-status"), save=document.getElementById("appearance-save");
+      const dialog=document.getElementById("appearance-dialog"), status=document.getElementById("appearance-status"), save=document.getElementById("appearance-save"), slogans=document.getElementById("appearance-slogans");
       document.getElementById("appearance-open").onclick=async()=>{
         if(userRole!=="admin") return;
-        await loadWebsiteAppearance(); select.value=publishedTheme; document.getElementById("appearance-slogans").value=publishedSplashSlogans.join("\n"); status.textContent="Theme preview is local. Changes publish when you apply them."; dialog.showModal();
+        await loadWebsiteAppearance(); slogans.value=publishedSplashSlogans.join("\n"); status.textContent="Seasonal theme is automatic. Only the splash slogan list is edited here."; dialog.showModal();
       };
-      select.onchange=()=>paintTheme(select.value);
-      document.getElementById("appearance-reset").onclick=()=>{select.value="classic";paintTheme("classic");};
       document.getElementById("appearance-close").onclick=()=>{if(!appearanceSaving)dialog.close();};
       dialog.addEventListener("cancel",e=>{if(appearanceSaving)e.preventDefault();});
-      dialog.addEventListener("close",()=>{paintTheme(publishedTheme);document.getElementById("appearance-slogans").value=publishedSplashSlogans.join("\n");});
+      dialog.addEventListener("close",()=>{slogans.value=publishedSplashSlogans.join("\n");});
       save.onclick=async()=>{
-        if(userRole!=="admin"||appearanceSaving||!allowedThemes.has(select.value))return;
-        let slogans; try{slogans=parseSplashSlogans(document.getElementById("appearance-slogans").value);}catch(e){status.textContent=e.message;return;}
-        const choice=select.value; appearanceSaving=true; save.disabled=true; select.disabled=true; document.getElementById("appearance-slogans").disabled=true; document.getElementById("appearance-reset").disabled=true;
+        if(userRole!=="admin"||appearanceSaving)return;
+        let nextSlogans; try{nextSlogans=parseSplashSlogans(slogans.value);}catch(e){status.textContent=e.message;return;}
+        appearanceSaving=true;save.disabled=true;slogans.disabled=true;
         try {
-          let {data,error}=await supabaseClient.from("website_appearance").update({theme:choice,splash_slogans:slogans}).eq("id",1).select("theme,splash_slogans").single();
-          if(error && /splash_slogans|schema cache|column/i.test(error.message||"")) {
-            const legacy = await supabaseClient.from("website_appearance").update({theme:choice}).eq("id",1).select("theme").single();
-            if(legacy.error||legacy.data?.theme!==choice)throw legacy.error||new Error("Theme was not saved");
-            data={...legacy.data,splash_slogans:publishedSplashSlogans};
-            status.textContent="Theme published. Run the slogan settings migration before saving splash slogans.";
-          } else {
-            if(error||data?.theme!==choice)throw error||new Error("Appearance settings were not saved");
-            status.textContent="Appearance published. The website and PWA will use these settings on refresh or next launch.";
-          }
-          publishedTheme=choice;publishedSplashSlogans=normalizeSplashSlogans(data.splash_slogans);paintTheme(choice);
-        }catch(e){status.textContent="Unable to publish: "+(e.message||"Unknown error");}
-        finally{appearanceSaving=false;save.disabled=false;select.disabled=false;document.getElementById("appearance-slogans").disabled=false;document.getElementById("appearance-reset").disabled=false;}
+          const {data,error}=await supabaseClient.from("website_appearance").update({splash_slogans:nextSlogans}).eq("id",1).select("splash_slogans").single();
+          if(error||!data)throw error||new Error("Splash slogans were not saved");
+          publishedSplashSlogans=normalizeSplashSlogans(data.splash_slogans);slogans.value=publishedSplashSlogans.join("\n");
+          status.textContent="Splash slogans saved. The PWA will use the new list on its next launch.";
+        }catch(e){status.textContent="Unable to save slogans: "+(e.message||"Unknown error");}
+        finally{appearanceSaving=false;save.disabled=false;slogans.disabled=false;}
       };
     }
 
