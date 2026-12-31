@@ -56,7 +56,7 @@
       const rows = data || [];
       reviewList.replaceChildren();
       if (!rows.length) {
-        reviewStatus.textContent = "No pending edit requests are assigned to your profile.";
+        reviewStatus.textContent = "No pending edit requests are available for review.";
         return;
       }
       for (const row of rows) {
