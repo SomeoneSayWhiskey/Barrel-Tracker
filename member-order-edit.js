@@ -47,7 +47,11 @@
     refreshReviews.disabled = true;
     reviewStatus.textContent = "Loading assigned edit requests…";
     try {
-      const { data, error } = await client().rpc("list_assigned_oot_order_edit_requests");
+      // Coordinator actions use the site's authenticated admin session. The
+      // separate memberOrderClient is intentionally ephemeral and only receives
+      // the member's Feature 006 email-OTP session.
+      if (!supabaseClient || !supabaseSession?.user) throw new Error("Sign in to the admin portal again, then refresh requests.");
+      const { data, error } = await supabaseClient.rpc("list_assigned_oot_order_edit_requests");
       if (error) throw error;
       const rows = data || [];
       reviewList.replaceChildren();
@@ -81,7 +85,8 @@
     }
     button.disabled = true;
     try {
-      const { data, error } = await client().rpc("decide_paid_oot_order_edit_reconciliation", {
+      if (!supabaseClient || !supabaseSession?.user) throw new Error("Sign in to the admin portal again before submitting the coordinator decision.");
+      const { data, error } = await supabaseClient.rpc("decide_paid_oot_order_edit_reconciliation", {
         p_request_id: button.dataset.requestId,
         p_decision: approve ? "approve" : "reject",
         p_reconciliation_confirmed: confirmed,
